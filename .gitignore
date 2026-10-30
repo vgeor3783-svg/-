@@ -1,0 +1,12 @@
+﻿# системные файлы
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# редакторы
+.vscode/
+.idea/
+
+# секреты: ключи никогда не коммитим
+.env
+*.key
