@@ -89,7 +89,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true }
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -141,7 +141,9 @@
         aiProvider: ['groq','openai','deepseek','gemini'].indexOf(s.settings.aiProvider) >= 0 ? s.settings.aiProvider : 'none',
         aiModel: typeof s.settings.aiModel === 'string' ? s.settings.aiModel : '',
         proInterest: !!s.settings.proInterest,
-        sound: s.settings.sound !== false
+        sound: s.settings.sound !== false,
+        notify: !!s.settings.notify,
+        notifyTasks: s.settings.notifyTasks !== false
       };
       if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
       if (base.settings.schoolEnd <= base.settings.schoolStart) { base.settings.schoolStart = TEMPLATE[0].start; base.settings.schoolEnd = TEMPLATE[0].end; }

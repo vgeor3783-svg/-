@@ -11,8 +11,10 @@
   var save = NP.save, rollover = NP.rollover;
   var getApiKey = NP.getApiKey, setApiKey = NP.setApiKey;
   var apiPlan = NP.apiPlan, localPlan = NP.localPlan, aiPrompt = NP.aiPrompt, aiClean = NP.aiClean;
+  var R = NP.reminders;
 
-  var ui = { sheet: null, enter: true, pop: null, ringPct: 0, nextPct: 0, exportDays: 30, importData: null };
+  function newUi() { return { sheet: null, enter: true, pop: null, ringPct: 0, nextPct: 0, exportDays: 30, importData: null, cal: { daily: true, school: true, tasks: true } }; }
+  var ui = newUi();
   var toastTimer = null;
   var RING = 263.9; /* длина окружности кольца прогресса */
 
@@ -229,11 +231,21 @@
     var morning = 'Подъём в ' + fmt(s.wake) + '. На сон отведено ' + String(s.sleep).replace('.', ',') + ' ч.';
     if (school) morning += ' Выходи в ' + fmt(school.start - s.travel) + ', чтобы не опоздать.';
     h += '<div class="section-title"><span>Напоминания</span></div>';
-    h += '<div class="card glass notif"><div class="notif-ic">' + I('moon') + '</div><div class="notif-body"><div class="notif-head"><b>Вечернее напоминание</b><span class="notif-time">в ' + fmt(bed - 30) + '</span></div>' +
-      '<p>Через 30 минут отбой (' + fmt(bed) + '). Собери сумку сейчас, утром поспишь на 10 минут дольше.</p></div></div>';
+    /* вечерние напоминания считаются только для обычного отбоя (с 18:00), как и в reminders.js */
+    if (bed >= 18 * 60) {
+      h += '<div class="card glass notif"><div class="notif-ic">' + I('moon') + '</div><div class="notif-body"><div class="notif-head"><b>Вечернее напоминание</b><span class="notif-time">в ' + fmt(bed - 30) + '</span></div>' +
+        '<p>Через 30 минут отбой (' + fmt(bed) + '). Собери сумку сейчас, утром поспишь на 10 минут дольше.</p></div></div>';
+    }
     h += '<div class="card glass notif morning"><div class="notif-ic">' + I('sun') + '</div><div class="notif-body"><div class="notif-head"><b>Утреннее напоминание</b><span class="notif-time">в ' + fmt(s.wake) + '</span></div>' +
       '<p>' + esc(morning) + '</p></div></div>';
-    h += '<p class="note">Время считается из настроек. Это веб-версия: на телефон напоминания она пока не отправляет.</p>';
+    var ns = R.status();
+    var nsText = !ns.supported ? 'Этот браузер их не поддерживает'
+      : ns.permission === 'denied' ? 'Заблокированы в настройках сайта'
+      : ns.on ? 'Включены: придут, пока приложение открыто' : 'Выключены';
+    h += '<div class="card glass pad" style="margin-top:10px"><div class="row" style="padding:0;min-height:0"><div class="row-label"><b>Уведомления браузера</b><small>' + esc(nsText) + '</small></div>' +
+      '<button type="button" class="btn ' + (ns.on ? 'btn-ghost' : 'btn-primary') + '" data-act="toggleNotify"' + (ns.supported ? '' : ' disabled') + '>' + (ns.on ? 'Выключить' : 'Включить') + '</button></div>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="openCalendar" style="margin-top:12px">' + I('plan') + 'Добавить в календарь (.ics)</button>' +
+      '<p class="note" style="margin:10px 0 0;padding:0">Пока приложение открыто, напоминания приходят сюда. Когда оно закрыто, их заменяет календарь телефона: добавь файл один раз.</p></div>';
 
     h += '<p class="credit"><button type="button" data-act="credit"><span class="spark">' + I('spark') + '</span>Сделано вместе с Claude</button></p>';
     return h;
@@ -321,6 +333,13 @@
     h += '<div class="set-group"><div class="set-title">Звук</div><div class="set-card"><div class="row"><span class="row-ic">' + I('sound') + '</span><div class="row-label" id="snd-l">Звуки и вибрация<small>тихие сигналы при нажатиях</small></div>' +
       '<button type="button" class="switch" role="switch" aria-checked="' + (s.sound !== false) + '" aria-labelledby="snd-l" data-act="toggleSound"></button></div></div></div>';
 
+    var rs = R.status();
+    h += '<div class="set-group"><div class="set-title">Уведомления</div><div class="set-card">' +
+      '<div class="row"><span class="row-ic">' + I('bell') + '</span><div class="row-label" id="nt-l">Напоминать о задачах<small>за 5 минут до начала</small></div>' +
+      '<button type="button" class="switch" role="switch" aria-checked="' + (s.notifyTasks !== false) + '" aria-labelledby="nt-l" data-act="toggleNotifyTasks"></button></div>' +
+      '<div class="row"><span class="row-ic">' + I('bell') + '</span><div class="row-label">Проверить уведомление<small>' + (rs.on ? 'Покажем тестовое сообщение' : 'Сначала включи уведомления на главном экране') + '</small></div>' +
+      '<button type="button" class="btn btn-ghost" data-act="testNotify"' + (rs.on ? '' : ' disabled') + '>Проверить</button></div></div></div>';
+
     h += '<div class="set-group"><div class="set-title">Мои данные</div><div class="set-card"><div class="row wrap" style="display:block">' +
       '<div class="row-label" style="margin-bottom:10px">Скачать прогресс<small>Файл с профилем, настройками, сегодняшним планом и историей за выбранный период</small></div>' +
       '<div class="seg" role="group" aria-label="Период">' +
@@ -379,6 +398,16 @@
 
     if (sh.type === 'settings') {
       body = settingsSheet();
+    } else if (sh.type === 'calendar') {
+      var cal = ui.cal;
+      var calRows = [['daily', 'Каждый день: подъём и отбой', 'утреннее и вечернее напоминания'], ['school', 'Будни: пора выходить в школу', 'за 10 минут до выхода'], ['tasks', 'Сегодняшние задачи', 'за 5 минут до начала']];
+      body = '<h2>Напоминания в календарь</h2><p class="sub">Файл откроется в календаре телефона. Сигналы будут приходить, даже когда НеОпоздай закрыт.</p>' +
+        '<div class="set-card">' + calRows.map(function (r) {
+          return '<div class="row"><div class="row-label" id="cal-' + r[0] + '">' + r[1] + '<small>' + r[2] + '</small></div>' +
+            '<button type="button" class="switch" role="switch" aria-checked="' + !!cal[r[0]] + '" aria-labelledby="cal-' + r[0] + '" data-act="calToggle" data-k="' + r[0] + '"></button></div>';
+        }).join('') + '</div>' +
+        '<p class="note">Календарь не узнает, если ты сдвинешь задачу в приложении. Скачай файл ещё раз: события обновятся, а не задвоятся.</p>' +
+        '<button type="button" class="btn btn-primary btn-block" data-act="doIcs" style="margin:12px 0 8px">' + I('down') + 'Скачать файл календаря</button>' + closeBtn();
     } else if (sh.type === 'guide') {
       body = guideSheet();
     } else if (sh.type === 'import' && ui.importData) {
@@ -548,6 +577,7 @@
     openSettings: 'open', openDone: 'open', openMore: 'open', openAdd: 'open', openRemove: 'open', openProfile: 'open', openGuide: 'open', openReset: 'open', openLogout: 'open',
     finish: 'done', undone: 'undo', undo: 'undo', del: 'warn', confirmShift: 'shift',
     aiApply: 'add', freedRest: 'add', freedNext: 'add', doLogout: 'warn', doReset: 'warn',
+    openCalendar: 'open', toggleNotify: null, doIcs: null, testNotify: null,
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null, guideSkip: null
   };
   var A = {
@@ -765,13 +795,50 @@
     },
     openLogout: function () { ui.sheet = { type: 'logout' }; render(); },
     doLogout: function () {
-      NP.resetState(); ui = { sheet: null, enter: true, pop: null, ringPct: 0, nextPct: 0, exportDays: 30, importData: null };
+      NP.resetState(); ui = newUi();
       save(); NP.syncFlush(); render(); window.scrollTo(0, 0);
     },
     openReset: function () { ui.sheet = { type: 'reset' }; render(); },
     doReset: function () {
       mutate(function () { state.tasks = buildPlan([], false); state.fatigue = null; state.tomorrow = { buffer: false, removed: [] }; }, null);
       ui.sheet = null; render(); toast('День начат заново', true);
+    },
+
+    /* уведомления браузера: разрешение нужно спрашивать прямо из нажатия */
+    toggleNotify: function () {
+      var perm = R.permission();
+      if (perm === 'unsupported') { FX.play('warn'); toast('Этот браузер не поддерживает уведомления. Используй календарь.', false); return; }
+      if (state.settings.notify && perm === 'granted') {
+        state.settings.notify = false; save(); render(); toast('Уведомления выключены', false); return;
+      }
+      if (perm === 'denied') { FX.play('warn'); toast('Браузер заблокировал уведомления для этого сайта. Разреши их в настройках сайта.', false); return; }
+      R.request().then(function (p) {
+        if (p === 'granted') {
+          state.settings.notify = true; save(); render();
+          FX.play('cheer'); R.test(); toast('Уведомления включены', false);
+        } else {
+          FX.play('warn'); toast('Без разрешения уведомления не работают. Календарь работает и без него.', false);
+        }
+      });
+    },
+    toggleNotifyTasks: function () {
+      state.settings.notifyTasks = state.settings.notifyTasks === false;
+      save(); render();
+    },
+    testNotify: function () { R.test(); toast('Тестовое уведомление отправлено', false); },
+    openCalendar: function () { ui.sheet = { type: 'calendar' }; render(); },
+    calToggle: function (d) { ui.cal[d.k] = !ui.cal[d.k]; render(); },
+    doIcs: function () {
+      var text = R.buildIcs(ui.cal);
+      if (!text) { FX.play('warn'); toast('Выбери хотя бы одно напоминание.', false); return; }
+      var blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = 'neopozdai-calendar.ics';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      FX.play('add');
+      toast('Файл скачивается. Открой его, чтобы добавить напоминания в календарь.', false);
     },
 
     toggleSound: function () {
@@ -861,6 +928,8 @@
 
   /* связка с ядром: оно просит перерисовать экран через эти функции */
   NP.hooks.render = render;
+  /* напоминание пришло, пока приложение открыто: показываем внутри приложения */
+  NP.hooks.notify = function (title, body) { toast(title + '. ' + body, false); FX.play('open'); };
   NP.hooks.syncStatus = function () {
     if (ui.sheet && ui.sheet.type === 'settings' && state.profile) renderSheet();
   };
@@ -885,6 +954,7 @@
     ai.checked = true;
   }
   NP.syncInit();
+  R.start();
   setInterval(function () {
     var before = state.date;
     rollover();

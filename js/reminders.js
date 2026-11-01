@@ -1,0 +1,165 @@
+/* reminders.js: напоминания. Что и когда напомнить, уведомления браузера и файл календаря (.ics).
+   Два способа дополняют друг друга: пока приложение открыто, уведомления шлёт оно само;
+   когда закрыто, напоминает календарь телефона (файл скачивается один раз). */
+(function (global) {
+  'use strict';
+  var NP = global.NP;
+  var R = NP.reminders = {};
+  NP.hooks.notify = NP.hooks.notify || function () {};
+
+  var WINDOW = 15;           /* уведомление не опаздывает дольше 15 минут, старое не показываем */
+  var FIRED_KEY = 'neopozdai-fired';
+  var swReg = null;
+
+  /* ---------- что напоминать сегодня ---------- */
+  R.list = function () {
+    var s = NP.state, st = s.settings, out = [];
+    if (!s.profile) return out;
+    var fmt = NP.fmt, bed = NP.bedtime();
+    var pending = NP.sorted(s.tasks).filter(function (t) { return t.status !== 'done'; });
+    var school = pending.filter(function (t) { return t.cat === 'school'; })[0];
+
+    out.push({ id: 'wake', at: st.wake, title: 'Доброе утро', body: 'Пора вставать.' + (school ? ' Выходи в ' + fmt(school.start - st.travel) + ', чтобы не опоздать.' : ' План дня уже ждёт тебя.') });
+    if (school) {
+      var leave = school.start - st.travel;
+      out.push({ id: 'leave:' + leave, at: leave - 10, title: 'Пора собираться', body: 'Через 10 минут выходи в школу (в ' + fmt(leave) + ').' });
+    }
+    if (bed >= 18 * 60) {
+      out.push({ id: 'evening', at: bed - 30, title: 'Скоро отбой', body: 'Через 30 минут отбой (' + fmt(bed) + '). Собери сумку сейчас.' });
+      out.push({ id: 'bed', at: bed, title: 'Пора спать', body: 'Отбой. Утром ты скажешь себе спасибо.' });
+    }
+    if (st.notifyTasks !== false) {
+      pending.filter(function (t) { return t.cat !== 'school'; }).forEach(function (t) {
+        out.push({ id: 'task:' + t.id + ':' + t.start, at: Math.max(0, t.start - 5), title: t.title, body: 'Начало через 5 минут (в ' + fmt(t.start) + ').' });
+      });
+    }
+    return out.map(function (r) { r.at = Math.max(0, Math.min(1439, r.at)); return r; });
+  };
+
+  /* ---------- уведомления браузера ---------- */
+  R.supported = function () { return typeof global.Notification === 'function'; };
+  R.permission = function () { return R.supported() ? global.Notification.permission : 'unsupported'; };
+  R.status = function () {
+    var perm = R.permission();
+    return { supported: perm !== 'unsupported', permission: perm, on: !!NP.state.settings.notify && perm === 'granted' };
+  };
+  /* вызывать прямо из обработчика нажатия: браузер спрашивает разрешение только после действия пользователя */
+  R.request = function () {
+    return new Promise(function (resolve) {
+      try {
+        var p = global.Notification.requestPermission(resolve);
+        if (p && typeof p.then === 'function') p.then(resolve, function () { resolve('denied'); });
+      } catch (e) { resolve('denied'); }
+    }).then(function (perm) { if (perm === 'granted') registerWorker(); return perm; });
+  };
+
+  /* на телефонах (Android) уведомления показывает только service worker; на компьютере хватает и без него */
+  function registerWorker() {
+    if (swReg || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+    navigator.serviceWorker.register('sw.js').then(function (reg) { swReg = reg; }, function () {});
+  }
+
+  function deliver(r, force) {
+    /* страница на экране: достаточно сообщения внутри приложения; на заднем плане нужно системное уведомление */
+    if (document.visibilityState === 'visible' && !force) { NP.hooks.notify(r.title, r.body); return; }
+    if (R.permission() !== 'granted') return;
+    var opts = { body: r.body, tag: 'neopozdai-' + r.id, lang: 'ru' };
+    function plain() {
+      try { new global.Notification(r.title, opts); } catch (e) { NP.hooks.notify(r.title, r.body); }
+    }
+    if (swReg && swReg.showNotification) swReg.showNotification(r.title, opts).catch(plain);
+    else plain();
+  }
+  R.test = function () { deliver({ id: 'test', title: 'НеОпоздай', body: 'Проверка: уведомления работают.' }, true); };
+
+  function firedLoad() {
+    var today = NP.dayKey(new Date());
+    try {
+      var f = JSON.parse(localStorage.getItem(FIRED_KEY));
+      if (f && f.date === today && f.ids) return f;
+    } catch (e) {}
+    return { date: today, ids: {} };
+  }
+  function tick() {
+    var st = NP.state;
+    if (!st.profile || !st.settings.notify || R.permission() !== 'granted') return;
+    var now = NP.nowMin(), f = firedLoad(), changed = false;
+    R.list().forEach(function (r) {
+      if (now >= r.at && now < r.at + WINDOW && !f.ids[r.id]) { f.ids[r.id] = 1; changed = true; deliver(r, false); }
+    });
+    if (changed) { try { localStorage.setItem(FIRED_KEY, JSON.stringify(f)); } catch (e) {} }
+  }
+  R.tick = tick;
+  R.start = function () {
+    if (R.permission() === 'granted') registerWorker();
+    setInterval(tick, 20000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick(); });
+    tick();
+  };
+
+  /* ---------- файл календаря (.ics) ---------- */
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  /* «плавающее» местное время без пояса: календарь покажет его по часам телефона */
+  function local(date, minutes) {
+    var d = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, minutes);
+    return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 'T' + p2(d.getHours()) + p2(d.getMinutes()) + '00';
+  }
+  function stamp() {
+    var d = new Date();
+    return d.getUTCFullYear() + p2(d.getUTCMonth() + 1) + p2(d.getUTCDate()) + 'T' + p2(d.getUTCHours()) + p2(d.getUTCMinutes()) + p2(d.getUTCSeconds()) + 'Z';
+  }
+  function esc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  /* строка календаря не длиннее 75 байт: длинные переносим, как требует формат */
+  function fold(line) {
+    var enc = new TextEncoder(), out = '', cur = '', bytes = 0;
+    Array.from(line).forEach(function (ch) {
+      var n = enc.encode(ch).length;
+      if (bytes + n > 73) { out += cur + '\r\n '; cur = ''; bytes = 1; }
+      cur += ch; bytes += n;
+    });
+    return out + cur;
+  }
+
+  /* opts: { daily, school, tasks }; вернёт текст файла или null, если выбирать нечего */
+  R.buildIcs = function (opts) {
+    var s = NP.state, st = s.settings, bed = NP.bedtime(), fmt = NP.fmt;
+    var today = new Date(), seq = Math.floor(Date.now() / 60000), dtstamp = stamp();
+    var events = [];
+
+    function add(e) { events.push(e); }
+    if (opts.daily) {
+      add({ uid: 'wake', title: 'НеОпоздай: подъём', desc: 'Доброе утро! Открой НеОпоздай и посмотри план дня.', start: st.wake, end: st.wake + 10, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
+      if (bed >= 18 * 60) {
+        add({ uid: 'evening', title: 'НеОпоздай: скоро отбой', desc: 'Через 30 минут отбой (' + fmt(bed) + '). Собери сумку.', start: bed - 30, end: bed - 20, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
+        add({ uid: 'bed', title: 'НеОпоздай: отбой', desc: 'Пора спать.', start: bed, end: bed + 10, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
+      }
+    }
+    if (opts.school) {
+      var leave = st.schoolStart - st.travel;
+      add({ uid: 'school', title: 'НеОпоздай: пора выходить в школу', desc: 'Выходи в ' + fmt(leave) + ', уроки в ' + fmt(st.schoolStart) + '.', start: leave, end: leave + 10, rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', alarm: '-PT10M' });
+    }
+    if (opts.tasks) {
+      NP.sorted(s.tasks).filter(function (t) { return t.status !== 'done' && t.cat !== 'school'; }).forEach(function (t) {
+        add({ uid: 'task-' + NP.dayKey(today) + '-' + t.id, title: 'НеОпоздай: ' + t.title, desc: 'Задача из плана на сегодня.', start: t.start, end: t.end, alarm: '-PT5M' });
+      });
+    }
+    if (!events.length) return null;
+
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//НеОпоздай//RU', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:НеОпоздай'];
+    events.forEach(function (e) {
+      L.push('BEGIN:VEVENT');
+      L.push('UID:neopozdai-' + e.uid + '@neopozdai');
+      L.push('DTSTAMP:' + dtstamp);
+      L.push('SEQUENCE:' + seq);            /* больше прежнего: повторная загрузка обновляет события, а не дублирует */
+      L.push('DTSTART:' + local(today, e.start));
+      L.push('DTEND:' + local(today, e.end));
+      if (e.rrule) L.push('RRULE:' + e.rrule);
+      L.push('SUMMARY:' + esc(e.title));
+      L.push('DESCRIPTION:' + esc(e.desc));
+      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(e.title), 'TRIGGER:' + e.alarm, 'END:VALARM');
+      L.push('END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return L.map(fold).join('\r\n') + '\r\n';
+  };
+})(window);
