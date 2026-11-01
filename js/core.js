@@ -87,28 +87,64 @@
       savedAt: 0,
       profile: null,
       tomorrow: { buffer: false, removed: [] },
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false }
+      history: [],
+      guideSeen: false,
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true }
     };
+  }
+  function clamp(v, lo, hi, dflt) {
+    v = +v;
+    return isFinite(v) && v >= lo && v <= hi ? v : dflt;
+  }
+  /* задачи и история могут прийти из файла, поэтому оставляем только корректные записи */
+  function cleanTask(t) {
+    if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
+    var st = +t.start, en = +t.end;
+    /* до 48 часов: сдвиги иногда уводят позднюю задачу за полночь, терять её при перезагрузке нельзя */
+    if (!(st >= 0 && en <= 2880 && en > st)) return null;
+    return {
+      id: typeof t.id === 'string' && t.id ? t.id.slice(0, 40) : 'u' + Date.now() + Math.floor(Math.random() * 1000),
+      title: t.title.trim().slice(0, 60), start: st, end: en,
+      cat: CATS[t.cat] ? t.cat : 'other',
+      status: t.status === 'done' ? 'done' : 'pending',
+      shiftedBy: +t.shiftedBy > 0 ? +t.shiftedBy : 0
+    };
+  }
+  function cleanHistory(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (h) {
+      if (!h || !/^\d{4}-\d{2}-\d{2}$/.test(String(h.date)) || seen[h.date]) return;
+      var total = Math.max(0, Math.min(99, parseInt(h.total, 10) || 0));
+      var done = Math.max(0, Math.min(total, parseInt(h.done, 10) || 0));
+      seen[h.date] = true;
+      out.push({ date: h.date, done: done, total: total, shifted: Math.max(0, parseInt(h.shifted, 10) || 0), fatigue: typeof h.fatigue === 'number' && h.fatigue >= 0 && h.fatigue <= 4 ? h.fatigue : null });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return out.slice(-365);
   }
   function normalize(s) {
     var base = freshState();
     if (s && Array.isArray(s.tasks)) {
-      base.date = s.date || base.date;
-      base.tasks = s.tasks;
+      base.date = /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) ? s.date : base.date;
+      base.tasks = s.tasks.map(cleanTask).filter(Boolean);
+      base.history = cleanHistory(s.history);
+      base.guideSeen = !!s.guideSeen;
       base.savedAt = +s.savedAt || 0;
       base.fatigue = typeof s.fatigue === 'number' ? s.fatigue : null;
       if (s.tomorrow) base.tomorrow = { buffer: !!s.tomorrow.buffer, removed: Array.isArray(s.tomorrow.removed) ? s.tomorrow.removed : [] };
       if (s.settings) base.settings = {
-        wake: +s.settings.wake || 420,
-        sleep: +s.settings.sleep || 8,
-        travel: +s.settings.travel || 20,
-        schoolStart: +s.settings.schoolStart || TEMPLATE[0].start,
-        schoolEnd: +s.settings.schoolEnd || TEMPLATE[0].end,
+        wake: clamp(s.settings.wake, 0, 1439, 420),
+        sleep: clamp(s.settings.sleep, 6, 12, 8),
+        travel: clamp(s.settings.travel, 0, 180, 20),
+        schoolStart: clamp(s.settings.schoolStart, 0, 1438, TEMPLATE[0].start),
+        schoolEnd: clamp(s.settings.schoolEnd, 1, 1439, TEMPLATE[0].end),
         aiProvider: ['groq','openai','deepseek','gemini'].indexOf(s.settings.aiProvider) >= 0 ? s.settings.aiProvider : 'none',
         aiModel: typeof s.settings.aiModel === 'string' ? s.settings.aiModel : '',
-        proInterest: !!s.settings.proInterest
+        proInterest: !!s.settings.proInterest,
+        sound: s.settings.sound !== false
       };
-      if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name), nick: String(s.profile.nick), age: +s.profile.age || 0 };
+      if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
+      if (base.settings.schoolEnd <= base.settings.schoolStart) { base.settings.schoolStart = TEMPLATE[0].start; base.settings.schoolEnd = TEMPLATE[0].end; }
     }
     return base;
   }
@@ -145,6 +181,7 @@
   function rollover() {
     var today = dayKey(new Date());
     if (state.date !== today) {
+      if (state.profile) recordDay(state.date);
       state.tasks = buildPlan(state.tomorrow.removed, state.tomorrow.buffer);
       state.tomorrow = { buffer: false, removed: [] };
       state.fatigue = null;
@@ -152,6 +189,71 @@
       save();
     }
   }
+  /* ---------- история дней: одна короткая запись на день ---------- */
+  function daySummary(date) {
+    var done = state.tasks.filter(function (t) { return t.status === 'done'; }).length;
+    return {
+      date: date, done: done, total: state.tasks.length,
+      shifted: state.tasks.filter(function (t) { return t.shiftedBy > 0; }).length,
+      fatigue: typeof state.fatigue === 'number' ? state.fatigue : null
+    };
+  }
+  function recordDay(date) {
+    if (!state.tasks.length) return;
+    var rec = daySummary(date);
+    state.history = state.history.filter(function (h) { return h.date !== date; });
+    state.history.push(rec);
+    state.history = cleanHistory(state.history);
+  }
+  /* последние 7 дней (с сегодняшним): для полоски «Твоя неделя» */
+  function weekStats() {
+    var out = [], byDate = {};
+    state.history.forEach(function (h) { byDate[h.date] = h; });
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var key = dayKey(d);
+      var rec = i === 0 ? daySummary(key) : byDate[key];
+      out.push({ date: key, weekday: d.getDay(), today: i === 0, done: rec ? rec.done : 0, total: rec ? rec.total : 0, known: !!rec });
+    }
+    return out;
+  }
+
+  /* ---------- выгрузка и загрузка данных (файл на устройстве пользователя) ---------- */
+  var FILE_APP = 'neopozdai', FILE_VERSION = 1;
+  function exportData(days) {
+    var today = dayKey(new Date());
+    var copy = JSON.parse(JSON.stringify(state));
+    delete copy.savedAt;
+    var hist = copy.history.filter(function (h) { return h.date !== today; });
+    hist.push(daySummary(today));
+    if (days > 0) {
+      var from = new Date(); from.setDate(from.getDate() - (days - 1));
+      var fromKey = dayKey(from);
+      hist = hist.filter(function (h) { return h.date >= fromKey; });
+    }
+    copy.history = hist;
+    return { app: FILE_APP, version: FILE_VERSION, exportedAt: new Date().toISOString(), range: days > 0 ? days : 'all', data: copy };
+  }
+  function parseImport(text) {
+    var obj;
+    try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'Это не файл НеОпоздай: он не читается.' }; }
+    if (!obj || obj.app !== FILE_APP || !obj.data) return { ok: false, error: 'Это не файл НеОпоздай.' };
+    if ((obj.version == null ? 1 : +obj.version) > FILE_VERSION) return { ok: false, error: 'Файл создан в более новой версии приложения.' };
+    var data = normalize(obj.data);
+    if (!data.profile) return { ok: false, error: 'В файле нет профиля.' };
+    return { ok: true, data: data, info: { name: data.profile.name, nick: data.profile.nick, days: data.history.length, date: String(obj.exportedAt || '').slice(0, 10) } };
+  }
+  /* история объединяется (запись из файла главнее), остальное берётся из файла */
+  function applyImport(data) {
+    var merged = state.history.concat(data.history);
+    var seen = {};
+    merged = merged.reverse().filter(function (h) { if (seen[h.date]) return false; seen[h.date] = true; return true; });
+    data.history = cleanHistory(merged);
+    replaceState(data);
+    rollover();
+    save();
+  }
+
   /* ---------- account sync: private per-viewer document, localStorage stays as the fallback ---------- */
   function syncSchedule() {
     if (!sync.on) return;
@@ -665,6 +767,8 @@
   NP.save = save; NP.rollover = rollover; NP.replaceState = replaceState; NP.resetState = resetState;
   NP.takeSnapshot = takeSnapshot; NP.restoreSnapshot = restoreSnapshot;
   NP.syncInit = syncInit; NP.syncFlush = syncFlush;
+  NP.dayKey = dayKey; NP.weekStats = weekStats;
+  NP.exportData = exportData; NP.parseImport = parseImport; NP.applyImport = applyImport;
   NP.getApiKey = getApiKey; NP.setApiKey = setApiKey;
   NP.apiPlan = apiPlan; NP.localPlan = localPlan; NP.aiPrompt = aiPrompt; NP.aiClean = aiClean;
 
