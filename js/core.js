@@ -23,7 +23,13 @@
   function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function nowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
-  function dateLabel(d) { return cap(d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })); }
+  function dateLabel(d) { return cap(d.toLocaleDateString(NP.i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' })); }
+  /* короткое название дня недели на текущем языке (0 = воскресенье) */
+  function weekdayShort(day) { return new Date(2024, 0, 7 + day).toLocaleDateString(NP.i18n.locale, { weekday: 'short' }).replace('.', ''); }
+  /* названия стандартных задач переводятся, названия своих остаются как их написали */
+  function taskTitle(t) {
+    return /^t[1-4]$/.test(t.id) ? NP.i18n.t('tpl.' + t.id) : t.title;
+  }
   function byStart(a, b) { return a.start - b.start || a.end - b.end; }
   function sorted(list) { return list.slice().sort(byStart); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -89,7 +95,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true }
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, lang: NP.i18n.detect(), hue: 215 }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -143,7 +149,9 @@
         proInterest: !!s.settings.proInterest,
         sound: s.settings.sound !== false,
         notify: !!s.settings.notify,
-        notifyTasks: s.settings.notifyTasks !== false
+        notifyTasks: s.settings.notifyTasks !== false,
+        lang: NP.i18n.langs.indexOf(s.settings.lang) >= 0 ? s.settings.lang : NP.i18n.detect(),
+        hue: Math.round(clamp(s.settings.hue, 0, 359, 215))
       };
       if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
       if (base.settings.schoolEnd <= base.settings.schoolStart) { base.settings.schoolStart = TEMPLATE[0].start; base.settings.schoolEnd = TEMPLATE[0].end; }
@@ -158,12 +166,14 @@
     return freshState();
   }
   var state = load();
+  NP.i18n.setLang(state.settings.lang);
   var snapshot = null;
   var sync = { ref: null, on: false, timer: null, busy: false, dirty: false };
   /* state всегда один и тот же объект: при замене меняем содержимое, а не ссылку */
   function replaceState(next) {
     Object.keys(state).forEach(function (k) { delete state[k]; });
     Object.keys(next).forEach(function (k) { state[k] = next[k]; });
+    NP.i18n.setLang(state.settings.lang);
   }
   function resetState() { replaceState(freshState()); snapshot = null; }
   function takeSnapshot() { snapshot = JSON.stringify({ tasks: state.tasks, fatigue: state.fatigue, tomorrow: state.tomorrow }); }
@@ -238,11 +248,11 @@
   }
   function parseImport(text) {
     var obj;
-    try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'Это не файл НеОпоздай: он не читается.' }; }
-    if (!obj || obj.app !== FILE_APP || !obj.data) return { ok: false, error: 'Это не файл НеОпоздай.' };
-    if ((obj.version == null ? 1 : +obj.version) > FILE_VERSION) return { ok: false, error: 'Файл создан в более новой версии приложения.' };
+    try { obj = JSON.parse(text); } catch (e) { return { ok: false, code: 'unreadable' }; }
+    if (!obj || obj.app !== FILE_APP || !obj.data) return { ok: false, code: 'notfile' };
+    if ((obj.version == null ? 1 : +obj.version) > FILE_VERSION) return { ok: false, code: 'newer' };
     var data = normalize(obj.data);
-    if (!data.profile) return { ok: false, error: 'В файле нет профиля.' };
+    if (!data.profile) return { ok: false, code: 'noprofile' };
     return { ok: true, data: data, info: { name: data.profile.name, nick: data.profile.nick, days: data.history.length, date: String(obj.exportedAt || '').slice(0, 10) } };
   }
   /* история объединяется (запись из файла главнее), остальное берётся из файла */
@@ -409,7 +419,7 @@
     var bed = bedtime(), limit = bed >= 18 * 60 ? bed : 23 * 60;
     var age = state.profile ? state.profile.age : 15;
     var cur = sorted(state.tasks).filter(function (t) { return t.status !== 'done'; }).map(function (t) {
-      return '- ' + fmt(t.start) + '–' + fmt(t.end) + ' ' + t.title + ' (' + (CATS[t.cat] || 'Другое') + ')';
+      return '- ' + fmt(t.start) + '–' + fmt(t.end) + ' ' + taskTitle(t) + ' (' + (CATS[t.cat] || 'Другое') + ')';
     }).join('\n') || '- пока ничего';
     var wake = state.settings ? state.settings.wake : 420;
     var sleepH = state.settings ? state.settings.sleep : 8;
@@ -419,6 +429,7 @@
     var extra = 'Сдвигов задач сегодня: ' + shiftedN + '.' + (fatigue != null ? ' Самооценка усталости: ' + fatigue + '/4.' : '');
     return [
       'Ты помощник-планировщик дня для школьника. Помоги успеть день и не уезжать за отбой.',
+      'Язык названий дел и совета (note): ' + NP.i18n.t('lang.name') + '.',
       'Возраст: ' + age + '. Сейчас ' + fmt(nowMin()) + '. ' + regimeLine + ' ' + extra,
       'Планируй не раньше ' + fmt(now) + ' и закончи всё до ' + fmt(limit) + ' (отбой). Если не влезает — убери менее важное и напиши об этом в note.',
       'Уже есть в плане (не пересекайся):',
@@ -769,7 +780,7 @@
   NP.save = save; NP.rollover = rollover; NP.replaceState = replaceState; NP.resetState = resetState;
   NP.takeSnapshot = takeSnapshot; NP.restoreSnapshot = restoreSnapshot;
   NP.syncInit = syncInit; NP.syncFlush = syncFlush;
-  NP.dayKey = dayKey; NP.weekStats = weekStats;
+  NP.dayKey = dayKey; NP.weekStats = weekStats; NP.taskTitle = taskTitle; NP.weekdayShort = weekdayShort;
   NP.exportData = exportData; NP.parseImport = parseImport; NP.applyImport = applyImport;
   NP.getApiKey = getApiKey; NP.setApiKey = setApiKey;
   NP.apiPlan = apiPlan; NP.localPlan = localPlan; NP.aiPrompt = aiPrompt; NP.aiClean = aiClean;

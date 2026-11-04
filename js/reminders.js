@@ -15,22 +15,22 @@
   R.list = function () {
     var s = NP.state, st = s.settings, out = [];
     if (!s.profile) return out;
-    var fmt = NP.fmt, bed = NP.bedtime();
-    var pending = NP.sorted(s.tasks).filter(function (t) { return t.status !== 'done'; });
-    var school = pending.filter(function (t) { return t.cat === 'school'; })[0];
+    var fmt = NP.fmt, bed = NP.bedtime(), t = NP.i18n.t;
+    var pending = NP.sorted(s.tasks).filter(function (x) { return x.status !== 'done'; });
+    var school = pending.filter(function (x) { return x.cat === 'school'; })[0];
 
-    out.push({ id: 'wake', at: st.wake, title: 'Доброе утро', body: 'Пора вставать.' + (school ? ' Выходи в ' + fmt(school.start - st.travel) + ', чтобы не опоздать.' : ' План дня уже ждёт тебя.') });
+    out.push({ id: 'wake', at: st.wake, title: t('rem.wake.title'), body: t('rem.wake.body') + (school ? t('rem.wake.leave', { time: fmt(school.start - st.travel) }) : t('rem.wake.plan')) });
     if (school) {
       var leave = school.start - st.travel;
-      out.push({ id: 'leave:' + leave, at: leave - 10, title: 'Пора собираться', body: 'Через 10 минут выходи в школу (в ' + fmt(leave) + ').' });
+      out.push({ id: 'leave:' + leave, at: leave - 10, title: t('rem.leave.title'), body: t('rem.leave.body', { time: fmt(leave) }) });
     }
     if (bed >= 18 * 60) {
-      out.push({ id: 'evening', at: bed - 30, title: 'Скоро отбой', body: 'Через 30 минут отбой (' + fmt(bed) + '). Собери сумку сейчас.' });
-      out.push({ id: 'bed', at: bed, title: 'Пора спать', body: 'Отбой. Утром ты скажешь себе спасибо.' });
+      out.push({ id: 'evening', at: bed - 30, title: t('rem.evening.title'), body: t('rem.evening.body', { bed: fmt(bed) }) });
+      out.push({ id: 'bed', at: bed, title: t('rem.bed.title'), body: t('rem.bed.body') });
     }
     if (st.notifyTasks !== false) {
-      pending.filter(function (t) { return t.cat !== 'school'; }).forEach(function (t) {
-        out.push({ id: 'task:' + t.id + ':' + t.start, at: Math.max(0, t.start - 5), title: t.title, body: 'Начало через 5 минут (в ' + fmt(t.start) + ').' });
+      pending.filter(function (x) { return x.cat !== 'school'; }).forEach(function (x) {
+        out.push({ id: 'task:' + x.id + ':' + x.start, at: Math.max(0, x.start - 5), title: NP.taskTitle(x), body: t('rem.task.body', { time: fmt(x.start) }) });
       });
     }
     return out.map(function (r) { r.at = Math.max(0, Math.min(1439, r.at)); return r; });
@@ -70,7 +70,7 @@
     if (swReg && swReg.showNotification) swReg.showNotification(r.title, opts).catch(plain);
     else plain();
   }
-  R.test = function () { deliver({ id: 'test', title: 'НеОпоздай', body: 'Проверка: уведомления работают.' }, true); };
+  R.test = function () { deliver({ id: 'test', title: 'НеОпоздай', body: NP.i18n.t('rem.test.body') }, true); };
 
   function firedLoad() {
     var today = NP.dayKey(new Date());
@@ -122,25 +122,25 @@
 
   /* opts: { daily, school, tasks }; вернёт текст файла или null, если выбирать нечего */
   R.buildIcs = function (opts) {
-    var s = NP.state, st = s.settings, bed = NP.bedtime(), fmt = NP.fmt;
+    var s = NP.state, st = s.settings, bed = NP.bedtime(), fmt = NP.fmt, t = NP.i18n.t;
     var today = new Date(), seq = Math.floor(Date.now() / 60000), dtstamp = stamp();
     var events = [];
 
     function add(e) { events.push(e); }
     if (opts.daily) {
-      add({ uid: 'wake', title: 'НеОпоздай: подъём', desc: 'Доброе утро! Открой НеОпоздай и посмотри план дня.', start: st.wake, end: st.wake + 10, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
+      add({ uid: 'wake', title: 'НеОпоздай: ' + t('ics.wake'), desc: t('ics.wake.desc'), start: st.wake, end: st.wake + 10, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
       if (bed >= 18 * 60) {
-        add({ uid: 'evening', title: 'НеОпоздай: скоро отбой', desc: 'Через 30 минут отбой (' + fmt(bed) + '). Собери сумку.', start: bed - 30, end: bed - 20, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
-        add({ uid: 'bed', title: 'НеОпоздай: отбой', desc: 'Пора спать.', start: bed, end: bed + 10, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
+        add({ uid: 'evening', title: 'НеОпоздай: ' + t('ics.evening'), desc: t('ics.evening.desc', { bed: fmt(bed) }), start: bed - 30, end: bed - 20, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
+        add({ uid: 'bed', title: 'НеОпоздай: ' + t('ics.bed'), desc: t('ics.bed.desc'), start: bed, end: bed + 10, rrule: 'FREQ=DAILY', alarm: 'PT0S' });
       }
     }
     if (opts.school) {
       var leave = st.schoolStart - st.travel;
-      add({ uid: 'school', title: 'НеОпоздай: пора выходить в школу', desc: 'Выходи в ' + fmt(leave) + ', уроки в ' + fmt(st.schoolStart) + '.', start: leave, end: leave + 10, rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', alarm: '-PT10M' });
+      add({ uid: 'school', title: 'НеОпоздай: ' + t('ics.school'), desc: t('ics.school.desc', { leave: fmt(leave), start: fmt(st.schoolStart) }), start: leave, end: leave + 10, rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', alarm: '-PT10M' });
     }
     if (opts.tasks) {
-      NP.sorted(s.tasks).filter(function (t) { return t.status !== 'done' && t.cat !== 'school'; }).forEach(function (t) {
-        add({ uid: 'task-' + NP.dayKey(today) + '-' + t.id, title: 'НеОпоздай: ' + t.title, desc: 'Задача из плана на сегодня.', start: t.start, end: t.end, alarm: '-PT5M' });
+      NP.sorted(s.tasks).filter(function (x) { return x.status !== 'done' && x.cat !== 'school'; }).forEach(function (x) {
+        add({ uid: 'task-' + NP.dayKey(today) + '-' + x.id, title: 'НеОпоздай: ' + NP.taskTitle(x), desc: t('ics.task.desc'), start: x.start, end: x.end, alarm: '-PT5M' });
       });
     }
     if (!events.length) return null;
