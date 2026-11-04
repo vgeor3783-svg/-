@@ -204,6 +204,43 @@
     for (var i = 0; i < known.length; i++) if (known[i][0].test(host)) return known[i][1];
     return host;
   }
+  /* встроенный плеер: ссылка на плейлист -> адрес плеера сервиса, который играет прямо в приложении.
+     null: этот сервис встроить нельзя, остаётся обычная ссылка. h: высота плеера; video: YouTube (16:9) */
+  function musicEmbed(url) {
+    var u;
+    try { u = new URL(url); } catch (e) { return null; }
+    if (u.protocol !== 'https:') return null;
+    var host = u.hostname.replace(/^(www|m)\./, ''), path = u.pathname, m;
+    var ID = /^[\w-]{1,80}$/;
+    if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtu.be') {
+      var list = u.searchParams.get('list'), v = host === 'youtu.be' ? path.slice(1) : u.searchParams.get('v');
+      if (list && ID.test(list)) return { src: 'https://www.youtube-nocookie.com/embed/videoseries?list=' + list, video: true };
+      if (v && ID.test(v)) return { src: 'https://www.youtube-nocookie.com/embed/' + v, video: true };
+      return null;
+    }
+    if (host === 'open.spotify.com') {
+      m = path.match(/^\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/);
+      return m ? { src: 'https://open.spotify.com/embed/' + m[1] + '/' + m[2], h: 152 } : null;
+    }
+    if (/^music\.yandex\.(ru|com|by|kz|uz)$/.test(host)) {
+      var base = 'https://' + host + '/iframe/';
+      if ((m = path.match(/^\/users\/([\w.-]+)\/playlists\/(\d+)/))) return { src: base + 'playlist/' + m[1] + '/' + m[2], h: 220 };
+      if ((m = path.match(/^\/album\/(\d+)\/track\/(\d+)/))) return { src: base + 'track/' + m[2] + '/' + m[1], h: 220 };
+      if ((m = path.match(/^\/album\/(\d+)/))) return { src: base + 'album/' + m[1], h: 220 };
+      return null;
+    }
+    if (host === 'soundcloud.com') {
+      return path.length > 1 ? { src: 'https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com' + path) + '&visual=false&show_comments=false', h: 166 } : null;
+    }
+    if (host === 'music.apple.com') {
+      return /^\/[a-z]{2}\/(playlist|album|song|station)\//.test(path) ? { src: 'https://embed.music.apple.com' + path + u.search, h: 175 } : null;
+    }
+    if (host === 'deezer.com') {
+      m = path.match(/^\/(?:[a-z]{2}\/)?(playlist|album|track|artist)\/(\d+)/);
+      return m ? { src: 'https://widget.deezer.com/widget/auto/' + m[1] + '/' + m[2], h: 160 } : null;
+    }
+    return null;
+  }
   function cleanSubjects(list) {
     return (Array.isArray(list) ? list : []).map(function (x) { return String(x).trim().slice(0, 30); }).filter(Boolean).slice(0, 12);
   }
@@ -968,7 +1005,7 @@
   NP.refreshToday = refreshToday; NP.usedImageIds = usedImageIds; NP.newId = newId;
   NP.weekdayLong = weekdayLong; NP.cleanSubjects = cleanSubjects; NP.DAYS_ORDER = DAYS_ORDER; NP.MAX_EXAMS = MAX_EXAMS;
   NP.dateFromKey = dateFromKey;
-  NP.MUSIC_CATS = MUSIC_CATS; NP.cleanUrl = cleanUrl; NP.musicService = musicService;
+  NP.MUSIC_CATS = MUSIC_CATS; NP.cleanUrl = cleanUrl; NP.musicService = musicService; NP.musicEmbed = musicEmbed;
 
   rollover();
 })(window);

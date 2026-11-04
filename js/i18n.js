@@ -556,12 +556,14 @@
     "toast.img.added": "Фото добавлено", "toast.img.deleted": "Фото удалено",
 
     "set.music": "Музыка для дел", "music.btn": "Музыка", "music.aria": "Открыть плейлист: {svc}", "music.ph": "Ссылка на плейлист",
-    "music.note": "Вставь ссылку на плейлист: Яндекс Музыка, Spotify, YouTube, VK и другие. На карточках задач этого типа появится кнопка «Музыка», она откроет плейлист в новой вкладке.",
+    "music.note": "Вставь ссылку на плейлист: Яндекс Музыка, Spotify, YouTube, VK и другие. На карточках задач этого типа появится кнопка «Музыка». YouTube, Spotify, Яндекс Музыка, SoundCloud, Apple Music и Deezer играют прямо в приложении (нужен интернет; Spotify, Яндекс и Apple без входа в аккаунт дают только отрывки), остальные открываются в новой вкладке.",
     "err.music": "Нужна ссылка, которая начинается с https://", "toast.music.saved": "Плейлист сохранён", "toast.music.cleared": "Плейлист убран",
     "set.bg": "Фон", "set.bg.on": "своя картинка", "set.bg.off": "цветные пятна в цвет палитры", "bg.pick": "Выбрать", "bg.clear": "Убрать",
     "toast.bg.set": "Фон обновлён", "toast.bg.cleared": "Фон убран",
     "avatar.change": "Поставить своё фото в профиль", "avatar.clear": "Убрать фото", "toast.avatar.set": "Фото профиля обновлено", "toast.avatar.cleared": "Фото профиля убрано",
-    "cheer.all": "Всё сделано! Claude празднует вместе с тобой."
+    "cheer.all": "Всё сделано! Claude празднует вместе с тобой.",
+    "music.playing": "Играет", "music.aria.play": "Включить плейлист в приложении: {svc}",
+    "player.open": "Открыть на сайте сервиса", "player.min": "Свернуть плеер", "player.expand": "Развернуть плеер", "player.close": "Закрыть плеер", "player.frame": "Плеер с музыкой"
   });
   Object.assign(D.en, {
     "btn.setup": "Set up", "set.school": "School and exams",
@@ -605,12 +607,14 @@
     "toast.img.added": "Photo added", "toast.img.deleted": "Photo deleted",
 
     "set.music": "Music for tasks", "music.btn": "Music", "music.aria": "Open playlist: {svc}", "music.ph": "Playlist link",
-    "music.note": "Paste a playlist link: Spotify, YouTube, Apple Music, Yandex Music and others. Tasks of this type get a “Music” button that opens the playlist in a new tab.",
+    "music.note": "Paste a playlist link: Spotify, YouTube, Apple Music, Yandex Music and others. Tasks of this type get a “Music” button. YouTube, Spotify, Yandex Music, SoundCloud, Apple Music and Deezer play right in the app (internet needed; Spotify, Yandex and Apple only play previews unless you are signed in), others open in a new tab.",
     "err.music": "The link must start with https://", "toast.music.saved": "Playlist saved", "toast.music.cleared": "Playlist removed",
     "set.bg": "Background", "set.bg.on": "your own picture", "set.bg.off": "colour blobs matching the palette", "bg.pick": "Choose", "bg.clear": "Remove",
     "toast.bg.set": "Background updated", "toast.bg.cleared": "Background removed",
     "avatar.change": "Set your own profile photo", "avatar.clear": "Remove photo", "toast.avatar.set": "Profile photo updated", "toast.avatar.cleared": "Profile photo removed",
-    "cheer.all": "All done! Claude is celebrating with you."
+    "cheer.all": "All done! Claude is celebrating with you.",
+    "music.playing": "Playing", "music.aria.play": "Play the playlist in the app: {svc}",
+    "player.open": "Open on the service website", "player.min": "Collapse player", "player.expand": "Expand player", "player.close": "Close player", "player.frame": "Music player"
   });
   Object.assign(D.es, {
     "btn.setup": "Configurar", "set.school": "Escuela y exámenes",
@@ -654,12 +658,14 @@
     "toast.img.added": "Foto añadida", "toast.img.deleted": "Foto borrada",
 
     "set.music": "Música para tareas", "music.btn": "Música", "music.aria": "Abrir lista: {svc}", "music.ph": "Enlace a la lista",
-    "music.note": "Pega el enlace de una lista: Spotify, YouTube, Apple Music, Deezer y otras. Las tareas de este tipo tendrán un botón «Música» que abre la lista en una pestaña nueva.",
+    "music.note": "Pega el enlace de una lista: Spotify, YouTube, Apple Music, Deezer y otras. Las tareas de este tipo tendrán un botón «Música». YouTube, Spotify, Yandex Music, SoundCloud, Apple Music y Deezer suenan dentro de la app (hace falta internet; Spotify, Yandex y Apple solo dan fragmentos sin iniciar sesión), los demás se abren en una pestaña nueva.",
     "err.music": "El enlace debe empezar por https://", "toast.music.saved": "Lista guardada", "toast.music.cleared": "Lista quitada",
     "set.bg": "Fondo", "set.bg.on": "tu propia imagen", "set.bg.off": "manchas de color a juego con la paleta", "bg.pick": "Elegir", "bg.clear": "Quitar",
     "toast.bg.set": "Fondo actualizado", "toast.bg.cleared": "Fondo quitado",
     "avatar.change": "Poner tu foto de perfil", "avatar.clear": "Quitar foto", "toast.avatar.set": "Foto de perfil actualizada", "toast.avatar.cleared": "Foto de perfil quitada",
-    "cheer.all": "¡Todo hecho! Claude lo celebra contigo."
+    "cheer.all": "¡Todo hecho! Claude lo celebra contigo.",
+    "music.playing": "Sonando", "music.aria.play": "Reproducir la lista en la app: {svc}",
+    "player.open": "Abrir en la web del servicio", "player.min": "Minimizar reproductor", "player.expand": "Ampliar reproductor", "player.close": "Cerrar reproductor", "player.frame": "Reproductor de música"
   });
 
   /* формы слов с числом: русский (1 / 2-4 / 5+), английский и испанский (1 / остальное) */

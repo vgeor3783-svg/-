@@ -50,7 +50,10 @@
     image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
     book: '<path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h10"/>',
-    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>',
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
   };
   function I(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; }
 
@@ -202,6 +205,50 @@
       el.classList.add('has-photo');
     }).catch(function () {});
   }
+  /* ---------- встроенный плеер ----------
+     Живёт в отдельном блоке #player вне главного экрана: перерисовка экрана его не трогает, музыка не прерывается.
+     Свернуть = спрятать плеер по высоте (не display:none, иначе некоторые сервисы ставят паузу). */
+  var player = { cat: null, url: null, mini: false };
+  function playerSize() {
+    var dock = document.getElementById('player');
+    document.body.style.setProperty('--player-h', dock.hidden ? '0px' : dock.offsetHeight + 'px');
+  }
+  function playerLabels() {
+    var dock = document.getElementById('player');
+    if (dock.hidden || !player.url) return;
+    dock.querySelector('.player-title').textContent = t('cat.' + player.cat) + ' · ' + NP.musicService(player.url);
+    dock.querySelector('.player-out').setAttribute('aria-label', t('player.open'));
+    dock.querySelector('[data-act="playerMin"]').setAttribute('aria-label', t(player.mini ? 'player.expand' : 'player.min'));
+    dock.querySelector('[data-act="playerClose"]').setAttribute('aria-label', t('player.close'));
+    dock.querySelector('iframe').title = t('player.frame');
+  }
+  function openPlayer(cat) {
+    var url = (state.settings.music || {})[cat], em = url && NP.musicEmbed(url);
+    var dock = document.getElementById('player');
+    if (!em) return;
+    if (player.url !== url) {
+      dock.innerHTML = '<div class="player-head"><span class="player-ic">' + I('music') + '</span><b class="player-title"></b>' +
+        '<a class="icon-btn player-out" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + I('ext') + '</a>' +
+        '<button type="button" class="icon-btn player-min" data-act="playerMin">' + I('chev') + '</button>' +
+        '<button type="button" class="icon-btn" data-act="playerClose">' + I('x') + '</button></div>' +
+        '<div class="player-frame' + (em.video ? ' video' : '') + '"' + (em.h ? ' style="height:' + em.h + 'px"' : '') + '>' +
+        '<iframe src="' + esc(em.src) + '" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+    }
+    player.cat = cat; player.url = url; player.mini = false;
+    dock.hidden = false;
+    dock.classList.remove('mini');
+    document.body.classList.add('has-player');
+    playerLabels();
+    playerSize();
+  }
+  function closePlayer() {
+    var dock = document.getElementById('player');
+    dock.innerHTML = ''; dock.hidden = true;
+    player.cat = null; player.url = null; player.mini = false;
+    document.body.classList.remove('has-player');
+    playerSize();
+  }
+
   /* наклейка с Claude для пустых блоков и праздников */
   function sticker(variant, cls) { return '<span class="sticker">' + NP.mascot(variant, cls) + '</span>'; }
 
@@ -257,7 +304,8 @@
       actions = '<div class="actions"><button type="button" class="btn btn-primary" data-act="openDone" data-id="' + esc(tk.id) + '">' + I('check') + te('task.done') + '</button>' +
         (tk.cat !== 'school' ? '<button type="button" class="btn btn-warn" data-act="openMore" data-id="' + esc(tk.id) + '">' + te('task.more') + '</button>'
           : '<button type="button" class="btn btn-link" data-act="openTimetable">' + te('tt.link') + '</button>') +
-        (song ? '<a class="btn btn-ghost" href="' + esc(song) + '" target="_blank" rel="noopener noreferrer" data-act="music" aria-label="' + esc(t('music.aria', { svc: NP.musicService(song) })) + '">' + I('music') + te('music.btn') + '</a>' : '') + '</div>';
+        (song && NP.musicEmbed(song) ? '<button type="button" class="btn btn-ghost" data-act="playMusic" data-cat="' + esc(tk.cat) + '" aria-label="' + esc(t('music.aria.play', { svc: NP.musicService(song) })) + '">' + I('music') + te(player.url === song ? 'music.playing' : 'music.btn') + '</button>'
+          : song ? '<a class="btn btn-ghost" href="' + esc(song) + '" target="_blank" rel="noopener noreferrer" data-act="music" aria-label="' + esc(t('music.aria', { svc: NP.musicService(song) })) + '">' + I('music') + te('music.btn') + '</a>' : '') + '</div>';
     }
     /* уроки дня из расписания: список предметов под названием школы */
     var lessons = '';
@@ -695,6 +743,8 @@
     applyTheme();
     applyBg();
     applyStatic();
+    if (reg && player.url) closePlayer();
+    playerLabels();
     FX.setEnabled(state.settings.sound !== false);
     document.getElementById('fab').hidden = reg || !!ui.sheet;
     if (reg) who.hidden = true;
@@ -841,7 +891,7 @@
     finish: 'done', undone: 'undo', undo: 'undo', del: 'warn', confirmShift: 'shift',
     aiApply: 'add', freedRest: 'add', freedNext: 'add', doLogout: 'warn', doReset: 'warn',
     openCalendar: 'open', toggleNotify: null, doIcs: null, testNotify: null,
-    openTimetable: 'open', openExams: 'open', openJournal: 'open', openImg: 'open', delImg: 'warn', exDel: 'warn', exAdd: null, addImg: null, music: 'open',
+    openTimetable: 'open', openExams: 'open', openJournal: 'open', openImg: 'open', delImg: 'warn', exDel: 'warn', exAdd: null, addImg: null, music: 'open', playMusic: null, playerMin: null, playerClose: null,
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null
   };
   var A = {
@@ -1204,6 +1254,13 @@
       save(); render(); toast(t('toast.avatar.cleared'), false);
     },
     music: function () {},
+    playMusic: function (d) { openPlayer(d.cat); renderMain(); },
+    playerMin: function () {
+      player.mini = !player.mini;
+      document.getElementById('player').classList.toggle('mini', player.mini);
+      playerLabels(); playerSize();
+    },
+    playerClose: function () { closePlayer(); renderMain(); },
     openImg: function (d) { ui.sheet = { type: 'img', ref: d.ref, id: d.id, img: d.img }; render(); },
     closeImg: function () { ui.sheet = ui.sheet && ui.sheet.ref === 'tt' ? { type: 'timetable' } : null; render(); },
     delImg: function () {
@@ -1257,6 +1314,7 @@
       var raw = e.target.value.trim(), url = NP.cleanUrl(raw);
       if (raw && !url) { FX.play('warn'); toast(t('err.music'), false); return; }
       state.settings.music[mc] = url;
+      if (player.cat === mc && player.url !== url) closePlayer();
       save(); render();
       toast(t(url ? 'toast.music.saved' : 'toast.music.cleared'), false);
       return;
@@ -1310,6 +1368,7 @@
     if (ui.sheet && ui.sheet.type === 'settings' && state.profile) renderSheet();
   };
   /* тёмная тема переключилась в системе: пересчитываем цвет текста на кнопках */
+  window.addEventListener('resize', playerSize);
   if (window.matchMedia) {
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', applyTheme);

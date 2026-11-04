@@ -410,6 +410,22 @@ h1, h2 { text-wrap: balance; }
 .cheer .mascot { width: 52px; }
 .cheer p { font-weight: 600; }
 
+/* встроенный плеер: панель внизу экрана, кнопка «Задача» и всплывающие сообщения поднимаются над ней */
+.player { position: fixed; z-index: 26; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100% - 20px)); padding: 6px 8px 8px; border-radius: 22px; background: var(--glass-strong); }
+.player-head { display: flex; align-items: center; gap: 4px; min-height: 38px; }
+.player-ic { color: var(--accent); display: grid; place-items: center; width: 30px; flex: none; }
+.player-title { flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-frame { margin-top: 4px; border-radius: 14px; overflow: hidden; transition: height .3s var(--run); }
+.player-frame.video { aspect-ratio: 16 / 9; max-height: 210px; }
+.player-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.player-min .ic { transform: rotate(0deg); transition: transform .3s; }
+.player.mini .player-min .ic { transform: rotate(180deg); }
+/* свёрнутый плеер продолжает играть: прячем по высоте, а не через display:none */
+.player.mini .player-frame { height: 0 !important; aspect-ratio: auto; margin-top: 0; }
+body.has-player .fab { bottom: calc(var(--player-h, 0px) + 22px + env(safe-area-inset-bottom, 0px)); }
+body.has-player .toast { bottom: calc(var(--player-h, 0px) + 90px + env(safe-area-inset-bottom, 0px)); }
+body.has-player .app { padding-bottom: calc(var(--player-h, 0px) + 130px); }
+
 /* свой фон и аватарка */
 .bg.has-photo { background: linear-gradient(var(--bg-veil), var(--bg-veil)), var(--bg-photo) center / cover no-repeat; }
 .bg.has-photo i { display: none; }
