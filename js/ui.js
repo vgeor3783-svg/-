@@ -14,7 +14,7 @@
   var R = NP.reminders;
   var t = NP.i18n.t, te = NP.i18n.te, pl = NP.i18n.pl;
 
-  function newUi() { return { sheet: null, enter: true, pop: null, exportDays: 30, importData: null, cal: { daily: true, school: true, tasks: true } }; }
+  function newUi() { return { sheet: null, enter: true, pop: null, exportDays: 30, importData: null, imgTarget: null, cal: { daily: true, school: true, tasks: true } }; }
   var ui = newUi();
   var toastTimer = null;
 
@@ -46,7 +46,11 @@
     spark: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>',
     health: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
-    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1-1.7-1-3 0-1.2 1-2 2.2-2H17a4 4 0 0 0 4-4c0-4-4-7-9-7z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>'
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.5-1-1.7-1-3 0-1.2 1-2 2.2-2H17a4 4 0 0 0 4-4c0-4-4-7-9-7z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',
+    book: '<path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h10"/>',
+    music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'
   };
   function I(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; }
 
@@ -166,7 +170,53 @@
         '<div class="wd-bar"><i style="height:' + p + '%"></i></div><span>' + esc(NP.weekdayShort(d.weekday)) + '</span></div>';
     }).join('');
     return '<section class="week glass" data-tour="week"><div class="week-head"><b>' + te('week.title') + '</b><span>' + (totalSum ? te('week.sum', { done: doneSum, total: totalSum }) : te('week.none')) + '</span></div>' +
-      '<div class="week-bars">' + bars + '</div></section>';
+      '<div class="week-bars">' + bars + '</div>' +
+      '<div class="week-foot"><button type="button" class="btn btn-link" data-act="openJournal">' + I('book').replace('class="ic"', 'class="ic" style="width:15px;height:15px;vertical-align:-3px;margin-right:4px"') + te('journal.open') + '</button></div></section>';
+  }
+
+  /* короткий итог вчерашнего дня: виден утром, пока день не начался */
+  function ydayBlock() {
+    var d = new Date(); d.setDate(d.getDate() - 1);
+    var key = NP.dayKey(d), rec = state.history.filter(function (h) { return h.date === key; })[0];
+    if (!rec) return '';
+    var best = rec.total && rec.done === rec.total;
+    return '<section class="yday glass">' + sticker(best ? 'party' : rec.fatigue >= 3 ? 'sleepy' : 'classic') +
+      '<div style="min-width:0"><div class="yday-head"><b>' + te('yday.title') + '</b></div><p>' + esc(NP.dayText(rec)) + '</p></div></section>';
+  }
+
+  /* аватарка: своё фото или первая буква имени */
+  function avatarHtml(big) {
+    var a = state.settings.avatar, cls = 'avatar' + (big ? ' big' : '');
+    if (a && NP.img.supported) return '<i class="' + cls + ' photo"><img data-img-src="' + esc(a) + '" alt=""></i>';
+    return '<i class="' + cls + '">' + esc(state.profile.name.charAt(0).toUpperCase()) + '</i>';
+  }
+  /* свой фон: картинка под стеклянными карточками вместо цветных пятен */
+  function applyBg() {
+    var el = document.querySelector('.bg'), id = state.settings.bg;
+    if (!el) return;
+    if (!id || !NP.img.supported) { el.classList.remove('has-photo'); el.style.removeProperty('--bg-photo'); return; }
+    NP.img.url(id).then(function (url) {
+      if (state.settings.bg !== id) return;
+      if (!url) { dropMissingImage(id); return; }
+      el.style.setProperty('--bg-photo', 'url("' + url + '")');
+      el.classList.add('has-photo');
+    }).catch(function () {});
+  }
+  /* наклейка с Claude для пустых блоков и праздников */
+  function sticker(variant, cls) { return '<span class="sticker">' + NP.mascot(variant, cls) + '</span>'; }
+
+  function shortDate(key) { return NP.dateFromKey(key).toLocaleDateString(NP.i18n.locale, { day: 'numeric', month: 'long' }); }
+  function leftText(n) { return n === 0 ? t('exam.left.0') : n === 1 ? t('exam.left.1') : t('exam.left', { n: n }); }
+  /* ближайшие экзамены: полный список и добавление в шторке */
+  function examBlock() {
+    var list = NP.examList().slice(0, 3);
+    var h = '<div class="section-title"><span>' + te('sec.exams') + '</span><button type="button" class="btn btn-link" data-act="openExams">' + te(list.length ? 'exam.manage' : 'exam.add') + '</button></div>';
+    if (!list.length) return h + '<div class="empty">' + sticker('glasses') + te('exam.none') + '</div>';
+    return h + '<div class="card glass">' + list.map(function (e) {
+      var soon = e.left <= 3;
+      return '<div class="exam-row"><span class="cat-ic" aria-hidden="true" style="--cs:var(--s-exam)">' + CAT_EMOJI.exam + '</span><div class="exam-main"><b>' + esc(e.subject) + '</b><small>' + esc(shortDate(e.date)) + '</small></div>' +
+        '<span class="pill' + (soon ? ' warm' : '') + '">' + esc(leftText(e.left)) + '</span></div>';
+    }).join('') + '</div>';
   }
 
   function aiCard() {
@@ -194,19 +244,34 @@
     if (current) chips += '<span class="chip now">' + te('chip.now') + '</span>';
     if (tk.shiftedBy > 0) chips += '<span class="chip shift">' + te('chip.shift', { n: tk.shiftedBy }) + '</span>';
     if (late) chips += '<span class="chip late">' + te('chip.late') + '</span>';
-    var right = isDone ? '<span class="done-mark">' + I('checkc') + '</span>'
-      : (tk.cat !== 'school' ? '<button type="button" class="icon-btn" style="margin:-4px -4px 0 0" data-act="del" data-id="' + esc(tk.id) + '" aria-label="' + esc(t('task.delete')) + '">' + I('trash') + '</button>' : '');
+    var imgs = tk.imgs || [];
+    var cam = NP.img.supported && imgs.length < 3 ? '<button type="button" class="icon-btn" style="margin-top:-4px" data-act="addImg" data-ref="task" data-id="' + esc(tk.id) + '" aria-label="' + esc(t('img.add.aria')) + '">' + I('image') + '</button>' : '';
+    var right = '<span class="task-tools">' + cam + (isDone ? '<span class="done-mark">' + I('checkc') + '</span>'
+      : (tk.cat !== 'school' ? '<button type="button" class="icon-btn" style="margin:-4px -4px 0 0" data-act="del" data-id="' + esc(tk.id) + '" aria-label="' + esc(t('task.delete')) + '">' + I('trash') + '</button>' : '')) + '</span>';
     var actions;
     if (isDone) {
       actions = '<div class="actions"><button type="button" class="btn btn-link" data-act="undone" data-id="' + esc(tk.id) + '">' + te('task.undone') + '</button></div>';
     } else {
+      /* ссылка на плейлист для этого типа задач (настраивается в «Музыке для дел») */
+      var song = (state.settings.music || {})[tk.cat];
       actions = '<div class="actions"><button type="button" class="btn btn-primary" data-act="openDone" data-id="' + esc(tk.id) + '">' + I('check') + te('task.done') + '</button>' +
-        (tk.cat !== 'school' ? '<button type="button" class="btn btn-warn" data-act="openMore" data-id="' + esc(tk.id) + '">' + te('task.more') + '</button>' : '') + '</div>';
+        (tk.cat !== 'school' ? '<button type="button" class="btn btn-warn" data-act="openMore" data-id="' + esc(tk.id) + '">' + te('task.more') + '</button>'
+          : '<button type="button" class="btn btn-link" data-act="openTimetable">' + te('tt.link') + '</button>') +
+        (song ? '<a class="btn btn-ghost" href="' + esc(song) + '" target="_blank" rel="noopener noreferrer" data-act="music" aria-label="' + esc(t('music.aria', { svc: NP.musicService(song) })) + '">' + I('music') + te('music.btn') + '</a>' : '') + '</div>';
     }
+    /* уроки дня из расписания: список предметов под названием школы */
+    var lessons = '';
+    if (tk.id === 't1') {
+      var sf = NP.schoolFor(new Date());
+      if (sf && sf.subjects.length) lessons = '<small class="task-sub">' + esc(sf.subjects.join(' · ')) + '</small>';
+    }
+    var thumbs = imgs.length ? '<div class="thumbs">' + imgs.map(function (i) {
+      return '<button type="button" class="thumb" data-act="openImg" data-ref="task" data-id="' + esc(tk.id) + '" data-img="' + esc(i) + '" aria-label="' + esc(t('img.open')) + '"><img data-img-src="' + esc(i) + '" alt=""></button>';
+    }).join('') + '</div>' : '';
     return '<div class="slot"><div class="slot-time">' + fmt(tk.start) + '<span>' + fmt(tk.end) + '</span></div>' +
       '<article class="task glass cat-' + esc(tk.cat) + (isDone ? ' done' : '') + (current ? ' current' : '') + (ui.pop === tk.id ? ' pop' : '') + '"' + (first ? ' data-tour="tasks"' : '') + '>' +
-      '<div class="task-top"><span class="cat-ic" aria-hidden="true">' + (CAT_EMOJI[tk.cat] || CAT_EMOJI.other) + '</span><div class="task-title">' + esc(taskTitle(tk)) + '</div>' + right + '</div>' +
-      '<div class="chips">' + chips + '</div>' + actions + '</article></div>';
+      '<div class="task-top"><span class="cat-ic" aria-hidden="true">' + (CAT_EMOJI[tk.cat] || CAT_EMOJI.other) + '</span><div class="task-title">' + esc(taskTitle(tk)) + lessons + '</div>' + right + '</div>' +
+      '<div class="chips">' + chips + '</div>' + thumbs + actions + '</article></div>';
   }
 
   function sleepHint() {
@@ -224,17 +289,19 @@
     var f = state.fatigue;
     var s = state.settings, bed = bedtime();
 
-    var h = heroBlock(tasks) + weekBlock() + aiCard();
+    var h = heroBlock(tasks) + ydayBlock() + weekBlock() + aiCard();
     if (late) {
       h += '<div class="banner">' + I('warn') + '<div>' + te('banner.late', { title: taskTitle(late), end: fmt(late.end), bed: fmt(bed) }) + '</div></div>';
     }
 
     h += '<div class="section-title"><span>' + te('plan.title') + '</span></div>';
     if (!tasks.length) {
-      h += '<div class="empty">' + te(ai.ready ? 'plan.empty.claude' : 'plan.empty.plain') + '</div>';
+      h += '<div class="empty">' + sticker('sleepy') + te(ai.ready ? 'plan.empty.claude' : 'plan.empty.plain') + '</div>';
     } else {
       h += '<div class="day">' + tasks.map(function (x, i) { return taskCard(x, now, i === 0); }).join('') + '</div>';
     }
+
+    h += examBlock();
 
     /* вечерний итог */
     var total = tasks.length;
@@ -250,13 +317,15 @@
 
     h += '<div class="section-title"><span>' + te('sec.evening') + '</span></div>' +
       '<div class="card glass"><div class="stat"><span class="done-mark">' + I('checkc') + '</span><span class="stat-label">' + te('stat.done') + '</span><span class="stat-value">' + te('stat.of', { a: done, b: total }) + '</span></div>' +
-      '<div class="stat"><span style="color:var(--warn)">' + I('clock') + '</span><span class="stat-label">' + te('stat.shifted') + '</span><span class="stat-value">' + shifted + '</span></div></div>' +
+      '<div class="stat"><span style="color:var(--warn)">' + I('clock') + '</span><span class="stat-label">' + te('stat.shifted') + '</span><span class="stat-value">' + shifted + '</span></div>' +
+      '<div class="daytext"><b>' + te('sec.summary') + '</b><p>' + esc(NP.dayText(NP.journal(0)[0].rec)) + '</p></div></div>' +
+      (total && done === total ? '<div class="cheer glass">' + sticker('party', 'hop') + '<p>' + te('cheer.all') + '</p></div>' : '') +
       '<div class="tip"><p><b>' + te(sub) + '</b></p><p style="margin-top:4px">' + tipText + '</p><div class="tip-actions">' +
       '<button type="button" class="btn ' + (state.tomorrow.buffer ? 'btn-ghost' : 'btn-primary') + ' btn-block" data-act="buffer">' + te(state.tomorrow.buffer ? 'buf.on' : 'buf.add') + '</button>' +
       '<button type="button" class="btn btn-ghost btn-block" data-act="openRemove">' + te('remove.btn') + '</button></div></div>';
 
     var tm = new Date(Date.now() + 864e5);
-    var tPlan = sorted(buildPlan(state.tomorrow.removed, state.tomorrow.buffer));
+    var tPlan = sorted(buildPlan(state.tomorrow.removed, state.tomorrow.buffer, tm));
     var removedCount = state.tomorrow.removed.length;
     h += '<div class="section-title"><span>' + te('sec.tomorrow', { date: dateLabel(tm) }) + '</span></div>';
     if (tPlan.length) {
@@ -264,9 +333,11 @@
         return '<div class="mini"><span class="mini-time">' + fmt(x.start) + '–' + fmt(x.end) + '</span><span class="mini-title">' + esc(taskTitle(x)) + '</span></div>';
       }).join('') + '</div>';
     } else {
-      h += '<div class="empty">' + te('tomorrow.empty') + '</div>';
+      h += '<div class="empty">' + sticker('sleepy') + te('tomorrow.empty') + '</div>';
     }
     var notes = [];
+    var tmSchool = NP.schoolFor(tm);
+    if (tmSchool && tmSchool.subjects.length && !state.tomorrow.removed.some(function (id) { return id === 't1'; })) notes.push(t('tomorrow.lessons', { list: tmSchool.subjects.join(', ') }));
     if (state.tomorrow.buffer) notes.push(t('tomorrow.buffer'));
     if (removedCount) notes.push(t('tomorrow.removed', { n: removedCount }));
     if (notes.length) h += '<p class="note">' + esc(notes.join(' ')) + (removedCount ? ' <button type="button" class="btn btn-link" data-act="restoreAll">' + te('tomorrow.restore') + '</button>' : '') + '</p>';
@@ -365,7 +436,10 @@
     var d = ui.exportDays;
     var rs = R.status();
     var h = '<h2>' + te('set.title') + '</h2>' +
-      '<div class="me" style="margin-top:10px"><div class="avatar big">' + esc(pr.name.charAt(0).toUpperCase()) + '</div><div style="min-width:0;flex:1"><b>' + esc(pr.name) + '</b><small>@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) }) + '</small></div>' +
+      '<div class="me" style="margin-top:10px">' +
+      (NP.img.supported ? '<button type="button" class="avatar-btn" data-act="addImg" data-ref="avatar" aria-label="' + esc(t('avatar.change')) + '">' + avatarHtml(true) + '<span class="avatar-cam">' + I('image') + '</span></button>' : avatarHtml(true)) +
+      '<div style="min-width:0;flex:1"><b>' + esc(pr.name) + '</b><small>@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) }) + '</small>' +
+      (s.avatar ? '<button type="button" class="btn btn-link" style="padding:0;min-height:28px" data-act="clearAvatar">' + te('avatar.clear') + '</button>' : '') + '</div>' +
       '<button type="button" class="btn btn-ghost" data-act="openProfile">' + te('btn.edit') + '</button></div>';
 
     /* внешний вид: язык и цвет */
@@ -375,15 +449,33 @@
       '<div class="swatches" role="group" aria-label="' + esc(t('set.color')) + '">' + PALETTES.map(function (p) {
         return '<button type="button" class="sw" style="--sh:' + p.h + '" data-act="setHue" data-h="' + p.h + '" aria-label="' + esc(t('pal.' + p.id)) + '" title="' + esc(t('pal.' + p.id)) + '" aria-pressed="' + (Math.abs(s.hue - p.h) <= 2) + '"></button>';
       }).join('') + '</div>' +
-      '<div class="hue-row"><label for="hue-range">' + te('set.hue') + '</label><input class="hue" id="hue-range" type="range" min="0" max="359" value="' + s.hue + '" data-set="hue"></div></div></div>';
+      '<div class="hue-row"><label for="hue-range">' + te('set.hue') + '</label><input class="hue" id="hue-range" type="range" min="0" max="359" value="' + s.hue + '" data-set="hue"></div>' +
+      (NP.img.supported ? '<div class="row" style="border-top:1px solid var(--line)"><span class="row-ic">' + I('image') + '</span><div class="row-label">' + te('set.bg') + '<small>' + te(s.bg ? 'set.bg.on' : 'set.bg.off') + '</small></div>' +
+        (s.bg ? '<button type="button" class="btn btn-ghost" data-act="clearBg">' + te('bg.clear') + '</button>' : '') +
+        '<button type="button" class="btn btn-ghost" data-act="addImg" data-ref="bg">' + te('bg.pick') + '</button></div>' : '') + '</div></div>';
+
+    /* музыка: ссылка на плейлист для каждого типа задач */
+    h += '<div class="set-group"><div class="set-title">' + te('set.music') + '</div><div class="set-card">' +
+      NP.MUSIC_CATS.map(function (c) {
+        var u = (s.music || {})[c] || '';
+        return '<div class="row wrap"><span class="row-ic">' + CAT_EMOJI[c] + '</span><label class="row-label" for="mu-' + c + '">' + te('cat.' + c) + (u ? '<small>' + esc(NP.musicService(u)) + '</small>' : '') + '</label>' +
+          '<input class="input full" id="mu-' + c + '" type="url" inputmode="url" autocomplete="off" maxlength="500" data-music="' + c + '" value="' + esc(u) + '" placeholder="' + esc(t('music.ph')) + '"></div>';
+      }).join('') + '</div><p class="note">' + te('music.note') + '</p></div>';
 
     h += '<div class="set-group"><div class="set-title">' + te('set.mode') + '</div><div class="set-card">' +
       '<div class="row"><span class="row-ic">' + I('sun') + '</span><label class="row-label" for="set-wake">' + te('set.wake') + '<small>' + te('set.wake.sub') + '</small></label><input class="input" id="set-wake" type="time" data-set="wake" value="' + fmt(s.wake) + '"></div>' +
       '<div class="row"><span class="row-ic">' + I('bed') + '</span><label class="row-label" for="set-sleep">' + te('set.sleep') + sleepHint() + '</label><select class="input" id="set-sleep" data-set="sleep">' + sleepOpts + '</select></div>' +
       '<div class="row"><span class="row-ic">' + I('next') + '</span><label class="row-label" for="set-travel">' + te('set.travel') + '</label><select class="input" id="set-travel" data-set="travel">' + travelOpts + '</select></div>' +
-      '<div class="row"><span class="row-ic">' + I('plan') + '</span><label class="row-label" for="set-school-start">' + te('set.school.start') + '</label><input class="input" id="set-school-start" type="time" data-set="schoolStart" value="' + fmt(s.schoolStart) + '"></div>' +
-      '<div class="row"><span class="row-ic">' + I('plan') + '</span><label class="row-label" for="set-school-end">' + te('set.school.end') + '</label><input class="input" id="set-school-end" type="time" data-set="schoolEnd" value="' + fmt(s.schoolEnd) + '"></div>' +
       '<div class="row"><span class="row-ic">' + I('moon') + '</span><div class="row-label">' + te('set.bed') + '<small>' + te('set.bed.sub', { time: fmt(bed - 30) }) + '</small></div><b class="row-val">' + fmt(bed) + '</b></div></div></div>';
+
+    /* школа: расписание по дням или одно время на все дни; экзамены */
+    var tt = state.timetable, nEx = NP.examList().length;
+    h += '<div class="set-group"><div class="set-title">' + te('set.school') + '</div><div class="set-card">' +
+      '<div class="row"><span class="row-ic">' + I('plan') + '</span><div class="row-label">' + te('tt.row') + '<small>' + te(tt.on ? 'tt.row.on' : 'tt.row.off') + '</small></div><button type="button" class="btn btn-ghost" data-act="openTimetable">' + te('btn.setup') + '</button></div>' +
+      (tt.on ? '' :
+        '<div class="row"><span class="row-ic">' + I('plan') + '</span><label class="row-label" for="set-school-start">' + te('set.school.start') + '</label><input class="input" id="set-school-start" type="time" data-set="schoolStart" value="' + fmt(s.schoolStart) + '"></div>' +
+        '<div class="row"><span class="row-ic">' + I('plan') + '</span><label class="row-label" for="set-school-end">' + te('set.school.end') + '</label><input class="input" id="set-school-end" type="time" data-set="schoolEnd" value="' + fmt(s.schoolEnd) + '"></div>') +
+      '<div class="row"><span class="row-ic">' + I('target') + '</span><div class="row-label">' + te('exam.row') + '<small>' + (nEx ? te('exam.row.n', { n: nEx }) : te('exam.row.none')) + '</small></div><button type="button" class="btn btn-ghost" data-act="openExams">' + te('btn.setup') + '</button></div></div></div>';
 
     h += '<div class="set-group"><div class="set-title">' + te('set.sound.title') + '</div><div class="set-card"><div class="row"><span class="row-ic">' + I('sound') + '</span><div class="row-label" id="snd-l">' + te('set.sound') + '<small>' + te('set.sound.sub') + '</small></div>' +
       '<button type="button" class="switch" role="switch" aria-checked="' + (s.sound !== false) + '" aria-labelledby="snd-l" data-act="toggleSound"></button></div></div></div>';
@@ -401,7 +493,7 @@
       '<button type="button" class="btn btn-primary btn-block" data-act="doExport">' + I('down') + te('data.export.btn') + '</button></div>' +
       '<div class="row" style="display:block"><div class="row-label" style="margin-bottom:10px">' + te('data.import') + '<small>' + te('data.import.sub') + '</small></div>' +
       '<button type="button" class="btn btn-ghost btn-block" data-act="pickFile">' + I('up') + te('data.import.btn') + '</button></div></div>' +
-      '<p class="note">' + te('data.note') + ' ' + te('store.note') + '</p></div>';
+      '<p class="note">' + te('data.note') + ' ' + te('store.note') + ' ' + te('img.note') + '</p></div>';
 
     h += '<div class="set-group"><div class="set-title">' + te('set.ai') + '</div><div class="set-card">' +
       '<div class="row"><span class="row-ic">' + I('spark') + '</span><label class="row-label" for="set-ai-provider">' + te('ai.model') + '</label><select class="input" id="set-ai-provider" data-set="aiProvider" style="max-width:55%">' + provOpts + '</select></div>' +
@@ -454,6 +546,53 @@
         }).join('') + '</div>' +
         '<p class="note">' + te('cal.note') + '</p>' +
         '<button type="button" class="btn btn-primary btn-block" data-act="doIcs" style="margin:12px 0 8px">' + I('down') + te('cal.download') + '</button>' + closeBtn();
+    } else if (sh.type === 'timetable') {
+      var tt = state.timetable;
+      body = '<h2>' + te('tt.title') + '</h2><p class="sub">' + te('tt.sub') + '</p>' +
+        '<div class="set-card"><div class="row"><div class="row-label" id="tt-use">' + te('tt.use') + '<small>' + te('tt.use.sub') + '</small></div>' +
+        '<button type="button" class="switch" role="switch" aria-checked="' + tt.on + '" aria-labelledby="tt-use" data-act="ttToggle"></button></div></div>';
+      if (tt.on) {
+        body += NP.DAYS_ORDER.map(function (wd) {
+          var dd = tt.days[wd];
+          return '<div class="tt-day' + (dd.on ? '' : ' off') + '"><div class="row" style="padding:0;min-height:44px"><div class="row-label" id="ttd-' + wd + '"><b>' + esc(NP.weekdayLong(wd)) + '</b>' + (dd.on ? '' : '<small>' + te('tt.day.off') + '</small>') + '</div>' +
+            '<button type="button" class="switch" role="switch" aria-checked="' + dd.on + '" aria-labelledby="ttd-' + wd + '" data-act="ttDay" data-d="' + wd + '"></button></div>' +
+            (dd.on ? '<div class="two" style="margin-top:8px"><div class="field"><label for="tt-s-' + wd + '">' + te('tt.start') + '</label><input class="input" id="tt-s-' + wd + '" type="time" data-tt="start" data-d="' + wd + '" value="' + fmt(dd.start) + '"></div>' +
+              '<div class="field"><label for="tt-e-' + wd + '">' + te('tt.end') + '</label><input class="input" id="tt-e-' + wd + '" type="time" data-tt="end" data-d="' + wd + '" value="' + fmt(dd.end) + '"></div></div>' +
+              '<div class="field" style="margin-bottom:0"><label for="tt-p-' + wd + '">' + te('tt.subjects') + '</label><input class="input" id="tt-p-' + wd + '" type="text" maxlength="200" autocomplete="off" data-tt="subjects" data-d="' + wd + '" value="' + esc(dd.subjects.join(', ')) + '" placeholder="' + esc(t('tt.subjects.ph')) + '"></div>' : '') + '</div>';
+        }).join('');
+      }
+      if (NP.img.supported) {
+        body += '<div class="set-group" style="margin-top:16px"><div class="set-title">' + te('tt.photo') + '</div>' +
+          (tt.photo ? '<button type="button" class="photo-big" data-act="openImg" data-ref="tt" data-img="' + esc(tt.photo) + '" aria-label="' + esc(t('img.open')) + '"><img data-img-src="' + esc(tt.photo) + '" alt=""></button>'
+            : '<p class="note" style="margin:0 0 8px;padding:0">' + te('tt.photo.sub') + '</p>') +
+          '<button type="button" class="btn btn-ghost btn-block" data-act="addImg" data-ref="tt">' + I('image') + te(tt.photo ? 'tt.photo.replace' : 'tt.photo.add') + '</button></div>';
+      }
+      body += '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:16px">' + te('common.done') + '</button>';
+    } else if (sh.type === 'exams') {
+      var exl = NP.examList();
+      var wk = new Date(); wk.setDate(wk.getDate() + 7);
+      body = '<h2>' + te('exam.title') + '</h2><p class="sub">' + te('exam.sub') + '</p>' +
+        (exl.length ? '<div class="set-card" style="margin-bottom:14px">' + exl.map(function (e) {
+          return '<div class="row"><span class="row-ic">' + I('target') + '</span><div class="row-label"><b>' + esc(e.subject) + '</b><small>' + esc(shortDate(e.date)) + ' · ' + esc(leftText(e.left)) + '</small></div>' +
+            '<button type="button" class="icon-btn" data-act="exDel" data-id="' + esc(e.id) + '" aria-label="' + esc(t('exam.del', { s: e.subject })) + '">' + I('trash') + '</button></div>';
+        }).join('') + '</div>' : '<p class="note" style="margin:0 0 14px;padding:0">' + te('exam.list.empty') + '</p>') +
+        '<div class="field"><label for="ex-subj">' + te('exam.subject') + '</label><input class="input" id="ex-subj" type="text" maxlength="30" autocomplete="off" placeholder="' + esc(t('exam.subject.ph')) + '"></div>' +
+        '<div class="field"><label for="ex-date">' + te('exam.date') + '</label><input class="input" id="ex-date" type="date" min="' + NP.dayKey(new Date()) + '" value="' + NP.dayKey(wk) + '"></div>' +
+        '<div class="err" id="sheet-err"></div><button type="button" class="btn btn-primary btn-block" data-act="exAdd" style="margin-bottom:8px">' + te('exam.save') + '</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-act="closeSheet">' + te('common.done') + '</button>';
+    } else if (sh.type === 'journal') {
+      var jr = NP.journal(30);
+      body = '<h2>' + te('journal.title') + '</h2><p class="sub">' + te('journal.sub') + '</p>' +
+        jr.map(function (j) {
+          return '<div class="jr"><div class="jr-head"><b>' + esc(NP.dateLabel(NP.dateFromKey(j.date))) + '</b>' +
+            (j.rec.total ? '<span class="pill">' + te('stat.of', { a: j.rec.done, b: j.rec.total }) + '</span>' : '') + '</div>' +
+            (j.today ? '<small class="jr-now">' + te('journal.today') + '</small>' : '') + '<p>' + esc(NP.dayText(j.rec)) + '</p></div>';
+        }).join('') + (jr.length < 2 ? '<p class="note">' + te('journal.empty') + '</p>' : '') +
+        '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:12px">' + te('common.done') + '</button>';
+    } else if (sh.type === 'img') {
+      body = '<div class="img-view"><img data-img-src="' + esc(sh.img) + '" alt=""></div>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-act="delImg" style="margin:12px 0 8px">' + I('trash') + te('img.delete') + '</button>' +
+        '<button type="button" class="btn btn-primary btn-block" data-act="closeImg">' + te('common.done') + '</button>';
     } else if (sh.type === 'import' && ui.importData) {
       var inf = ui.importData.info;
       body = '<h2>' + te('import.title') + '</h2><p class="sub">' + te('import.sub', { name: inf.name, nick: inf.nick, days: inf.days }) + (inf.date ? te('import.date', { date: inf.date }) : '') + '</p>' +
@@ -554,19 +693,21 @@
     var main = document.getElementById('main');
     NP.i18n.setLang(state.settings.lang);
     applyTheme();
+    applyBg();
     applyStatic();
     FX.setEnabled(state.settings.sound !== false);
     document.getElementById('fab').hidden = reg || !!ui.sheet;
     if (reg) who.hidden = true;
     else {
       who.hidden = false;
-      who.innerHTML = '<i class="avatar">' + esc(state.profile.name.charAt(0).toUpperCase()) + '</i><span>@' + esc(state.profile.nick) + '</span>';
+      who.innerHTML = avatarHtml(false) + '<span>@' + esc(state.profile.nick) + '</span>';
     }
     main.className = ui.enter ? 'enter' : '';
     main.innerHTML = reg ? viewRegister() : viewHome();
     ui.enter = false;
     ui.pop = null;
     autosize();
+    hydrateImages();
   }
   function renderSheet() {
     var host = document.getElementById('sheet');
@@ -590,6 +731,7 @@
       if (!f) { sh.setAttribute('tabindex', '-1'); f = sh; }
       f.focus({ preventScroll: true });
     }
+    hydrateImages();
   }
   function render() { renderMain(); renderSheet(); }
 
@@ -607,6 +749,61 @@
         }
       });
     }, 450);
+  }
+
+  /* ---------- картинки: показ и загрузка ---------- */
+  /* <img data-img-src="номер"> получает адрес из базы браузера, когда тот готов */
+  function hydrateImages() {
+    [].forEach.call(document.querySelectorAll('img[data-img-src]'), function (el) {
+      var id = el.dataset.imgSrc;
+      NP.img.url(id).then(function (url) {
+        if (!document.contains(el)) return;
+        if (url) el.src = url; else dropMissingImage(id);
+      }).catch(function () {});
+    });
+  }
+  /* картинки нет в базе (например, пришёл файл с другого устройства): убираем ссылку на неё */
+  function dropMissingImage(id) {
+    var changed = false;
+    state.tasks.forEach(function (x) {
+      if (x.imgs && x.imgs.indexOf(id) >= 0) { x.imgs = x.imgs.filter(function (i) { return i !== id; }); changed = true; }
+    });
+    if (state.timetable.photo === id) { state.timetable.photo = null; changed = true; }
+    if (state.settings.bg === id) { state.settings.bg = null; changed = true; }
+    if (state.settings.avatar === id) { state.settings.avatar = null; changed = true; }
+    if (!changed) return;
+    save();
+    if (ui.sheet && ui.sheet.type === 'img' && ui.sheet.img === id) ui.sheet = null;
+    if (!ai.typing()) render();
+  }
+  function handleImage(input) {
+    var f = input.files && input.files[0], target = ui.imgTarget;
+    input.value = '';
+    if (!f || !target) return;
+    if (target.kind === 'task') {
+      var tk = findTask(target.id);
+      if (!tk) return;
+      if ((tk.imgs || []).length >= 3) { FX.play('warn'); toast(t('img.err.max'), false); return; }
+    }
+    NP.img.add(f, target.kind === 'avatar' ? 400 : 0).then(function (id) {
+      /* фото расписания, фон и аватарка бывают только по одному: старое удаляем */
+      var single = { tt: [state.timetable, 'photo'], bg: [state.settings, 'bg'], avatar: [state.settings, 'avatar'] }[target.kind];
+      if (single) {
+        var old = single[0][single[1]];
+        single[0][single[1]] = id;
+        if (old) NP.img.remove(old);
+      } else {
+        var cur = findTask(target.id);
+        if (!cur) { NP.img.remove(id); return; }
+        cur.imgs = (cur.imgs || []).concat(id).slice(0, 3);
+      }
+      save(); FX.play('add'); render();
+      toast(t(target.kind === 'bg' ? 'toast.bg.set' : target.kind === 'avatar' ? 'toast.avatar.set' : 'toast.img.added'), false);
+    }).catch(function (e) {
+      var code = e && e.code;
+      FX.play('warn');
+      toast(t('img.err.' + (['type', 'big', 'read', 'store', 'unsupported'].indexOf(code) >= 0 ? code : 'read')), false);
+    });
   }
 
   /* ---------- файл с данными ---------- */
@@ -644,6 +841,7 @@
     finish: 'done', undone: 'undo', undo: 'undo', del: 'warn', confirmShift: 'shift',
     aiApply: 'add', freedRest: 'add', freedNext: 'add', doLogout: 'warn', doReset: 'warn',
     openCalendar: 'open', toggleNotify: null, doIcs: null, testNotify: null,
+    openTimetable: 'open', openExams: 'open', openJournal: 'open', openImg: 'open', delImg: 'warn', exDel: 'warn', exAdd: null, addImg: null, music: 'open',
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null
   };
   var A = {
@@ -871,6 +1069,7 @@
       state.settings.lang = lang; state.settings.hue = hue;
       NP.i18n.setLang(lang);
       save(); NP.syncFlush(); render(); window.scrollTo(0, 0);
+      if (NP.img.supported) NP.img.gc(NP.usedImageIds());
     },
     openReset: function () { ui.sheet = { type: 'reset' }; render(); },
     doReset: function () {
@@ -947,6 +1146,77 @@
       toast(t('toast.imported', { name: state.profile.name }), false);
     },
 
+    /* расписание уроков */
+    openTimetable: function () { ui.sheet = { type: 'timetable' }; render(); },
+    ttToggle: function () {
+      var tt = state.timetable;
+      tt.on = !tt.on;
+      if (tt.on) {
+        /* первое включение: дни, где время ещё стандартное, берут время школы из настроек */
+        tt.days.forEach(function (x) {
+          if (x.start === TEMPLATE[0].start && x.end === TEMPLATE[0].end) { x.start = state.settings.schoolStart; x.end = state.settings.schoolEnd; }
+        });
+      }
+      NP.refreshToday(); save(); render();
+    },
+    ttDay: function (d) {
+      var x = state.timetable.days[+d.d];
+      if (!x) return;
+      x.on = !x.on;
+      NP.refreshToday(); save(); render();
+    },
+
+    /* режим «Экзамен» */
+    openExams: function () { ui.sheet = { type: 'exams' }; render(); },
+    exAdd: function () {
+      var subj = document.getElementById('ex-subj').value.trim(), date = document.getElementById('ex-date').value;
+      var err = document.getElementById('sheet-err');
+      if (!subj) { FX.play('warn'); err.textContent = t('err.exam.subject'); return; }
+      if (!date || date < NP.dayKey(new Date())) { FX.play('warn'); err.textContent = t('err.exam.date'); return; }
+      if (state.exams.length >= NP.MAX_EXAMS) { FX.play('warn'); err.textContent = t('err.exam.max'); return; }
+      state.exams.push({ id: NP.newId('x'), subject: subj.slice(0, 30), date: date });
+      state.exams.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      NP.refreshToday(); save(); FX.play('add'); render();
+      toast(t('toast.exam.added', { s: subj }), false);
+    },
+    exDel: function (d) {
+      state.exams = state.exams.filter(function (e) { return e.id !== d.id; });
+      NP.refreshToday(); save(); render();
+      toast(t('toast.exam.removed'), false);
+    },
+
+    /* итоги дней */
+    openJournal: function () { ui.sheet = { type: 'journal' }; render(); },
+
+    /* картинки */
+    addImg: function (d) {
+      ui.imgTarget = d.ref === 'task' ? { kind: 'task', id: d.id } : { kind: d.ref };
+      document.getElementById('img-file').click();
+    },
+    clearBg: function () {
+      var old = state.settings.bg;
+      state.settings.bg = null; if (old) NP.img.remove(old);
+      save(); render(); toast(t('toast.bg.cleared'), false);
+    },
+    clearAvatar: function () {
+      var old = state.settings.avatar;
+      state.settings.avatar = null; if (old) NP.img.remove(old);
+      save(); render(); toast(t('toast.avatar.cleared'), false);
+    },
+    music: function () {},
+    openImg: function (d) { ui.sheet = { type: 'img', ref: d.ref, id: d.id, img: d.img }; render(); },
+    closeImg: function () { ui.sheet = ui.sheet && ui.sheet.ref === 'tt' ? { type: 'timetable' } : null; render(); },
+    delImg: function () {
+      var sh = ui.sheet;
+      if (!sh) return;
+      if (sh.ref === 'tt') state.timetable.photo = null;
+      else { var tk = findTask(sh.id); if (tk) tk.imgs = (tk.imgs || []).filter(function (i) { return i !== sh.img; }); }
+      NP.img.remove(sh.img);
+      save();
+      ui.sheet = sh.ref === 'tt' ? { type: 'timetable' } : null;
+      render(); toast(t('toast.img.deleted'), false);
+    },
+
     openGuide: function () { startTour(); },
     credit: function () {
       FX.play('cheer'); FX.haptic(20);
@@ -966,6 +1236,31 @@
   });
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'import-file') { handleFile(e.target); return; }
+    if (e.target && e.target.id === 'img-file') { handleImage(e.target); return; }
+    /* поля расписания: сохраняем тихо, без перерисовки шторки, чтобы не сбить ввод в соседнем поле */
+    var tk = e.target && e.target.dataset && e.target.dataset.tt;
+    if (tk) {
+      var dd = state.timetable.days[+e.target.dataset.d], val = e.target.value;
+      if (!dd) return;
+      if (tk === 'subjects') dd.subjects = NP.cleanSubjects(val.split(/[,;\n]/));
+      else {
+        var a = tk === 'start' ? toMin(val) : dd.start, b = tk === 'end' ? toMin(val) : dd.end;
+        if (!val || !(b > a)) { FX.play('warn'); toast(t('err.school'), false); renderSheet(); return; }
+        dd.start = a; dd.end = b;
+      }
+      NP.refreshToday(); save(); renderMain();
+      return;
+    }
+    /* ссылка на плейлист: пустое поле убирает музыку, неверная ссылка не сохраняется */
+    var mc = e.target && e.target.dataset && e.target.dataset.music;
+    if (mc) {
+      var raw = e.target.value.trim(), url = NP.cleanUrl(raw);
+      if (raw && !url) { FX.play('warn'); toast(t('err.music'), false); return; }
+      state.settings.music[mc] = url;
+      save(); render();
+      toast(t(url ? 'toast.music.saved' : 'toast.music.cleared'), false);
+      return;
+    }
     var k = e.target && e.target.dataset && e.target.dataset.set;
     if (!k) return;
     var v = e.target.value;
@@ -1000,7 +1295,7 @@
     if (e.key === 'Enter' && tg && tg.id === 'ai-text' && !e.shiftKey) { e.preventDefault(); A.aiGo(); return; }
     if (e.key === 'Enter' && tg && tg.type === 'text') {
       if (ui.sheet) {
-        if (ui.sheet.type === 'add') A.addSave(); else if (ui.sheet.type === 'custom') A.customSave(); else if (ui.sheet.type === 'profile') A.saveProfile();
+        if (ui.sheet.type === 'add') A.addSave(); else if (ui.sheet.type === 'custom') A.customSave(); else if (ui.sheet.type === 'profile') A.saveProfile(); else if (ui.sheet.type === 'exams' && tg.id === 'ex-subj') A.exAdd();
       } else if (!state.profile) {
         A.register();
       }
@@ -1041,9 +1336,12 @@
   }
   NP.syncInit();
   R.start();
+  /* картинки задач прошлых дней больше не нужны */
+  if (NP.img.supported) NP.img.gc(NP.usedImageIds());
   setInterval(function () {
     var before = state.date;
     rollover();
+    if (state.date !== before && NP.img.supported) NP.img.gc(NP.usedImageIds());
     if (!state.profile) return;
     if (state.date !== before || (!ui.sheet && !ai.typing() && !NP.tour.active())) renderMain();
   }, 30000);

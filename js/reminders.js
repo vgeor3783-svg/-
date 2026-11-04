@@ -135,8 +135,21 @@
       }
     }
     if (opts.school) {
-      var leave = st.schoolStart - st.travel;
-      add({ uid: 'school', title: 'НеОпоздай: ' + t('ics.school'), desc: t('ics.school.desc', { leave: fmt(leave), start: fmt(st.schoolStart) }), start: leave, end: leave + 10, rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', alarm: '-PT10M' });
+      var tt = s.timetable;
+      if (tt && tt.on) {
+        /* расписание по дням: своё событие на каждый учебный день, первое повторение приходится на ближайший такой день */
+        var codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+        NP.DAYS_ORDER.forEach(function (wd) {
+          var dd = tt.days[wd];
+          if (!dd || !dd.on) return;
+          var lv = dd.start - st.travel;
+          var first = new Date(today); first.setDate(first.getDate() + ((wd - today.getDay() + 7) % 7));
+          events.push({ uid: 'school-' + codes[wd], title: 'НеОпоздай: ' + t('ics.school'), desc: t('ics.school.desc', { leave: fmt(lv), start: fmt(dd.start) }), start: lv, end: lv + 10, rrule: 'FREQ=WEEKLY;BYDAY=' + codes[wd], alarm: '-PT10M', on: first });
+        });
+      } else {
+        var leave = st.schoolStart - st.travel;
+        add({ uid: 'school', title: 'НеОпоздай: ' + t('ics.school'), desc: t('ics.school.desc', { leave: fmt(leave), start: fmt(st.schoolStart) }), start: leave, end: leave + 10, rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', alarm: '-PT10M' });
+      }
     }
     if (opts.tasks) {
       NP.sorted(s.tasks).filter(function (x) { return x.status !== 'done' && x.cat !== 'school'; }).forEach(function (x) {
@@ -151,8 +164,8 @@
       L.push('UID:neopozdai-' + e.uid + '@neopozdai');
       L.push('DTSTAMP:' + dtstamp);
       L.push('SEQUENCE:' + seq);            /* больше прежнего: повторная загрузка обновляет события, а не дублирует */
-      L.push('DTSTART:' + local(today, e.start));
-      L.push('DTEND:' + local(today, e.end));
+      L.push('DTSTART:' + local(e.on || today, e.start));
+      L.push('DTEND:' + local(e.on || today, e.end));
       if (e.rrule) L.push('RRULE:' + e.rrule);
       L.push('SUMMARY:' + esc(e.title));
       L.push('DESCRIPTION:' + esc(e.desc));

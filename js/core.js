@@ -28,6 +28,7 @@
   function weekdayShort(day) { return new Date(2024, 0, 7 + day).toLocaleDateString(NP.i18n.locale, { weekday: 'short' }).replace('.', ''); }
   /* названия стандартных задач переводятся, названия своих остаются как их написали */
   function taskTitle(t) {
+    if (/^e_/.test(t.id)) return NP.i18n.t('exam.prep', { s: t.title });
     return /^t[1-4]$/.test(t.id) ? NP.i18n.t('tpl.' + t.id) : t.title;
   }
   function byStart(a, b) { return a.start - b.start || a.end - b.end; }
@@ -36,18 +37,76 @@
   function dur(t) { return t.end - t.start; }
   function fmtDur(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + ' ч ' : '') + (r || !h ? r + ' мин' : '').trim(); }
 
+  function newId(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+  function validImgId(v) { return typeof v === 'string' && /^i[a-z0-9]{6,24}$/.test(v); }
+  function weekdayLong(day) { return cap(new Date(2024, 0, 7 + day).toLocaleDateString(NP.i18n.locale, { weekday: 'long' })); }
+
   /* ---------- plan logic ---------- */
+  var DAYS_ORDER = [1, 2, 3, 4, 5, 6, 0];   /* порядок дней в расписании: с понедельника */
+  var EXAM_WINDOW = 14, MAX_EXAMS = 8;
+  function defaultTimetable() {
+    var days = [];
+    for (var d = 0; d < 7; d++) days.push({ on: d >= 1 && d <= 5, start: TEMPLATE[0].start, end: TEMPLATE[0].end, subjects: [] });
+    return { on: false, days: days, photo: null };
+  }
   function schoolTimes() {
     var s = typeof state !== 'undefined' && state && state.settings;
     return { start: s && s.schoolStart != null ? s.schoolStart : TEMPLATE[0].start, end: s && s.schoolEnd != null ? s.schoolEnd : TEMPLATE[0].end };
   }
-  function buildPlan(removed, buffer) {
-    var sch = schoolTimes();
-    var t = TEMPLATE.filter(function (x) { return removed.indexOf(x.id) < 0; })
-      .map(function (x) {
-        var school = x.cat === 'school';
-        return { id: x.id, title: x.title, start: school ? sch.start : x.start, end: school ? sch.end : x.end, cat: x.cat, status: 'pending', shiftedBy: 0 };
-      });
+  /* школа в нужный день: null, если уроков нет; без расписания школа каждый день в одно время */
+  function schoolFor(date) {
+    var tt = typeof state !== 'undefined' && state && state.timetable;
+    if (tt && tt.on) {
+      var d = tt.days[(date || new Date()).getDay()];
+      return d && d.on ? { start: d.start, end: d.end, subjects: d.subjects } : null;
+    }
+    var s = schoolTimes();
+    return { start: s.start, end: s.end, subjects: [] };
+  }
+
+  /* ---------- режим «Экзамен» ---------- */
+  function dateFromKey(k) { var p = String(k).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function daysBetween(from, key) {
+    var a = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+    return Math.round((dateFromKey(key) - a) / 864e5);
+  }
+  /* экзамены от сегодняшнего дня и дальше, ближайший первым; left = сколько дней осталось */
+  function examList(from) {
+    var d = from || new Date();
+    var list = (typeof state !== 'undefined' && state && state.exams) || [];
+    return list.map(function (e) { return { id: e.id, subject: e.subject, date: e.date, left: daysBetween(d, e.date) }; })
+      .filter(function (e) { return e.left >= 0; })
+      .sort(function (a, b) { return a.left - b.left; });
+  }
+  /* подготовка на день. active: экзамен в ближайшие 14 дней, и шаблонная «Подготовка к экзаменам» заменяется
+     конкретным предметом. Каждый день другой предмет, но за 3 дня до экзамена готовимся только к ближайшему.
+     Чем ближе дата, тем дольше занятие (45–90 минут, конец всегда в 21:30). */
+  function examPlan(date) {
+    var list = examList(date).filter(function (e) { return e.left <= EXAM_WINDOW; });
+    if (!list.length) return { active: false, task: null };
+    var near = list.filter(function (e) { return e.left >= 1; });
+    if (!near.length) return { active: true, task: null };
+    var dayNo = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 864e5);
+    var pick = near[0].left <= 3 ? near[0] : near[dayNo % near.length];
+    var len = pick.left <= 1 ? 90 : pick.left <= 3 ? 75 : pick.left <= 7 ? 60 : 45;
+    return { active: true, task: { id: 'e_' + pick.id, title: pick.subject, start: 1290 - len, end: 1290, cat: 'exam', status: 'pending', shiftedBy: 0 } };
+  }
+
+  /* bare: план «с нуля», без расписания и экзаменов (для нового профиля) */
+  function buildPlan(removed, buffer, date, bare) {
+    date = date || new Date();
+    var sch = bare ? { start: TEMPLATE[0].start, end: TEMPLATE[0].end } : schoolFor(date);
+    var ex = bare ? { active: false, task: null } : examPlan(date);
+    var t = [];
+    TEMPLATE.forEach(function (x) {
+      if (removed.indexOf(x.id) >= 0) return;
+      if (x.cat === 'school') {
+        if (sch) t.push({ id: x.id, title: x.title, start: sch.start, end: sch.end, cat: x.cat, status: 'pending', shiftedBy: 0 });
+        return;
+      }
+      if (x.id === 't4' && ex.active) { if (ex.task) t.push(ex.task); return; }
+      t.push({ id: x.id, title: x.title, start: x.start, end: x.end, cat: x.cat, status: 'pending', shiftedBy: 0 });
+    });
     t.sort(byStart);
     if (buffer) {
       for (var i = 0; i < t.length; i++) {
@@ -88,14 +147,16 @@
   function freshState() {
     return {
       date: dayKey(new Date()),
-      tasks: buildPlan([], false),
+      tasks: buildPlan([], false, null, true),
+      timetable: defaultTimetable(),
+      exams: [],
       fatigue: null,
       savedAt: 0,
       profile: null,
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, lang: NP.i18n.detect(), hue: 215 }
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -113,8 +174,68 @@
       title: t.title.trim().slice(0, 60), start: st, end: en,
       cat: CATS[t.cat] ? t.cat : 'other',
       status: t.status === 'done' ? 'done' : 'pending',
-      shiftedBy: +t.shiftedBy > 0 ? +t.shiftedBy : 0
+      shiftedBy: +t.shiftedBy > 0 ? +t.shiftedBy : 0,
+      imgs: Array.isArray(t.imgs) ? t.imgs.filter(validImgId).slice(0, 3) : []
     };
+  }
+  /* музыка: ссылка на плейлист для каждого типа задач (кроме школы) */
+  var MUSIC_CATS = ['homework', 'exam', 'rest', 'other'];
+  function emptyMusic() { return { homework: '', exam: '', rest: '', other: '' }; }
+  /* только настоящие ссылки http(s): javascript: и прочее в кнопку не попадут */
+  function cleanUrl(v) {
+    if (typeof v !== 'string' || !v.trim() || v.length > 500) return '';
+    try {
+      var u = new URL(v.trim());
+      return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+    } catch (e) { return ''; }
+  }
+  function cleanMusic(m) {
+    var out = emptyMusic();
+    if (m && typeof m === 'object') MUSIC_CATS.forEach(function (c) { out[c] = cleanUrl(m[c]); });
+    return out;
+  }
+  /* название сервиса для кнопки: по адресу ссылки */
+  function musicService(url) {
+    var host = '';
+    try { host = new URL(url).hostname.replace(/^www\.|^m\./, ''); } catch (e) { return ''; }
+    var known = [[/(^|\.)music\.yandex\./, NP.i18n.lang === 'ru' ? 'Яндекс Музыка' : 'Yandex Music'], [/(^|\.)spotify\.com$/, 'Spotify'], [/(^|\.)music\.youtube\.com$/, 'YouTube Music'],
+      [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'], [/(^|\.)vk\.(com|ru)$/, 'VK'], [/(^|\.)music\.apple\.com$/, 'Apple Music'],
+      [/(^|\.)soundcloud\.com$/, 'SoundCloud'], [/(^|\.)deezer\.com$/, 'Deezer']];
+    for (var i = 0; i < known.length; i++) if (known[i][0].test(host)) return known[i][1];
+    return host;
+  }
+  function cleanSubjects(list) {
+    return (Array.isArray(list) ? list : []).map(function (x) { return String(x).trim().slice(0, 30); }).filter(Boolean).slice(0, 12);
+  }
+  function cleanTimetable(tt) {
+    var base = defaultTimetable();
+    if (!tt || typeof tt !== 'object') return base;
+    base.on = !!tt.on;
+    if (Array.isArray(tt.days)) {
+      for (var d = 0; d < 7; d++) {
+        var x = tt.days[d];
+        if (!x || typeof x !== 'object') continue;
+        var st = clamp(x.start, 0, 1438, TEMPLATE[0].start), en = clamp(x.end, 1, 1439, TEMPLATE[0].end);
+        if (en <= st) { st = TEMPLATE[0].start; en = TEMPLATE[0].end; }
+        base.days[d] = { on: !!x.on, start: st, end: en, subjects: cleanSubjects(x.subjects) };
+      }
+    }
+    base.photo = validImgId(tt.photo) ? tt.photo : null;
+    return base;
+  }
+  /* экзамены, которые уже прошли, не храним */
+  function cleanExams(list) {
+    var today = dayKey(new Date()), seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (e) {
+      if (!e || typeof e.subject !== 'string' || !e.subject.trim()) return;
+      var date = String(e.date);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || dayKey(dateFromKey(date)) !== date || date < today) return;
+      var id = typeof e.id === 'string' && /^x[a-z0-9]{3,20}$/.test(e.id) && !seen[e.id] ? e.id : newId('x');
+      seen[id] = true;
+      out.push({ id: id, subject: e.subject.trim().slice(0, 30), date: date });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return out.slice(0, MAX_EXAMS);
   }
   function cleanHistory(list) {
     var seen = {}, out = [];
@@ -135,6 +256,8 @@
       base.tasks = s.tasks.map(cleanTask).filter(Boolean);
       base.history = cleanHistory(s.history);
       base.guideSeen = !!s.guideSeen;
+      base.timetable = cleanTimetable(s.timetable);
+      base.exams = cleanExams(s.exams);
       base.savedAt = +s.savedAt || 0;
       base.fatigue = typeof s.fatigue === 'number' ? s.fatigue : null;
       if (s.tomorrow) base.tomorrow = { buffer: !!s.tomorrow.buffer, removed: Array.isArray(s.tomorrow.removed) ? s.tomorrow.removed : [] };
@@ -151,7 +274,10 @@
         notify: !!s.settings.notify,
         notifyTasks: s.settings.notifyTasks !== false,
         lang: NP.i18n.langs.indexOf(s.settings.lang) >= 0 ? s.settings.lang : NP.i18n.detect(),
-        hue: Math.round(clamp(s.settings.hue, 0, 359, 215))
+        hue: Math.round(clamp(s.settings.hue, 0, 359, 215)),
+        music: cleanMusic(s.settings.music),
+        bg: validImgId(s.settings.bg) ? s.settings.bg : null,
+        avatar: validImgId(s.settings.avatar) ? s.settings.avatar : null
       };
       if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
       if (base.settings.schoolEnd <= base.settings.schoolStart) { base.settings.schoolStart = TEMPLATE[0].start; base.settings.schoolEnd = TEMPLATE[0].end; }
@@ -194,6 +320,8 @@
     var today = dayKey(new Date());
     if (state.date !== today) {
       if (state.profile) recordDay(state.date);
+      state.date = today;
+      state.exams = cleanExams(state.exams);
       state.tasks = buildPlan(state.tomorrow.removed, state.tomorrow.buffer);
       state.tomorrow = { buffer: false, removed: [] };
       state.fatigue = null;
@@ -217,6 +345,54 @@
     state.history.push(rec);
     state.history = cleanHistory(state.history);
   }
+  /* короткий текст про день: считается из записи истории, поэтому всегда на выбранном языке */
+  function dayText(rec) {
+    var t = NP.i18n.t;
+    if (!rec || !rec.total) return t('dt.none');
+    var key = rec.done === rec.total ? 'dt.all' : rec.done * 2 >= rec.total ? 'dt.most' : rec.done === 0 ? 'dt.zero' : 'dt.some';
+    var out = [t(key, { done: rec.done, total: rec.total })];
+    if (rec.shifted > 0) out.push(t('dt.shifted', { n: rec.shifted }));
+    if (typeof rec.fatigue === 'number') out.push(t('dt.fatigue', { face: t('face.' + rec.fatigue).toLowerCase() }));
+    return out.join(' ');
+  }
+  /* итоги дней для дневника: сегодняшний (пока идёт) и записанные, свежие сверху */
+  function journal(limit) {
+    var today = dayKey(new Date());
+    var out = [{ date: today, today: true, rec: daySummary(today) }];
+    state.history.filter(function (h) { return h.date !== today; }).slice().reverse().slice(0, limit || 30)
+      .forEach(function (h) { out.push({ date: h.date, today: false, rec: h }); });
+    return out;
+  }
+  /* после правки расписания или экзаменов обновляем сегодняшний план: только то, что ещё не сделано и не сдвигалось */
+  function isPrep(x) { return x.id === 't4' || /^e_/.test(x.id); }
+  function refreshToday() {
+    var fresh = buildPlan([], false, new Date());
+    var sch = fresh.filter(function (x) { return x.cat === 'school'; })[0];
+    var cur = state.tasks.filter(function (x) { return x.id === 't1'; })[0];
+    if (cur && cur.status !== 'done') {
+      if (sch) { cur.start = sch.start; cur.end = sch.end; }
+      else state.tasks = state.tasks.filter(function (x) { return x !== cur; });
+    } else if (!cur && sch) {
+      state.tasks.push(sch);
+    }
+    var prep = fresh.filter(isPrep)[0];
+    var old = state.tasks.filter(isPrep)[0];
+    if (old && old.status !== 'done' && !(old.shiftedBy > 0)) {
+      if (prep) { old.id = prep.id; old.title = prep.title; old.start = prep.start; old.end = prep.end; }
+      else state.tasks = state.tasks.filter(function (x) { return x !== old; });
+    } else if (!old && prep) {
+      state.tasks.push(prep);
+    }
+  }
+  function usedImageIds() {
+    var ids = [];
+    state.tasks.forEach(function (x) { (x.imgs || []).forEach(function (i) { ids.push(i); }); });
+    if (state.timetable && state.timetable.photo) ids.push(state.timetable.photo);
+    if (state.settings.bg) ids.push(state.settings.bg);
+    if (state.settings.avatar) ids.push(state.settings.avatar);
+    return ids;
+  }
+
   /* последние 7 дней (с сегодняшним): для полоски «Твоя неделя» */
   function weekStats() {
     var out = [], byDate = {};
@@ -236,6 +412,10 @@
     var today = dayKey(new Date());
     var copy = JSON.parse(JSON.stringify(state));
     delete copy.savedAt;
+    /* фото лежат только в этом браузере: в файл идут без них, иначе на другом телефоне остались бы пустые ссылки */
+    copy.tasks.forEach(function (x) { x.imgs = []; });
+    if (copy.timetable) copy.timetable.photo = null;
+    copy.settings.bg = null; copy.settings.avatar = null;
     var hist = copy.history.filter(function (h) { return h.date !== today; });
     hist.push(daySummary(today));
     if (days > 0) {
@@ -784,6 +964,11 @@
   NP.exportData = exportData; NP.parseImport = parseImport; NP.applyImport = applyImport;
   NP.getApiKey = getApiKey; NP.setApiKey = setApiKey;
   NP.apiPlan = apiPlan; NP.localPlan = localPlan; NP.aiPrompt = aiPrompt; NP.aiClean = aiClean;
+  NP.schoolFor = schoolFor; NP.examList = examList; NP.dayText = dayText; NP.journal = journal;
+  NP.refreshToday = refreshToday; NP.usedImageIds = usedImageIds; NP.newId = newId;
+  NP.weekdayLong = weekdayLong; NP.cleanSubjects = cleanSubjects; NP.DAYS_ORDER = DAYS_ORDER; NP.MAX_EXAMS = MAX_EXAMS;
+  NP.dateFromKey = dateFromKey;
+  NP.MUSIC_CATS = MUSIC_CATS; NP.cleanUrl = cleanUrl; NP.musicService = musicService;
 
   rollover();
 })(window);
