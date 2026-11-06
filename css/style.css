@@ -422,9 +422,23 @@ h1, h2 { text-wrap: balance; }
 .player.mini .player-min .ic { transform: rotate(180deg); }
 /* свёрнутый плеер продолжает играть: прячем по высоте, а не через display:none */
 .player.mini .player-frame { height: 0 !important; aspect-ratio: auto; margin-top: 0; }
-body.has-player .fab { bottom: calc(var(--player-h, 0px) + 22px + env(safe-area-inset-bottom, 0px)); }
-body.has-player .toast { bottom: calc(var(--player-h, 0px) + 90px + env(safe-area-inset-bottom, 0px)); }
-body.has-player .app { padding-bottom: calc(var(--player-h, 0px) + 130px); }
+body.has-player .fab, body.has-focus .fab { bottom: calc(var(--player-h, 0px) + var(--focus-h, 0px) + 22px + env(safe-area-inset-bottom, 0px)); }
+body.has-player .toast, body.has-focus .toast { bottom: calc(var(--player-h, 0px) + var(--focus-h, 0px) + 90px + env(safe-area-inset-bottom, 0px)); }
+body.has-player .app, body.has-focus .app { padding-bottom: calc(var(--player-h, 0px) + var(--focus-h, 0px) + 130px); }
+
+/* таймер фокуса: полоска над плеером, заливка показывает, сколько прошло */
+.focus { position: fixed; z-index: 26; left: 50%; transform: translateX(-50%); bottom: calc(var(--player-h, 0px) + 10px + env(safe-area-inset-bottom, 0px)); width: min(560px, calc(100% - 20px)); display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 6px 4px 8px; border-radius: 20px; background: var(--glass-strong); overflow: hidden; }
+.focus-bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--focus-p, 0) * 100%); background: color-mix(in srgb, var(--accent) 16%, transparent); transition: width 1s linear; pointer-events: none; }
+.focus.rest .focus-bar { background: color-mix(in srgb, var(--c-rest) 20%, transparent); }
+.focus > :not(.focus-bar) { position: relative; }
+body.has-player .focus { bottom: calc(var(--player-h, 0px) + 18px + env(safe-area-inset-bottom, 0px)); }
+.focus-ic { color: var(--accent); display: grid; place-items: center; width: 30px; flex: none; }
+.focus.rest .focus-ic { color: var(--c-rest); }
+.focus-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.focus-phase { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.focus-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-time { font-size: 20px; font-variant-numeric: tabular-nums; padding: 0 6px; }
+.focus.paused .focus-time { opacity: .5; }
 
 /* свой фон и аватарка */
 .bg.has-photo { background: linear-gradient(var(--bg-veil), var(--bg-veil)), var(--bg-photo) center / cover no-repeat; }

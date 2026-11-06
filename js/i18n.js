@@ -563,6 +563,9 @@
     "avatar.change": "Поставить своё фото в профиль", "avatar.clear": "Убрать фото", "toast.avatar.set": "Фото профиля обновлено", "toast.avatar.cleared": "Фото профиля убрано",
     "cheer.all": "Всё сделано! Claude празднует вместе с тобой.",
     "music.playing": "Играет", "music.aria.play": "Включить плейлист в приложении: {svc}",
+    "focus.btn": "Фокус", "focus.on": "Идёт фокус", "focus.aria": "Таймер фокуса: 25 минут работы, 5 минут отдыха",
+    "focus.work": "Фокус", "focus.break": "Перерыв", "focus.pause": "Пауза", "focus.resume": "Продолжить", "focus.skip.work": "Закончить и перейти к перерыву", "focus.skip.break": "Пропустить перерыв", "focus.stop": "Остановить таймер",
+    "focus.started": "Таймер запущен: {n} минут без отвлечений", "focus.end.work": "Отличная работа", "focus.end.work.body": "Отдохни {n} минут: встань, разомнись, выпей воды.", "focus.end.break": "Перерыв закончился", "focus.end.break.body": "Снова {n} минут фокуса. Ты справишься!",
     "player.open": "Открыть на сайте сервиса", "player.min": "Свернуть плеер", "player.expand": "Развернуть плеер", "player.close": "Закрыть плеер", "player.frame": "Плеер с музыкой"
   });
   Object.assign(D.en, {
@@ -614,6 +617,9 @@
     "avatar.change": "Set your own profile photo", "avatar.clear": "Remove photo", "toast.avatar.set": "Profile photo updated", "toast.avatar.cleared": "Profile photo removed",
     "cheer.all": "All done! Claude is celebrating with you.",
     "music.playing": "Playing", "music.aria.play": "Play the playlist in the app: {svc}",
+    "focus.btn": "Focus", "focus.on": "Focusing", "focus.aria": "Focus timer: 25 minutes of work, 5 minutes of rest",
+    "focus.work": "Focus", "focus.break": "Break", "focus.pause": "Pause", "focus.resume": "Resume", "focus.skip.work": "Finish and take a break", "focus.skip.break": "Skip the break", "focus.stop": "Stop the timer",
+    "focus.started": "Timer started: {n} minutes without distractions", "focus.end.work": "Great work", "focus.end.work.body": "Rest for {n} minutes: stand up, stretch, drink some water.", "focus.end.break": "Break is over", "focus.end.break.body": "Another {n} minutes of focus. You've got this!",
     "player.open": "Open on the service website", "player.min": "Collapse player", "player.expand": "Expand player", "player.close": "Close player", "player.frame": "Music player"
   });
   Object.assign(D.es, {
@@ -665,6 +671,9 @@
     "avatar.change": "Poner tu foto de perfil", "avatar.clear": "Quitar foto", "toast.avatar.set": "Foto de perfil actualizada", "toast.avatar.cleared": "Foto de perfil quitada",
     "cheer.all": "¡Todo hecho! Claude lo celebra contigo.",
     "music.playing": "Sonando", "music.aria.play": "Reproducir la lista en la app: {svc}",
+    "focus.btn": "Enfoque", "focus.on": "Enfocado", "focus.aria": "Temporizador de enfoque: 25 minutos de trabajo, 5 de descanso",
+    "focus.work": "Enfoque", "focus.break": "Descanso", "focus.pause": "Pausa", "focus.resume": "Continuar", "focus.skip.work": "Terminar y descansar", "focus.skip.break": "Saltar el descanso", "focus.stop": "Detener el temporizador",
+    "focus.started": "Temporizador iniciado: {n} minutos sin distracciones", "focus.end.work": "Buen trabajo", "focus.end.work.body": "Descansa {n} minutos: levántate, estírate, bebe agua.", "focus.end.break": "Se acabó el descanso", "focus.end.break.body": "Otros {n} minutos de enfoque. ¡Tú puedes!",
     "player.open": "Abrir en la web del servicio", "player.min": "Minimizar reproductor", "player.expand": "Ampliar reproductor", "player.close": "Cerrar reproductor", "player.frame": "Reproductor de música"
   });
 

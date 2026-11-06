@@ -53,6 +53,9 @@
     music: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4M12 2v3"/>',
+    pause: '<path d="M9 6v12M15 6v12"/>',
+    play: '<path d="M8 5.5v13l10-6.5z"/>',
     ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
   };
   function I(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; }
@@ -249,6 +252,76 @@
     playerSize();
   }
 
+  /* ---------- таймер фокуса (помидор) ----------
+     25 минут работы, 5 минут перерыва, по кругу. Блок #focus живёт вне главного экрана, как плеер.
+     Время считается от отметки конца фазы, поэтому таймер не сбивается, если вкладка «спала». */
+  var FOCUS_WORK = 25, FOCUS_BREAK = 5;
+  var focus = { id: null, title: '', phase: 'work', end: 0, left: 0, paused: false, count: 0, timer: null };
+  function focusSize() {
+    var dock = document.getElementById('focus');
+    document.body.style.setProperty('--focus-h', dock.hidden ? '0px' : dock.offsetHeight + 10 + 'px');
+  }
+  function focusMs() { return focus.paused ? focus.left : Math.max(0, focus.end - Date.now()); }
+  function focusDraw() {
+    var dock = document.getElementById('focus');
+    if (!focus.id) return;
+    var ms = focusMs(), s = Math.ceil(ms / 1000), total = (focus.phase === 'work' ? FOCUS_WORK : FOCUS_BREAK) * 60000;
+    dock.querySelector('.focus-time').textContent = Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+    dock.querySelector('.focus-phase').textContent = t(focus.phase === 'work' ? 'focus.work' : 'focus.break') + (focus.count ? ' · 🍅×' + focus.count : '');
+    dock.querySelector('.focus-title').textContent = focus.title;
+    var pause = dock.querySelector('[data-act="focusPause"]');
+    pause.innerHTML = I(focus.paused ? 'play' : 'pause');
+    pause.setAttribute('aria-label', t(focus.paused ? 'focus.resume' : 'focus.pause'));
+    dock.querySelector('[data-act="focusSkip"]').setAttribute('aria-label', t(focus.phase === 'work' ? 'focus.skip.work' : 'focus.skip.break'));
+    dock.querySelector('[data-act="focusStop"]').setAttribute('aria-label', t('focus.stop'));
+    dock.classList.toggle('rest', focus.phase !== 'work');
+    dock.classList.toggle('paused', focus.paused);
+    dock.style.setProperty('--focus-p', (1 - ms / total).toFixed(4));
+  }
+  function focusPhase(phase) {
+    focus.phase = phase; focus.paused = false;
+    focus.end = Date.now() + (phase === 'work' ? FOCUS_WORK : FOCUS_BREAK) * 60000;
+    focusDraw();
+  }
+  /* фаза закончилась: сообщаем (внутри приложения или системным уведомлением) и запускаем следующую */
+  function focusNext(silent) {
+    if (focus.phase === 'work') {
+      focus.count++;
+      if (!silent) R.say('focus', t('focus.end.work'), t('focus.end.work.body', { n: FOCUS_BREAK }));
+      focusPhase('break');
+    } else {
+      if (!silent) R.say('focus', t('focus.end.break'), t('focus.end.break.body', { n: FOCUS_WORK }));
+      focusPhase('work');
+    }
+  }
+  function focusTick() {
+    if (focus.id && !focus.paused && Date.now() >= focus.end) focusNext(false);
+    else focusDraw();
+  }
+  function openFocus(tk) {
+    var dock = document.getElementById('focus');
+    dock.innerHTML = '<span class="focus-bar" aria-hidden="true"></span><span class="focus-ic">' + I('timer') + '</span>' +
+      '<div class="focus-main"><small class="focus-phase"></small><b class="focus-title"></b></div><b class="focus-time" role="timer"></b>' +
+      '<button type="button" class="icon-btn" data-act="focusPause"></button>' +
+      '<button type="button" class="icon-btn" data-act="focusSkip">' + I('next') + '</button>' +
+      '<button type="button" class="icon-btn" data-act="focusStop">' + I('x') + '</button>';
+    focus.id = tk.id; focus.title = taskTitle(tk); focus.count = 0;
+    dock.hidden = false;
+    document.body.classList.add('has-focus');
+    focusPhase('work');
+    focusSize();
+    clearInterval(focus.timer);
+    focus.timer = setInterval(focusTick, 1000);
+  }
+  function closeFocus() {
+    var dock = document.getElementById('focus');
+    clearInterval(focus.timer);
+    focus.id = null; focus.timer = null;
+    dock.innerHTML = ''; dock.hidden = true;
+    document.body.classList.remove('has-focus');
+    focusSize();
+  }
+
   /* наклейка с Claude для пустых блоков и праздников */
   function sticker(variant, cls) { return '<span class="sticker">' + NP.mascot(variant, cls) + '</span>'; }
 
@@ -304,6 +377,7 @@
       actions = '<div class="actions"><button type="button" class="btn btn-primary" data-act="openDone" data-id="' + esc(tk.id) + '">' + I('check') + te('task.done') + '</button>' +
         (tk.cat !== 'school' ? '<button type="button" class="btn btn-warn" data-act="openMore" data-id="' + esc(tk.id) + '">' + te('task.more') + '</button>'
           : '<button type="button" class="btn btn-link" data-act="openTimetable">' + te('tt.link') + '</button>') +
+        (tk.cat !== 'school' && tk.cat !== 'rest' ? '<button type="button" class="btn btn-ghost" data-act="focusStart" data-id="' + esc(tk.id) + '" aria-label="' + esc(t('focus.aria')) + '">' + I('timer') + te(focus.id === tk.id ? 'focus.on' : 'focus.btn') + '</button>' : '') +
         (song && NP.musicEmbed(song) ? '<button type="button" class="btn btn-ghost" data-act="playMusic" data-cat="' + esc(tk.cat) + '" aria-label="' + esc(t('music.aria.play', { svc: NP.musicService(song) })) + '">' + I('music') + te(player.url === song ? 'music.playing' : 'music.btn') + '</button>'
           : song ? '<a class="btn btn-ghost" href="' + esc(song) + '" target="_blank" rel="noopener noreferrer" data-act="music" aria-label="' + esc(t('music.aria', { svc: NP.musicService(song) })) + '">' + I('music') + te('music.btn') + '</a>' : '') + '</div>';
     }
@@ -744,7 +818,9 @@
     applyBg();
     applyStatic();
     if (reg && player.url) closePlayer();
+    if (reg && focus.id) closeFocus();
     playerLabels();
+    focusDraw();
     FX.setEnabled(state.settings.sound !== false);
     document.getElementById('fab').hidden = reg || !!ui.sheet;
     if (reg) who.hidden = true;
@@ -892,6 +968,7 @@
     aiApply: 'add', freedRest: 'add', freedNext: 'add', doLogout: 'warn', doReset: 'warn',
     openCalendar: 'open', toggleNotify: null, doIcs: null, testNotify: null,
     openTimetable: 'open', openExams: 'open', openJournal: 'open', openImg: 'open', delImg: 'warn', exDel: 'warn', exAdd: null, addImg: null, music: 'open', playMusic: null, playerMin: null, playerClose: null,
+    focusStart: 'open', focusPause: null, focusSkip: null, focusStop: 'undo',
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null
   };
   var A = {
@@ -1261,6 +1338,19 @@
       playerLabels(); playerSize();
     },
     playerClose: function () { closePlayer(); renderMain(); },
+    focusStart: function (d) {
+      var tk = findTask(d.id);
+      if (!tk) return;
+      if (focus.id !== tk.id) { openFocus(tk); toast(t('focus.started', { n: FOCUS_WORK }), false); }
+      renderMain();
+    },
+    focusPause: function () {
+      if (focus.paused) { focus.end = Date.now() + focus.left; focus.paused = false; }
+      else { focus.left = focusMs(); focus.paused = true; }
+      focusDraw();
+    },
+    focusSkip: function () { focusNext(true); },
+    focusStop: function () { closeFocus(); renderMain(); },
     openImg: function (d) { ui.sheet = { type: 'img', ref: d.ref, id: d.id, img: d.img }; render(); },
     closeImg: function () { ui.sheet = ui.sheet && ui.sheet.ref === 'tt' ? { type: 'timetable' } : null; render(); },
     delImg: function () {
@@ -1369,6 +1459,7 @@
   };
   /* тёмная тема переключилась в системе: пересчитываем цвет текста на кнопках */
   window.addEventListener('resize', playerSize);
+  window.addEventListener('resize', focusSize);
   if (window.matchMedia) {
     var mq = window.matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', applyTheme);

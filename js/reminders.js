@@ -70,6 +70,8 @@
     if (swReg && swReg.showNotification) swReg.showNotification(r.title, opts).catch(plain);
     else plain();
   }
+  /* разовое сообщение от других частей приложения (например, таймера фокуса) */
+  R.say = function (id, title, body) { deliver({ id: id, title: title, body: body }); };
   R.test = function () { deliver({ id: 'test', title: 'НеОпоздай', body: NP.i18n.t('rem.test.body') }, true); };
 
   function firedLoad() {
