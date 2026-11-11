@@ -152,6 +152,47 @@
     return '<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-90 50 50)"><circle class="ring-bg" cx="50" cy="50" r="42"/>' + arcs + dot + '</g></svg>';
   }
 
+  /* "2 ч 5 мин" или "35 мин" */
+  function minLabel(m) {
+    m = Math.max(0, Math.round(m));
+    var h = Math.floor(m / 60), r = m % 60;
+    return h ? t('unit.h', { n: h }) + (r ? ' ' + t('unit.min', { n: r }) : '') : t('unit.min', { n: r });
+  }
+  /* блок «Сейчас»: что идёт в эту минуту (или что дальше) и сколько осталось */
+  function nowCard(tasks, now, done) {
+    var pending = tasks.filter(function (x) { return x.status !== 'done'; });
+    var cur = pending.filter(function (x) { return x.start <= now && now < x.end; })[0];
+    var next = pending.filter(function (x) { return x.start > now; })[0];
+    var over = pending.filter(function (x) { return x.end <= now; })[0];
+    var cat = 'other', title, big = '', pct = 0, sub = '', act = '';
+    function nextLine(n) { return '<span>' + (n ? te('now.next', { title: taskTitle(n), time: fmt(n.start) }) : te('now.next.none')) + '</span>'; }
+    function doneBtn(tk) { return '<button type="button" class="btn btn-primary" data-act="openDone" data-id="' + esc(tk.id) + '">' + I('check') + te('task.done') + '</button>'; }
+    if (!tasks.length) {
+      title = te('now.empty');
+    } else if (cur) {
+      cat = cur.cat; title = esc(taskTitle(cur));
+      big = te('now.left', { left: minLabel(cur.end - now) });
+      pct = (now - cur.start) / Math.max(1, cur.end - cur.start);
+      sub = '<span>' + esc(fmt(cur.start) + '–' + fmt(cur.end)) + '</span>' + nextLine(pending.filter(function (x) { return x.start >= cur.end; })[0]);
+      act = doneBtn(cur);
+    } else if (over) {
+      cat = over.cat; title = esc(taskTitle(over)); big = te('now.over'); pct = 1;
+      sub = nextLine(next);
+      act = doneBtn(over);
+    } else if (next) {
+      cat = 'rest'; title = te('now.free');
+      big = te('now.left', { left: minLabel(next.start - now) });
+      sub = nextLine(next);
+    } else {
+      cat = 'rest'; title = te('now.alldone');
+      sub = '<span>' + te('now.alldone.sub') + '</span>';
+    }
+    return '<div class="now cat-' + esc(cat) + '"><span class="now-label">' + te('now.label') + '</span><b class="now-title">' + title + '</b>' +
+      (big ? '<b class="now-left">' + big + '</b><div class="now-bar" aria-hidden="true"><i style="--p:' + Math.min(1, Math.max(0, pct)).toFixed(3) + '"></i></div>' : '') +
+      (sub ? '<div class="now-sub">' + sub + '</div>' : '') +
+      '<div class="now-foot"><small>' + te('now.progress', { done: done, total: tasks.length }) + '</small>' + act + '</div></div>';
+  }
+
   function heroBlock(tasks) {
     var now = nowMin();
     var done = tasks.filter(function (x) { return x.status === 'done'; }).length;
@@ -160,10 +201,17 @@
     var chips = '<span class="pill">' + I('moon').replace('class="ic"', 'class="ic" style="width:13px;height:13px;vertical-align:-2px"') + ' ' + te('chip.bed', { time: fmt(bedtime()) }) + '</span>';
     if (school) chips += '<span class="pill warm">' + te('chip.leave', { time: fmt(school.start - state.settings.travel) }) + '</span>';
     if (shifted) chips += '<span class="pill warm">' + te('chip.shifted', { n: shifted }) + '</span>';
-    return '<section class="hero glass" data-tour="ring"><div style="min-width:0"><h1>' + greeting() + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div>' +
-      '<div class="hero-chips">' + chips + '</div></div>' +
-      '<div class="ring" role="img" aria-label="' + esc(t('ring.aria', { done: done, total: tasks.length })) + '">' + dayRing(tasks, now) +
-      '<div class="ring-num">' + done + '/' + tasks.length + '<small>' + te('ring.done') + '</small></div></div></section>';
+    /* во время обучения всегда показываем кольцо: подсказки рассказывают про него */
+    var view = state.settings.homeView === 'now' && !NP.tour.active() ? 'now' : 'ring';
+    function vbtn(v, icon) {
+      return '<button type="button" class="vs' + (view === v ? ' on' : '') + '" data-act="setView" data-view="' + v + '" aria-pressed="' + (view === v) + '" aria-label="' + esc(t('view.' + v)) + '">' + I(icon) + '</button>';
+    }
+    return '<section class="hero glass" data-tour="ring"><div class="hero-top"><div style="min-width:0"><h1>' + greeting() + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div></div>' +
+      '<div class="view-switch" role="group" aria-label="' + esc(t('view.group')) + '">' + vbtn('ring', 'target') + vbtn('now', 'clock') + '</div></div>' +
+      (view === 'now' ? nowCard(tasks, now, done)
+        : '<div class="ring" role="img" aria-label="' + esc(t('ring.aria', { done: done, total: tasks.length })) + '">' + dayRing(tasks, now) +
+          '<div class="ring-num">' + done + '/' + tasks.length + '<small>' + te('ring.done') + '</small></div></div>') +
+      '<div class="hero-chips">' + chips + '</div></section>';
   }
 
   function weekBlock() {
@@ -1338,6 +1386,10 @@
       playerLabels(); playerSize();
     },
     playerClose: function () { closePlayer(); renderMain(); },
+    setView: function (d) {
+      state.settings.homeView = d.view === 'now' ? 'now' : 'ring';
+      save(); renderMain();
+    },
     focusStart: function (d) {
       var tk = findTask(d.id);
       if (!tk) return;

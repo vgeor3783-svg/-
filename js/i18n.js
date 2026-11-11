@@ -20,6 +20,9 @@
 
     "hi.night": "Доброй ночи, {name}", "hi.morning": "Доброе утро, {name}", "hi.day": "Добрый день, {name}", "hi.evening": "Добрый вечер, {name}",
     "chip.bed": "Отбой в {time}", "chip.leave": "Выйти в {time}", "chip.shifted": "Сдвинуто: {n}",
+    "view.group": "Вид главного блока", "view.ring": "Показать кольцо дня", "view.now": "Показать, что идёт сейчас",
+    "now.label": "Сейчас", "now.left": "ещё {left}", "now.over": "время вышло", "now.free": "Свободное время", "now.empty": "На сегодня пока нет дел",
+    "now.next": "Дальше: <b>{title}</b> в {time}", "now.next.none": "Дальше ничего не запланировано", "now.alldone": "Все дела на сегодня сделаны", "now.alldone.sub": "Можно отдыхать и ложиться вовремя", "now.progress": "Выполнено {done} из {total}",
     "ring.aria": "Кольцо дня: выполнено {done} из {total}", "ring.done": "готово",
 
     "week.title": "Твоя неделя", "week.sum": "выполнено {done} из {total}", "week.none": "история появится завтра", "week.bar": "{date}: {done} из {total}",
@@ -188,6 +191,9 @@
 
     "hi.night": "Good night, {name}", "hi.morning": "Good morning, {name}", "hi.day": "Good afternoon, {name}", "hi.evening": "Good evening, {name}",
     "chip.bed": "Bedtime {time}", "chip.leave": "Leave at {time}", "chip.shifted": "Shifted: {n}",
+    "view.group": "Main block view", "view.ring": "Show the day ring", "view.now": "Show what is on now",
+    "now.label": "Now", "now.left": "{left} left", "now.over": "time is up", "now.free": "Free time", "now.empty": "No tasks for today yet",
+    "now.next": "Next: <b>{title}</b> at {time}", "now.next.none": "Nothing else planned", "now.alldone": "All tasks for today are done", "now.alldone.sub": "Time to relax and go to bed on time", "now.progress": "{done} of {total} done",
     "ring.aria": "Day ring: {done} of {total} done", "ring.done": "done",
 
     "week.title": "Your week", "week.sum": "{done} of {total} done", "week.none": "history appears tomorrow", "week.bar": "{date}: {done} of {total}",
@@ -356,6 +362,9 @@
 
     "hi.night": "Buenas noches, {name}", "hi.morning": "Buenos días, {name}", "hi.day": "Buenas tardes, {name}", "hi.evening": "Buenas noches, {name}",
     "chip.bed": "A dormir a las {time}", "chip.leave": "Salir a las {time}", "chip.shifted": "Movidas: {n}",
+    "view.group": "Vista del bloque principal", "view.ring": "Mostrar el anillo del día", "view.now": "Mostrar lo que toca ahora",
+    "now.label": "Ahora", "now.left": "quedan {left}", "now.over": "se acabó el tiempo", "now.free": "Tiempo libre", "now.empty": "Aún no hay tareas para hoy",
+    "now.next": "Luego: <b>{title}</b> a las {time}", "now.next.none": "No hay nada más planeado", "now.alldone": "Todas las tareas de hoy están hechas", "now.alldone.sub": "Puedes descansar y acostarte a tu hora", "now.progress": "{done} de {total} hechas",
     "ring.aria": "Anillo del día: {done} de {total} hechas", "ring.done": "hecho",
 
     "week.title": "Tu semana", "week.sum": "{done} de {total} hechas", "week.none": "el historial aparece mañana", "week.bar": "{date}: {done} de {total}",

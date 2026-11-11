@@ -156,7 +156,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -310,6 +310,7 @@
         sound: s.settings.sound !== false,
         notify: !!s.settings.notify,
         notifyTasks: s.settings.notifyTasks !== false,
+        homeView: s.settings.homeView === 'now' ? 'now' : 'ring',
         lang: NP.i18n.langs.indexOf(s.settings.lang) >= 0 ? s.settings.lang : NP.i18n.detect(),
         hue: Math.round(clamp(s.settings.hue, 0, 359, 215)),
         music: cleanMusic(s.settings.music),
