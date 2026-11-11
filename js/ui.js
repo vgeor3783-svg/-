@@ -22,6 +22,8 @@
   var CAT_EMOJI = { school: '🏫', homework: '📘', rest: '🌿', exam: '🎯', other: '✨' };
   var LANG_LABEL = { ru: 'Русский', en: 'English', es: 'Español' };
   /* готовые палитры: оттенок (0–359), остальное считается в CSS */
+  /* стили из двух цветов: [фон, акцент] для кружочков в настройках; сами цвета — в style.css */
+  var THEME_SW = { acid: ['#0A0A0A', '#B6FF00'], electric: ['#101A46', '#245BFF'], blood: ['#080808', '#C1121F'], rust: ['#24150F', '#C96B27'], blush: ['#292929', '#C88E9B'] };
   var PALETTES = [{ id: 'ocean', h: 215 }, { id: 'violet', h: 262 }, { id: 'rose', h: 335 }, { id: 'sunset', h: 18 }, { id: 'mint', h: 162 }];
 
   var P = {
@@ -56,7 +58,9 @@
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4M12 2v3"/>',
     pause: '<path d="M9 6v12M15 6v12"/>',
     play: '<path d="M8 5.5v13l10-6.5z"/>',
-    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
   };
   function I(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; }
 
@@ -77,6 +81,14 @@
   function applyTheme() {
     var h = state.settings.hue, root = document.documentElement;
     root.style.setProperty('--h', h);
+    /* стиль из двух цветов: всё берётся из style.css, цвет текста на кнопках задан там же */
+    var th = NP.THEMES.indexOf(state.settings.theme) >= 0 ? state.settings.theme : null;
+    if (th) root.setAttribute('data-theme', th); else root.removeAttribute('data-theme');
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      if (!m.dataset.orig) m.dataset.orig = m.content;
+      m.content = th ? THEME_SW[th][0] : m.dataset.orig;
+    });
+    if (th) { root.style.removeProperty('--on-accent'); return; }
     var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     var on = '#0B1020';
     if (!dark) {
@@ -391,7 +403,7 @@
     var prov = state.settings.aiProvider || 'none';
     var modeNote;
     if (ai.ready) modeNote = t('ai.mode.claude');
-    else if (prov !== 'none' && getApiKey()) modeNote = t('ai.mode.own', { prov: prov });
+    else if (prov !== 'none' && getApiKey()) modeNote = t('ai.mode.own', { prov: NP.providerName(prov) });
     else if (prov !== 'none') modeNote = t('ai.mode.nokey');
     else modeNote = t('ai.mode.local');
     return '<section class="composer glass" data-tour="ai"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + te(ai.ready ? 'ai.title.claude' : 'ai.title.local') + '</h2>' +
@@ -617,7 +629,11 @@
       '<div class="row" style="display:block"><div class="row-label" style="margin-bottom:10px"><span class="row-ic" style="vertical-align:-4px">' + I('globe') + '</span> ' + te('set.lang') + '</div>' + langSeg().replace('class="seg"', 'class="seg" style="margin:0"') + '</div>' +
       '<div class="row" style="display:block;padding-bottom:0"><div class="row-label"><span class="row-ic" style="vertical-align:-4px">' + I('palette') + '</span> ' + te('set.color') + '</div></div>' +
       '<div class="swatches" role="group" aria-label="' + esc(t('set.color')) + '">' + PALETTES.map(function (p) {
-        return '<button type="button" class="sw" style="--sh:' + p.h + '" data-act="setHue" data-h="' + p.h + '" aria-label="' + esc(t('pal.' + p.id)) + '" title="' + esc(t('pal.' + p.id)) + '" aria-pressed="' + (Math.abs(s.hue - p.h) <= 2) + '"></button>';
+        return '<button type="button" class="sw" style="--sh:' + p.h + '" data-act="setHue" data-h="' + p.h + '" aria-label="' + esc(t('pal.' + p.id)) + '" title="' + esc(t('pal.' + p.id)) + '" aria-pressed="' + (!s.theme && Math.abs(s.hue - p.h) <= 2) + '"></button>';
+      }).join('') + '</div>' +
+      '<div class="row" style="display:block;padding:10px 14px 0"><div class="row-label" style="font-size:13px">' + te('set.themes') + '</div></div>' +
+      '<div class="swatches" role="group" aria-label="' + esc(t('set.themes')) + '">' + NP.THEMES.map(function (id) {
+        return '<button type="button" class="sw duo" style="--sa:' + THEME_SW[id][0] + ';--sb:' + THEME_SW[id][1] + '" data-act="setTheme" data-t="' + id + '" aria-label="' + esc(t('pal.' + id)) + '" title="' + esc(t('pal.' + id)) + '" aria-pressed="' + (s.theme === id) + '"></button>';
       }).join('') + '</div>' +
       '<div class="hue-row"><label for="hue-range">' + te('set.hue') + '</label><input class="hue" id="hue-range" type="range" min="0" max="359" value="' + s.hue + '" data-set="hue"></div>' +
       (NP.img.supported ? '<div class="row" style="border-top:1px solid var(--line)"><span class="row-ic">' + I('image') + '</span><div class="row-label">' + te('set.bg') + '<small>' + te(s.bg ? 'set.bg.on' : 'set.bg.off') + '</small></div>' +
@@ -660,22 +676,33 @@
       '<div class="row-label" style="margin-bottom:10px">' + te('data.export') + '<small>' + te('data.export.sub') + '</small></div>' +
       '<div class="seg" role="group" aria-label="' + esc(t('period.group')) + '">' +
       [[7, 'period.7'], [30, 'period.30'], [0, 'period.all']].map(function (x) { return '<button type="button" data-act="expDays" data-d="' + x[0] + '" aria-pressed="' + (d === x[0]) + '">' + te(x[1]) + '</button>'; }).join('') + '</div>' +
-      '<button type="button" class="btn btn-primary btn-block" data-act="doExport">' + I('down') + te('data.export.btn') + '</button></div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-act="doExport">' + I('down') + te('data.export.btn') + '</button>' +
+      (canShareFile() ? '<button type="button" class="btn btn-ghost btn-block" data-act="shareExport" style="margin-top:8px">' + I('send') + te('data.share') + '</button>' : '') + '</div>' +
       '<div class="row" style="display:block"><div class="row-label" style="margin-bottom:10px">' + te('data.import') + '<small>' + te('data.import.sub') + '</small></div>' +
-      '<button type="button" class="btn btn-ghost btn-block" data-act="pickFile">' + I('up') + te('data.import.btn') + '</button></div></div>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="pickFile">' + I('up') + te('data.import.btn') + '</button></div>' +
+      '<div class="row"><span class="row-ic">' + I('qr') + '</span><div class="row-label">' + te('qr.row') + '<small>' + te('qr.row.sub') + '</small></div>' +
+      '<button type="button" class="btn btn-ghost" data-act="openQr">' + te('qr.btn') + '</button></div>' +
+      '<div class="row"><span class="row-ic">' + I('plan') + '</span><div class="row-label">' + te('ics.row') + '<small>' + te('ics.row.sub') + '</small></div>' +
+      '<button type="button" class="btn btn-ghost" data-act="pickIcs">' + te('ics.btn') + '</button></div></div>' +
       '<p class="note">' + te('data.note') + ' ' + te('store.note') + ' ' + te('img.note') + '</p></div>';
 
     h += '<div class="set-group"><div class="set-title">' + te('set.ai') + '</div><div class="set-card">' +
-      '<div class="row"><span class="row-ic">' + I('spark') + '</span><label class="row-label" for="set-ai-provider">' + te('ai.model') + '</label><select class="input" id="set-ai-provider" data-set="aiProvider" style="max-width:55%">' + provOpts + '</select></div>' +
-      (prov !== 'none' ? (
-        '<div class="row wrap"><label class="row-label" for="set-api-key" style="flex:1 1 100%">' + te('key.label') + '<small>' + te('key.sub') + '</small></label>' +
-        '<input class="input full" id="set-api-key" type="password" autocomplete="off" placeholder="' + esc(t(key ? 'key.saved' : 'key.ph')) + '"></div>' +
-        '<div class="row wrap"><label class="row-label" for="set-ai-model" style="flex:1 1 100%">' + te('model.label') + '<small>' + te('model.sub') + '</small></label>' +
-        '<input class="input full" id="set-ai-model" type="text" data-set="aiModel" value="' + esc(s.aiModel || '') + '" placeholder="' + esc(t('model.ph')) + '"></div>' +
-        '<div class="row" style="gap:8px"><button type="button" class="btn btn-primary" data-act="saveApiKey" style="flex:1">' + te('key.save') + '</button>' +
-        (key ? '<button type="button" class="btn btn-ghost" data-act="clearApiKey" style="flex:1">' + te('key.clear') + '</button>' : '') + '</div>'
-      ) : '<p class="note" style="padding:12px 14px;margin:0">' + te('ai.nokey') + '</p>') +
-      '</div></div>';
+      (key && prov !== 'none'
+        ? '<div class="row"><span class="row-ic">' + I('spark') + '</span><div class="row-label">' +
+          (!ui.aiCheck ? te('ai.status.saved', { prov: NP.providerName(prov) }) : ui.aiCheck.ok ? te('ai.status.ok', { prov: NP.providerName(prov) }) : te('ai.status.fail', { prov: NP.providerName(prov), msg: ui.aiCheck.msg })) + '<small>' + te('ai.status.model', { model: NP.providerModel(prov) }) + '</small></div>' +
+          '<button type="button" class="btn btn-ghost" data-act="testApi"' + (ui.aiChecking ? ' disabled' : '') + '>' + te(ui.aiChecking ? 'ai.status.checking' : 'ai.test') + '</button></div>' +
+          '<div class="row"><button type="button" class="btn btn-ghost btn-block" data-act="clearApiKey">' + te('ai.disconnect') + '</button></div>'
+        : '<div class="row" style="display:block"><div class="row-label">' + te('ai.connect.title') + '<small>' + te('ai.connect.steps') + '</small></div>' +
+          '<div style="display:flex;gap:8px;margin-top:10px"><a class="btn btn-ghost" style="flex:1" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">' + I('ext') + te('ai.connect.groq') + '</a>' +
+          '<a class="btn btn-ghost" style="flex:1" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">' + I('ext') + te('ai.connect.gemini') + '</a></div></div>' +
+          '<div class="row wrap"><label class="row-label" for="set-api-key" style="flex:1 1 100%">' + te('key.label') + '<small>' + te('key.sub') + '</small></label>' +
+          '<input class="input full" id="set-api-key" type="password" autocomplete="off" placeholder="' + esc(t('key.ph')) + '"></div>' +
+          '<div class="row"><button type="button" class="btn btn-primary btn-block" data-act="saveApiKey"' + (ui.aiChecking ? ' disabled' : '') + '>' + te(ui.aiChecking ? 'ai.status.checking' : 'key.connect') + '</button></div>') +
+      '<details class="ai-more"><summary>' + te('ai.more') + '</summary>' +
+      '<div class="row"><label class="row-label" for="set-ai-provider">' + te('ai.model') + '</label><select class="input" id="set-ai-provider" data-set="aiProvider" style="max-width:55%">' + provOpts + '</select></div>' +
+      '<div class="row wrap"><label class="row-label" for="set-ai-model" style="flex:1 1 100%">' + te('model.label') + '<small>' + te('model.sub') + '</small></label>' +
+      '<input class="input full" id="set-ai-model" type="text" data-set="aiModel" value="' + esc(s.aiModel || '') + '" placeholder="' + esc(t('model.ph')) + '"></div></details>' +
+      '</div><p class="note">' + te('ai.connect.note') + '</p></div>';
 
     h += '<div class="set-group"><div class="set-title">' + te('set.help') + '</div><div class="set-card"><div class="row"><span class="row-ic">' + I('help') + '</span><div class="row-label">' + te('guide.row') + '<small>' + te('guide.row.sub') + '</small></div>' +
       '<button type="button" class="btn btn-ghost" data-act="openGuide">' + te('btn.show') + '</button></div></div></div>';
@@ -715,7 +742,32 @@
             '<button type="button" class="switch" role="switch" aria-checked="' + !!cal[k] + '" aria-labelledby="cal-' + k + '" data-act="calToggle" data-k="' + k + '"></button></div>';
         }).join('') + '</div>' +
         '<p class="note">' + te('cal.note') + '</p>' +
-        '<button type="button" class="btn btn-primary btn-block" data-act="doIcs" style="margin:12px 0 8px">' + I('down') + te('cal.download') + '</button>' + closeBtn();
+        '<button type="button" class="btn btn-primary btn-block" data-act="doIcs" style="margin:12px 0 8px">' + I('down') + te('cal.download') + '</button>' +
+        '<div class="set-card" style="margin:8px 0"><div class="row"><span class="row-ic">' + I('up') + '</span><div class="row-label">' + te('ics.row') + '<small>' + te('ics.row.sub') + '</small></div>' +
+        '<button type="button" class="btn btn-ghost" data-act="pickIcs">' + te('ics.btn') + '</button></div></div>' + closeBtn();
+    } else if (sh.type === 'qr') {
+      body = '<h2>' + te('qr.title') + '</h2><p class="sub">' + te('qr.sub') + '</p>';
+      if (location.protocol === 'file:') {
+        body += '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>' + te('qr.file') + '</div></div>';
+      } else if (sh.err) {
+        body += '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>' + te('qr.err') + '</div></div>';
+      } else if (!sh.link) {
+        body += '<div class="qr-box qr-wait">' + te('qr.loading') + '</div>';
+      } else {
+        body += '<div class="qr-box">' + sh.svg + '</div>' +
+          '<p class="note" style="padding:0;margin:10px 0">' + te(sh.days === 7 ? 'qr.days7' : 'qr.days1') + ' ' + te('qr.note') + '</p>' +
+          '<button type="button" class="btn btn-ghost btn-block" data-act="copyQr" style="margin-bottom:8px">' + I('link') + te('qr.copy') + '</button>' +
+          (navigator.share ? '<button type="button" class="btn btn-ghost btn-block" data-act="shareQr" style="margin-bottom:8px">' + I('send') + te('qr.share') + '</button>' : '');
+      }
+      body += closeBtn();
+    } else if (sh.type === 'icsImport') {
+      var evs = sh.events;
+      body = '<h2>' + te('ics.title') + '</h2><p class="sub">' + te(evs.length ? 'ics.sub' : 'ics.none') + (sh.skipped ? ' ' + te('ics.skipped', { n: sh.skipped }) : '') + '</p>' +
+        (evs.length ? '<div class="set-card" style="margin-bottom:14px">' + evs.map(function (ev) {
+          return '<div class="row"><span class="row-ic">' + CAT_EMOJI[ev.cat] + '</span><div class="row-label"><b>' + esc(ev.title) + '</b><small>' + fmt(ev.start) + '–' + fmt(ev.end) + '</small></div></div>';
+        }).join('') + '</div>' +
+        '<button type="button" class="btn btn-primary btn-block" data-act="icsAdd" style="margin-bottom:8px">' + I('plus') + te('ics.add') + '</button>'
+        : '<p class="note" style="padding:0">' + te('ics.help') + '</p>') + closeBtn();
     } else if (sh.type === 'timetable') {
       var tt = state.timetable;
       body = '<h2>' + te('tt.title') + '</h2><p class="sub">' + te('tt.sub') + '</p>' +
@@ -981,6 +1033,58 @@
   }
 
   /* ---------- файл с данными ---------- */
+  function exportFile() {
+    return new File([JSON.stringify(NP.exportData(ui.exportDays), null, 2)], 'neopozdai-' + NP.dayKey(new Date()) + '.json', { type: 'application/json' });
+  }
+  /* на телефоне файл можно сразу отправить себе в мессенджер или на диск */
+  function canShareFile() {
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] })); } catch (e) { return false; }
+  }
+  function qrLink(code) { return location.origin + location.pathname + '#np=' + code; }
+  function openQr() {
+    ui.sheet = { type: 'qr' };
+    render();
+    if (location.protocol === 'file:') return;
+    var sh = ui.sheet;
+    NP.packData().then(function (p) {
+      if (ui.sheet !== sh) return;
+      var link = qrLink(p.code), svg = window.QR && QR.svg(link);
+      if (!svg) { sh.err = true; renderSheet(); return; }
+      sh.link = link; sh.svg = svg; sh.days = p.days;
+      renderSheet();
+    }).catch(function () { if (ui.sheet === sh) { sh.err = true; renderSheet(); } });
+  }
+  /* открыли ссылку из QR-кода: убираем данные из адреса и предлагаем загрузить */
+  function checkHashImport() {
+    var h = location.hash;
+    if (h.indexOf('#np=') !== 0) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    NP.unpackData(h.slice(4)).then(function (r) {
+      if (!r.ok) { FX.play('warn'); toast(t(r.code === 'unreadable' ? 'import.err.link' : 'import.err.' + r.code), false); return; }
+      ui.importData = r;
+      ui.sheet = { type: 'import' };
+      FX.play('open');
+      render();
+    });
+  }
+  function handleIcs(input) {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    input.value = '';
+    if (f.size > 5 * 1024 * 1024) { FX.play('warn'); toast(t('import.err.size'), false); return; }
+    f.text().then(function (text) {
+      var r = NP.parseIcs(text, new Date());
+      if (!r.ok) { FX.play('warn'); toast(t('ics.err.' + r.code), false); return; }
+      // то, что уже есть в плане (то же название и время), второй раз не добавляем
+      var have = {};
+      state.tasks.forEach(function (x) { have[taskTitle(x).toLowerCase() + '|' + x.start] = true; });
+      var fresh = r.events.filter(function (ev) { return !have[ev.title.toLowerCase() + '|' + ev.start]; });
+      ui.sheet = { type: 'icsImport', events: fresh, skipped: r.events.length - fresh.length };
+      FX.play('open');
+      render();
+    }).catch(function () { FX.play('warn'); toast(t('import.err.read'), false); });
+  }
+
   function downloadExport() {
     var payload = NP.exportData(ui.exportDays);
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -1008,6 +1112,24 @@
     }).catch(function () { input.value = ''; FX.play('warn'); toast(t('import.err.read'), false); });
   }
 
+  /* причина ошибки своего ИИ понятными словами */
+  function aiErrText(e) {
+    if (e && e.code && ['key', 'limit', 'region', 'offline', 'model'].indexOf(e.code) >= 0) return t('ai.err.' + e.code);
+    return e && e.message ? e.message : t('ai.err.unknown');
+  }
+  /* проверка ключа: короткий запрос к сервису; неверный ключ сразу убираем */
+  function checkApi() {
+    ui.aiChecking = true; render();
+    NP.apiTest().then(function (r) {
+      ui.aiChecking = false; ui.aiCheck = { ok: true }; FX.play('add');
+      toast(t('toast.ai.ok', { prov: r.provider, model: r.model }), false); render();
+    }).catch(function (e) {
+      ui.aiChecking = false; ui.aiCheck = { ok: false, msg: aiErrText(e) }; FX.play('warn');
+      if (e && e.code === 'key') { setApiKey(''); state.settings.aiModel = ''; ui.aiCheck = null; save(); }
+      toast(t('toast.ai.fail', { msg: aiErrText(e) }), false); render();
+    });
+  }
+
   /* ---------- действия ---------- */
   /* какой звук играет на какую кнопку; остальные кнопки играют короткий «тап», проверяемые формы звучат сами */
   var SOUND = {
@@ -1015,7 +1137,7 @@
     finish: 'done', undone: 'undo', undo: 'undo', del: 'warn', confirmShift: 'shift',
     aiApply: 'add', freedRest: 'add', freedNext: 'add', doLogout: 'warn', doReset: 'warn',
     openCalendar: 'open', toggleNotify: null, doIcs: null, testNotify: null,
-    openTimetable: 'open', openExams: 'open', openJournal: 'open', openImg: 'open', delImg: 'warn', exDel: 'warn', exAdd: null, addImg: null, music: 'open', playMusic: null, playerMin: null, playerClose: null,
+    openTimetable: 'open', openExams: 'open', openJournal: 'open', openImg: 'open', delImg: 'warn', exDel: 'warn', exAdd: null, addImg: null, music: 'open', playMusic: null, playerMin: null, playerClose: null, testApi: null, saveApiKey: null,
     focusStart: 'open', focusPause: null, focusSkip: null, focusStop: 'undo',
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null
   };
@@ -1147,7 +1269,7 @@
         }
       }
       function ownFailed(e2) {
-        var m = e2 && e2.message ? e2.message : t('ai.err.unknown');
+        var m = aiErrText(e2);
         if (NP.i18n.lang === 'ru') { showErr(t('ai.err.fallback', { msg: m })); setTimeout(useLocal, 400); }
         else showErr(t('ai.err.unavail', { msg: m }));
       }
@@ -1172,10 +1294,10 @@
       /* 2) свой API-ключ */
       if ((state.settings.aiProvider || 'none') !== 'none' && getApiKey()) {
         apiPlan(text).then(showRes).catch(function (e) {
-          var m = e && e.message ? e.message : t('ai.err.network');
+          var m = e && e.message;
           if (m === 'no_api') { useLocal(); return; }
           if (m === 'bad_json') { showErr(t('ai.err.badjson')); return; }
-          showErr(t('ai.err.unavail', { msg: m }));
+          ownFailed(e);
         });
         return;
       }
@@ -1220,13 +1342,17 @@
       var inp = document.getElementById('set-api-key');
       var v = inp ? inp.value.trim() : '';
       if (!v) { FX.play('warn'); toast(t('toast.key.empty'), false); return; }
-      setApiKey(v);
-      FX.play('add');
-      toast(t('toast.key.saved'), false);
-      render();
+      var prov = NP.detectProvider(v, state.settings.aiProvider);
+      if (!prov) { FX.play('warn'); toast(t('ai.provider.unknown'), false); return; }
+      if (prov !== state.settings.aiProvider) state.settings.aiModel = '';
+      state.settings.aiProvider = prov;
+      setApiKey(v); save();
+      checkApi();
     },
+    testApi: function () { checkApi(); },
     clearApiKey: function () {
-      setApiKey('');
+      setApiKey(''); state.settings.aiProvider = 'none'; state.settings.aiModel = ''; ui.aiCheck = null;
+      save();
       toast(t('toast.key.cleared'), false);
       render();
     },
@@ -1238,10 +1364,10 @@
     },
     openLogout: function () { ui.sheet = { type: 'logout' }; render(); },
     doLogout: function () {
-      var lang = state.settings.lang, hue = state.settings.hue;
+      var lang = state.settings.lang, hue = state.settings.hue, theme = state.settings.theme;
       NP.resetState(); ui = newUi();
       /* язык и цвет остаются: это не данные профиля */
-      state.settings.lang = lang; state.settings.hue = hue;
+      state.settings.lang = lang; state.settings.hue = hue; state.settings.theme = theme;
       NP.i18n.setLang(lang);
       save(); NP.syncFlush(); render(); window.scrollTo(0, 0);
       if (NP.img.supported) NP.img.gc(NP.usedImageIds());
@@ -1258,7 +1384,11 @@
       save(); render();
     },
     setHue: function (d) {
-      state.settings.hue = +d.h;
+      state.settings.hue = +d.h; state.settings.theme = null;
+      save(); render();
+    },
+    setTheme: function (d) {
+      state.settings.theme = NP.THEMES.indexOf(d.t) >= 0 ? d.t : null;
       save(); render();
     },
 
@@ -1312,6 +1442,35 @@
       toast(t('toast.exported'), false);
     },
     pickFile: function () { document.getElementById('import-file').click(); },
+    shareExport: function () {
+      navigator.share({ files: [exportFile()], title: t('data.share.title') }).catch(function (e) {
+        if (!e || e.name !== 'AbortError') { downloadExport(); toast(t('toast.exported'), false); }
+      });
+    },
+    openQr: openQr,
+    copyQr: function () {
+      var link = ui.sheet && ui.sheet.link;
+      if (!link) return;
+      var done = function () { FX.play('add'); toast(t('toast.qr.copied'), false); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { window.prompt('', link); });
+      else window.prompt('', link);
+    },
+    shareQr: function () {
+      var link = ui.sheet && ui.sheet.link;
+      if (link) navigator.share({ title: 'НеОпоздай', url: link }).catch(function () {});
+    },
+    pickIcs: function () { document.getElementById('ics-file').click(); },
+    icsAdd: function () {
+      var evs = ui.sheet && ui.sheet.events;
+      if (!evs || !evs.length) return;
+      FX.play('add');
+      mutate(function () {
+        evs.forEach(function (ev, i) {
+          state.tasks.push({ id: 'u' + Date.now() + '_c' + i, title: ev.title, start: ev.start, end: ev.end, cat: ev.cat, status: 'pending', shiftedBy: 0 });
+        });
+      }, null);
+      ui.sheet = null; render(); toast(t('toast.ics.added', { n: evs.length }), true);
+    },
     doImport: function () {
       if (!ui.importData) return;
       NP.applyImport(ui.importData.data);
@@ -1436,6 +1595,7 @@
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'import-file') { handleFile(e.target); return; }
     if (e.target && e.target.id === 'img-file') { handleImage(e.target); return; }
+    if (e.target && e.target.id === 'ics-file') { handleIcs(e.target); return; }
     /* поля расписания: сохраняем тихо, без перерисовки шторки, чтобы не сбить ввод в соседнем поле */
     var tk = e.target && e.target.dataset && e.target.dataset.tt;
     if (tk) {
@@ -1467,7 +1627,7 @@
     if (k === 'wake') { if (!v) return; state.settings.wake = toMin(v); }
     if (k === 'sleep') state.settings.sleep = parseFloat(v);
     if (k === 'travel') state.settings.travel = parseInt(v, 10);
-    if (k === 'hue') state.settings.hue = parseInt(v, 10) || 0;
+    if (k === 'hue') { state.settings.hue = parseInt(v, 10) || 0; state.settings.theme = null; }
     if (k === 'schoolStart' || k === 'schoolEnd') {
       if (!v) return;
       var ns = k === 'schoolStart' ? toMin(v) : state.settings.schoolStart;
@@ -1486,7 +1646,7 @@
     if (!e.target) return;
     if (e.target.id === 'ai-text') { ai.draft = e.target.value; autosize(); }
     /* ползунок цвета: оттенок меняется сразу, пока двигаешь, сохраняется когда отпустишь */
-    if (e.target.id === 'hue-range') { state.settings.hue = parseInt(e.target.value, 10) || 0; applyTheme(); }
+    if (e.target.id === 'hue-range') { state.settings.hue = parseInt(e.target.value, 10) || 0; state.settings.theme = null; applyTheme(); }
   });
   document.addEventListener('keydown', function (e) {
     if (NP.tour.active()) return;
@@ -1537,6 +1697,8 @@
     ai.checked = true;
   }
   NP.syncInit();
+  checkHashImport();
+  window.addEventListener('hashchange', checkHashImport);
   R.start();
   /* картинки задач прошлых дней больше не нужны */
   if (NP.img.supported) NP.img.gc(NP.usedImageIds());

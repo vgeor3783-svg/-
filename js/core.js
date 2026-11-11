@@ -6,6 +6,8 @@
   /* ui.js подставляет сюда свои функции, чтобы ядро могло попросить перерисовать экран */
   NP.hooks = { render: function () {}, syncStatus: function () {} };
   var KEY = 'neopozdai-v1';
+  /* стили из двух цветов (сами цвета лежат в style.css, у каждого [data-theme]) */
+  NP.THEMES = ['acid', 'electric', 'blood', 'rust', 'blush'];
   var CATS = { school: 'Школа', homework: 'Домашнее задание', rest: 'Отдых', exam: 'Экзамены', other: 'Другое' };
   var TEMPLATE = [
     { id: 't1', title: 'Уроки в школе', start: 510, end: 860, cat: 'school' },
@@ -156,7 +158,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', theme: null, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -311,6 +313,7 @@
         notify: !!s.settings.notify,
         notifyTasks: s.settings.notifyTasks !== false,
         homeView: s.settings.homeView === 'now' ? 'now' : 'ring',
+        theme: NP.THEMES.indexOf(s.settings.theme) >= 0 ? s.settings.theme : null,
         lang: NP.i18n.langs.indexOf(s.settings.lang) >= 0 ? s.settings.lang : NP.i18n.detect(),
         hue: Math.round(clamp(s.settings.hue, 0, 359, 215)),
         music: cleanMusic(s.settings.music),
@@ -484,6 +487,135 @@
     save();
   }
 
+  /* ---------- перенос по QR-коду: данные сжимаются и кладутся в ссылку после «#»
+     (эта часть адреса не уходит на сервер, её читает только само приложение) ---------- */
+  function b64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64url(str) {
+    var s = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function streamBytes(bytes, stream) {
+    return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  var canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+  function packOne(days) {
+    var bytes = new TextEncoder().encode(JSON.stringify(exportData(days)));
+    if (!canZip) return Promise.resolve('j' + b64url(bytes));
+    return streamBytes(bytes, new CompressionStream('deflate-raw')).then(function (z) { return 'z' + b64url(z); });
+  }
+  /* неделя истории; если код выходит слишком плотным — только сегодняшний день */
+  function packData() {
+    return packOne(7).then(function (p) { return p.length <= 1600 ? { code: p, days: 7 } : packOne(1).then(function (q) { return { code: q, days: 1 }; }); });
+  }
+  function unpackData(code) {
+    try {
+      var bytes = unb64url(code.slice(1));
+      if (code[0] === 'j') return Promise.resolve(parseImport(new TextDecoder().decode(bytes)));
+      if (code[0] !== 'z' || !canZip) return Promise.resolve({ ok: false, code: 'unreadable' });
+      return streamBytes(bytes, new DecompressionStream('deflate-raw')).then(function (b) {
+        return parseImport(new TextDecoder().decode(b));
+      }).catch(function () { return { ok: false, code: 'unreadable' }; });
+    } catch (e) { return Promise.resolve({ ok: false, code: 'unreadable' }); }
+  }
+
+  /* ---------- события из файла календаря (.ics) на нужный день ----------
+     Понимает разовые и повторяющиеся события (каждый день, неделю, месяц, год), исключённые даты и отменённые события.
+     События на весь день и наши собственные (выгруженные из НеОпоздай) пропускаются. */
+  function icsDate(v, params) {
+    var m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/.exec(v || '');
+    if (!m) return null;
+    if (!m[4] || /VALUE=DATE(?!-)/.test(params || '')) return { allDay: true, d: new Date(+m[1], m[2] - 1, +m[3]) };
+    var d = m[7] ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0))) : new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+    return { allDay: false, d: d };
+  }
+  function icsText(v) { return String(v || '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim(); }
+  function icsDuration(v) {
+    var m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(v || '');
+    return m ? ((+m[1] || 0) * 7 * 1440 + (+m[2] || 0) * 1440 + (+m[3] || 0) * 60 + (+m[4] || 0)) : null;
+  }
+  function dayOnly(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function daysBetween(a, b) { return Math.round((dayOnly(b) - dayOnly(a)) / 864e5); }
+  var ICS_WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+  function icsOccurs(ev, day) {
+    var s = ev.start, diff = daysBetween(s, day);
+    if (diff < 0) return false;
+    if (ev.ex.some(function (x) { return daysBetween(x, day) === 0; })) return false;
+    var r = ev.rrule;
+    if (!r) return diff === 0;
+    if (r.UNTIL) { var u = icsDate(r.UNTIL); if (u && dayOnly(day) > dayOnly(u.d)) return false; }
+    var iv = Math.max(1, +r.INTERVAL || 1), cnt = +r.COUNT || 0;
+    if (r.FREQ === 'DAILY') return diff % iv === 0 && (!cnt || diff / iv < cnt);
+    if (r.FREQ === 'WEEKLY') {
+      var wds = r.BYDAY ? r.BYDAY.split(',').map(function (x) { return ICS_WD[x.slice(-2)]; }) : [s.getDay()];
+      if (wds.indexOf(day.getDay()) < 0) return false;
+      var mon = function (d) { var x = dayOnly(d); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+      var weeks = Math.round((mon(day) - mon(s)) / (7 * 864e5));
+      return weeks % iv === 0 && (!cnt || r.BYDAY || weeks / iv < cnt);
+    }
+    if (r.FREQ === 'MONTHLY') {
+      var months = (day.getFullYear() - s.getFullYear()) * 12 + day.getMonth() - s.getMonth();
+      return !r.BYDAY && day.getDate() === s.getDate() && months % iv === 0 && (!cnt || months / iv < cnt);
+    }
+    if (r.FREQ === 'YEARLY') {
+      var years = day.getFullYear() - s.getFullYear();
+      return day.getMonth() === s.getMonth() && day.getDate() === s.getDate() && years % iv === 0;
+    }
+    return false;
+  }
+  function parseIcs(text, day) {
+    day = day || new Date();
+    var lines = String(text || '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/), evs = [], cur = null, found = false;
+    lines.forEach(function (ln) {
+      if (/^BEGIN:VCALENDAR/i.test(ln)) found = true;
+      if (/^BEGIN:VEVENT/i.test(ln)) { cur = { ex: [] }; return; }
+      if (/^END:VEVENT/i.test(ln)) { if (cur) evs.push(cur); cur = null; return; }
+      if (!cur) return;
+      var i = ln.indexOf(':');
+      if (i < 0) return;
+      var head = ln.slice(0, i), val = ln.slice(i + 1), name = head.split(';')[0].toUpperCase(), params = head.slice(name.length);
+      if (name === 'SUMMARY') cur.title = icsText(val);
+      else if (name === 'UID') cur.uid = val;
+      else if (name === 'STATUS') cur.status = val.toUpperCase();
+      else if (name === 'DTSTART') cur.dtstart = icsDate(val, params);
+      else if (name === 'DTEND') cur.dtend = icsDate(val, params);
+      else if (name === 'DURATION') cur.dur = icsDuration(val);
+      else if (name === 'RECURRENCE-ID') cur.recur = true;
+      else if (name === 'RRULE') {
+        cur.rrule = {};
+        val.split(';').forEach(function (p) { var kv = p.split('='); cur.rrule[kv[0].toUpperCase()] = (kv[1] || '').toUpperCase(); });
+      } else if (name === 'EXDATE') val.split(',').forEach(function (x) { var d = icsDate(x, params); if (d) cur.ex.push(d.d); });
+    });
+    if (!found) return { ok: false, code: 'notics' };
+    var out = [];
+    evs.forEach(function (ev) {
+      if (!ev.dtstart || ev.dtstart.allDay || ev.status === 'CANCELLED') return;
+      if (/@neopozdai$/.test(ev.uid || '')) return;
+      ev.start = ev.dtstart.d;
+      // перенесённый повтор (RECURRENCE-ID) — это отдельное разовое событие
+      if (ev.recur) ev.rrule = null;
+      if (!icsOccurs(ev, day)) return;
+      var st = ev.start.getHours() * 60 + ev.start.getMinutes();
+      var len = ev.dtend && !ev.dtend.allDay ? Math.round((ev.dtend.d - ev.dtstart.d) / 60000) : (ev.dur != null ? ev.dur : 60);
+      var en = Math.min(st + Math.max(5, len || 60), 24 * 60 - 1);
+      out.push({ title: (ev.title || '').slice(0, 60) || '—', start: st, end: en, cat: icsCat(ev.title || '') });
+    });
+    out.sort(function (a, b) { return a.start - b.start; });
+    // одинаковые события (один и тот же календарь загрузили дважды) — один раз
+    var seen = {};
+    out = out.filter(function (e) { var k = e.title + '|' + e.start; if (seen[k]) return false; seen[k] = true; return true; });
+    return { ok: true, events: out, total: evs.length };
+  }
+  function icsCat(title) {
+    var k = lpKind(title.toLowerCase().replace(/ё/g, 'е'));
+    return k && k.cat && CATS[k.cat] ? k.cat : 'other';
+  }
+
   /* ---------- account sync: private per-viewer document, localStorage stays as the fallback ---------- */
   function syncSchedule() {
     if (!sync.on) return;
@@ -534,7 +666,9 @@
     }).catch(function () { sync.on = false; });
   }
 
-  /* ---------- External AI (user API key) ---------- */
+  /* ---------- Свой ИИ по API-ключу ----------
+     Достаточно вставить ключ: сервис определяется по началу ключа (gsk_ — Groq, AIza — Gemini, sk- — OpenAI или DeepSeek).
+     Если модель по умолчанию у сервиса устарела, берём подходящую из его списка моделей и запоминаем. */
   var API_KEY_STORE = 'neopozdai-api-key';
   function getApiKey() {
     try { return localStorage.getItem(API_KEY_STORE) || ''; } catch (e) { return ''; }
@@ -545,14 +679,20 @@
       else localStorage.removeItem(API_KEY_STORE);
     } catch (e) {}
   }
-  function providerConfig(name) {
-    var map = {
-      groq: { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', kind: 'openai' },
-      openai: { url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', kind: 'openai' },
-      deepseek: { url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat', kind: 'openai' },
-      gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', model: 'gemini-2.0-flash', kind: 'gemini' }
-    };
-    return map[name] || null;
+  var PROVIDERS = {
+    groq: { name: 'Groq', url: 'https://api.groq.com/openai/v1/chat/completions', list: 'https://api.groq.com/openai/v1/models', model: 'llama-3.3-70b-versatile', kind: 'openai', prefer: [/llama-3\.3-70b/, /llama.*70b/, /gpt-oss-120b/, /qwen/, /llama/] },
+    openai: { name: 'OpenAI', url: 'https://api.openai.com/v1/chat/completions', list: 'https://api.openai.com/v1/models', model: 'gpt-4o-mini', kind: 'openai', prefer: [/^gpt-4o-mini$/, /^gpt-4\.1-mini$/, /^gpt-.*mini$/] },
+    deepseek: { name: 'DeepSeek', url: 'https://api.deepseek.com/chat/completions', list: 'https://api.deepseek.com/models', model: 'deepseek-chat', kind: 'openai', prefer: [/deepseek-chat/, /deepseek/] },
+    gemini: { name: 'Google Gemini', list: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-flash-latest', kind: 'gemini', prefer: [/^gemini-flash-latest$/, /^gemini-[\d.]+-flash$/, /flash-lite/, /flash/] }
+  };
+  function providerConfig(name) { return PROVIDERS[name] || null; }
+  /* сервис по виду ключа; для sk-… оставляем уже выбранный OpenAI/DeepSeek */
+  function detectProvider(key, current) {
+    key = String(key || '').trim();
+    if (/^gsk_/.test(key)) return 'groq';
+    if (/^AIza/.test(key)) return 'gemini';
+    if (/^sk-/.test(key)) return current === 'deepseek' ? 'deepseek' : 'openai';
+    return PROVIDERS[current] ? current : null;
   }
   function extractJsonObject(text) {
     if (!text) return null;
@@ -567,67 +707,85 @@
     }
     return null;
   }
-  function apiPlan(text) {
-    var provName = (state.settings && state.settings.aiProvider) || 'none';
-    var cfg = providerConfig(provName);
-    var key = getApiKey();
-    if (!cfg || !key) return Promise.reject(new Error('no_api'));
-    var model = (state.settings.aiModel || '').trim() || cfg.model;
-    var prompt = aiPrompt(text);
-
+  /* понятная причина ошибки: code — для перевода в интерфейсе, message — исходный текст сервиса */
+  function apiError(status, msg) {
+    var e = new Error(msg || ('HTTP ' + status)), low = String(msg || '').toLowerCase();
+    if (/location|region|country|unsupported_country/.test(low)) e.code = 'region';
+    else if (status === 401 || status === 403 || /api key|api_key|invalid.*key|unauthorized|permission/.test(low)) e.code = 'key';
+    else if (status === 429 || /quota|rate limit|exhausted/.test(low)) e.code = 'limit';
+    else if (status === 404 || /model.*(not found|does not exist|decommission|deprecat|not supported)|no such model/.test(low)) e.code = 'model';
+    return e;
+  }
+  function apiFetch(url, opts) {
+    return fetch(url, opts).catch(function () { var e = new Error('network'); e.code = 'offline'; throw e; }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw apiError(r.status, j && j.error && (j.error.message || j.error));
+        return j;
+      });
+    });
+  }
+  /* список моделей сервиса → самая подходящая для коротких ответов */
+  function pickModel(cfg, key) {
+    var opts = cfg.kind === 'gemini' ? { headers: { 'x-goog-api-key': key } } : { headers: { 'Authorization': 'Bearer ' + key } };
+    return apiFetch(cfg.list, opts).then(function (j) {
+      var ids = cfg.kind === 'gemini'
+        ? (j.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && !/image|tts|audio|live|embed|vision|thinking/.test(m.name); }).map(function (m) { return m.name.replace(/^models\//, ''); })
+        : (j.data || []).map(function (m) { return m.id; }).filter(function (id) { return !/whisper|tts|embed|audio|image|vision|guard|realtime|transcribe|moderation|dall-e/.test(id); });
+      for (var i = 0; i < cfg.prefer.length; i++) {
+        var hit = ids.filter(function (id) { return cfg.prefer[i].test(id); }).sort().reverse()[0];
+        if (hit) return hit;
+      }
+      if (ids[0]) return ids[0];
+      throw apiError(404, 'no model');
+    });
+  }
+  function apiAsk(cfg, key, model, prompt) {
     if (cfg.kind === 'gemini') {
-      var gUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
-      return fetch(gUrl, {
+      return apiFetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.3 }
-        })
-      }).then(function (r) {
-        return r.json().then(function (j) {
-          if (!r.ok) {
-            var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-            throw new Error(msg);
-          }
-          var t = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts
-            ? j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('')
-            : '';
-          var data = extractJsonObject(t);
-          if (!data) throw new Error('bad_json');
-          return aiClean(data);
-        });
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json' } })
+      }).then(function (j) {
+        var c = j && j.candidates && j.candidates[0];
+        return c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
       });
     }
-
-    // OpenAI-compatible (Groq, OpenAI, DeepSeek)
-    return fetch(cfg.url, {
+    // OpenAI-совместимые: Groq, OpenAI, DeepSeek
+    return apiFetch(cfg.url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + key
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
       body: JSON.stringify({
-        model: model,
-        temperature: 0.3,
-        messages: [
-          { role: 'system', content: 'Отвечай только валидным JSON без markdown и пояснений.' },
-          { role: 'user', content: prompt }
-        ]
+        model: model, temperature: 0.3, response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: 'Отвечай только валидным JSON без markdown и пояснений.' }, { role: 'user', content: prompt }]
       })
-    }).then(function (r) {
-      return r.json().then(function (j) {
-        if (!r.ok) {
-          var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-          throw new Error(msg);
-        }
-        var t = j && j.choices && j.choices[0] && j.choices[0].message
-          ? j.choices[0].message.content
-          : '';
-        var data = extractJsonObject(t);
-        if (!data) throw new Error('bad_json');
-        return aiClean(data);
+    }).then(function (j) { return j && j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : ''; });
+  }
+  /* запрос с подстраховкой: устаревшая модель → берём новую из списка сервиса и повторяем один раз */
+  function apiCall(prompt) {
+    var provName = (state.settings && state.settings.aiProvider) || 'none';
+    var cfg = providerConfig(provName), key = getApiKey();
+    if (!cfg || !key) return Promise.reject(new Error('no_api'));
+    var model = (state.settings.aiModel || '').trim() || cfg.model;
+    return apiAsk(cfg, key, model, prompt).catch(function (e) {
+      if (e.code !== 'model') throw e;
+      return pickModel(cfg, key).then(function (m) {
+        state.settings.aiModel = m; save();
+        return apiAsk(cfg, key, m, prompt);
       });
+    });
+  }
+  function apiPlan(text) {
+    return apiCall(aiPrompt(text)).then(function (t) {
+      var data = extractJsonObject(t);
+      if (!data) throw new Error('bad_json');
+      return aiClean(data);
+    });
+  }
+  /* проверка ключа коротким запросом; отдаёт название сервиса и модель */
+  function apiTest() {
+    return apiCall('Ответь JSON {"ok":true}').then(function () {
+      var cfg = providerConfig(state.settings.aiProvider);
+      return { provider: cfg.name, model: (state.settings.aiModel || '').trim() || cfg.model };
     });
   }
 
@@ -680,312 +838,222 @@
     return { tasks: out, note: data && typeof data.note === 'string' ? data.note.trim().slice(0, 300) : '' };
   }
 
-  /* ---------- Local planner (fallback when Claude is unavailable) ---------- */
+  /* ---------- Локальный планировщик: понимает обычную фразу без ИИ ----------
+     Фраза режется на дела по запятым и словам «потом», «затем», «после этого».
+     В каждом деле ищем время (с 17:30 до 18:15, в 5 вечера, к 19, через час, вечером, после школы),
+     длительность (40 минут, полчаса, полтора часа) и тип дела по словам (алгебра, тренировка, прогулка…).
+     Дела без времени встают друг за другом после предыдущего, с перерывом между учёбой. */
+  var LP_NUM = { 'один': 1, 'одну': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4, 'пять': 5, 'шесть': 6, 'семь': 7, 'восемь': 8, 'девять': 9, 'десять': 10, 'одиннадцать': 11, 'двенадцать': 12, 'пятнадцать': 15, 'двадцать': 20, 'тридцать': 30, 'сорок': 40, 'пятьдесят': 50 };
+  var LP_W = '(\\d{1,2}|' + Object.keys(LP_NUM).join('|') + ')';
+  var LP_T = LP_W + '(?:[:.](\\d{2}))?(?:\\s*(?:ч|час(?:а|ов)?)(?![а-я]))?(?:\\s*(утра|дня|вечера|ночи))?';
+  /* тип дела, обычная длительность и порядок проверки: первое совпадение побеждает */
+  var LP_KINDS = [
+    { re: /^(спать|сон|отбой|лечь спать|лягу спать|ложиться спать)$/, skip: 'sleep' },
+    { re: /огэ|егэ|экзамен|контрольн|зач[её]т|проверочн|подготовк/, cat: 'exam', dur: 60 },
+    { re: /репетитор|курсы|олимпиад/, cat: 'homework', dur: 60 },
+    { re: /музыкалк|музыкальн\S* школ|сольфеджио|фортепиан|гитар|вокал/, cat: 'other', dur: 60 },
+    { re: /зарядк/, cat: 'rest', dur: 15 },
+    { re: /тренир|секци|спорт|футбол|баскетбол|волейбол|хоккей|бассейн|плаван|танц|бокс|борьб|карате|дзюдо|гимнаст|йог|пробежк|(?:^|[^а-я])бег(?![а-я])|качалк|(?:^|[^а-я])зал(?![а-я])/, cat: 'rest', dur: 60 },
+    { re: /прогул|погулять|гулять|с собакой/, cat: 'rest', dur: 40 },
+    { re: /почитать|чтени|книг/, cat: 'rest', dur: 30 },
+    { re: /отдох|отдых|поиграть|(?:^|[^а-я])игр|сериал|фильм|кино|ютуб|youtube|тикток|рисова|музык/, cat: 'rest', dur: 40 },
+    { re: /завтрак/, cat: 'other', dur: 20 },
+    { re: /обед|ужин|перекус|поесть|покушать/, cat: 'other', dur: 30 },
+    { re: /(?:^|[^а-я])душ(?![а-я])|ванн|убор|убрат|посуд|портфел|магазин|купить|погладить|собраться/, cat: 'other', dur: 20 },
+    { re: /кружок|кружк/, cat: 'other', dur: 60 },
+    { re: /алгебр|геометр|математ|физик|хими|биолог|истори|обществ|географ|литератур|русск|английск|немецк|францу|информатик|домашк|домашн|(?:^|[^а-я])дз(?![а-я])|уроки|урок(?![а-я])|параграф|сочинени|изложени|доклад|проект|реферат|задач|упражнен|выучить|учить|повторить/, cat: 'homework', dur: 45 },
+    { re: /школ/, cat: 'school' }
+  ];
+  function lpNum(w) { return /^\d+$/.test(w) ? +w : (LP_NUM[w] || NaN); }
+  function lpKind(low) {
+    for (var i = 0; i < LP_KINDS.length; i++) if (LP_KINDS[i].re.test(low)) return LP_KINDS[i];
+    return null;
+  }
+  /* часы без «утра/вечера»: «в 5» после уроков — это 17:00; «в 9», когда уже вечер, — 21:00 */
+  function lpClock(hw, mm, period, now) {
+    var h = lpNum(hw), m = mm ? +mm : 0;
+    if (isNaN(h) || h > 23 || m > 59) return null;
+    if (period === 'вечера' || period === 'дня') { if (h < 12) h += 12; }
+    else if (period === 'утра') { if (h === 12) h = 0; }
+    else if (period === 'ночи') { if (h === 12) h = 0; }
+    else if (h < 12 && (h <= 7 || (!mm && h * 60 < now - 60))) h += 12;
+    return h === 24 ? null : h * 60 + m;
+  }
+  /* «40 минут», «полчаса», «полтора часа», «1,5 часа», «час», «2 ч» → минуты */
+  function lpDuration(low) {
+    var re = /(?:^|\s)(?:на\s+|около\s+|примерно\s+)?(полчаса|полтора\s+часа|(\d+(?:[.,]5)?|[а-я]+)\s*(час(?:а|ов)?|ч|минут[ауы]?|мин)(?![а-я])|час(?![а-я]))/g, m, r;
+    while ((m = re.exec(low))) { r = lpDurOne(m); if (r) return r; }
+    return null;
+  }
+  function lpDurOne(m) {
+    var w = m[1], v;
+    if (/^полчаса/.test(w)) v = 30;
+    else if (/^полтора/.test(w)) v = 90;
+    else if (/^час/.test(w)) v = 60;
+    else {
+      var n = m[2].replace(',', '.'), num = /^\d/.test(n) ? parseFloat(n) : LP_NUM[n];
+      if (!num) return null;
+      v = /^(час|ч)/.test(m[3]) ? Math.round(num * 60) : num;
+    }
+    if (!(v >= 5 && v <= 6 * 60)) return null;
+    return { min: v, at: m.index, len: m[0].length };
+  }
+  /* одно дело: время, длительность, тип, название */
+  function lpItem(src, ctx) {
+    var low = src.toLowerCase().replace(/ё/g, 'е'), cut = [], it = { start: null, end: null, deadline: null, after: null, dur: null };
+    function take(m, at) { cut.push([at != null ? at : m.index, (at != null ? at : m.index) + m[0].length]); }
+    var m, re;
+    // с 17:30 до 18:15 · от 5 до 6 вечера · 17:30–18:15
+    re = new RegExp('(?:^|\\s)(?:с|со|от)\\s+' + LP_T + '\\s*(?:до|по|[-–—])\\s*' + LP_T);
+    if ((m = re.exec(low))) {
+      var p = m[6] || m[3];
+      it.start = lpClock(m[1], m[2], m[3] || (m[6] && +lpNum(m[1]) <= +lpNum(m[4]) ? m[6] : ''), ctx.now);
+      it.end = lpClock(m[4], m[5], p, ctx.now);
+      if (it.start != null && it.end != null && it.end <= it.start && it.start >= 12 * 60 && it.end < 12 * 60) it.end += 12 * 60;
+      take(m);
+    } else if ((m = new RegExp('(?:^|\\s)(\\d{1,2})[:.](\\d{2})\\s*[-–—]\\s*(\\d{1,2})[:.](\\d{2})').exec(low))) {
+      it.start = lpClock(m[1], m[2], '', ctx.now); it.end = lpClock(m[3], m[4], '', ctx.now); take(m);
+    }
+    if (it.start == null) {
+      // в 17:30 · в 5 вечера · с 6 (без «до») · к 19 · 18:00 · в полседьмого
+      if ((m = new RegExp('(?:^|\\s)(?:в|во|с|со)\\s+' + LP_T + '(?![\\d])').exec(low)) && !/^\s*(минут|мин|час)/.test(low.slice(m.index + m[0].length))) {
+        it.start = lpClock(m[1], m[2], m[3], ctx.now); take(m);
+      } else if ((m = /(?:^|\s)(?:в\s+)?пол\s*-?\s*(первого|второго|третьего|четвертого|пятого|шестого|седьмого|восьмого|девятого|десятого|одиннадцатого|двенадцатого)/.exec(low))) {
+        var ord = ['первого', 'второго', 'третьего', 'четвертого', 'пятого', 'шестого', 'седьмого', 'восьмого', 'девятого', 'десятого', 'одиннадцатого', 'двенадцатого'].indexOf(m[1]);
+        it.start = lpClock(String(ord), '30', '', ctx.now); take(m);
+      } else if ((m = new RegExp('(?:^|\\s)(?:до|к)\\s+' + LP_T + '(?![\\d])').exec(low)) && !/^\s*(минут|мин|час)/.test(low.slice(m.index + m[0].length))) {
+        it.deadline = lpClock(m[1], m[2], m[3], ctx.now); take(m);
+      } else if ((m = /(?:^|\s)(\d{1,2})[:.](\d{2})(?!\d)/.exec(low))) {
+        it.start = lpClock(m[1], m[2], '', ctx.now); take(m);
+      }
+    }
+    // через час / через 20 минут
+    if (it.start == null && (m = /(?:^|\s)через\s+(полчаса|час|(\d+|[а-я]+)\s*(час(?:а|ов)?|минут[ауы]?|мин))(?![а-я])/.exec(low))) {
+      var dd = m[1] === 'полчаса' ? 30 : m[1] === 'час' ? 60 : (lpNum(m[2]) || 0) * (/^ч/.test(m[3]) ? 60 : 1);
+      if (dd) { it.start = Math.ceil((nowMin() + dd) / 5) * 5; take(m); }
+    }
+    // части дня и «после школы»
+    var parts = [[/после\s+(?:школы|уроков)/, 'school'], [/после\s+(?:обеда)/, 14 * 60 + 30], [/(?:^|\s)утром(?![а-я])/, 8 * 60], [/(?:^|\s)дн[её]м(?![а-я])/, 13 * 60], [/(?:^|\s)вечером(?![а-я])/, 18 * 60], [/перед\s+сном/, 'bed']];
+    parts.forEach(function (pp) {
+      var mm2 = pp[0].exec(low);
+      if (!mm2) return;
+      take(mm2);
+      if (it.start != null) return;
+      if (pp[1] === 'school') it.after = ctx.schoolEnd != null ? ctx.schoolEnd + 15 : null;
+      else if (pp[1] === 'bed') it.beforeBed = true;
+      else it.after = pp[1];
+    });
+    var d = lpDuration(low.replace(/через\s+\S+(\s+\S+)?/, function (x) { return x.replace(/./g, ' '); }));
+    if (d) { it.dur = d.min; cut.push([d.at, d.at + d.len]); }
+    // название: убираем найденные кусочки времени и слова-связки
+    var chars = src.split('');
+    cut.forEach(function (c) { for (var i = c[0]; i < c[1] && i < chars.length; i++) chars[i] = ' '; });
+    var title = chars.join('').replace(/\s+/g, ' ').trim();
+    var lead = /^(и|а|но|потом|затем|дальше|после этого|после|еще|ещё|также|тоже|надо|нужно|хочу|хотел[а]?|буду|я|мне|сделать|сделаю|пойти|пойду|сходить|схожу|ну)\s+/i;
+    for (var k = 0; k < 6 && lead.test(title); k++) title = title.replace(lead, '');
+    title = title.replace(/\s+(на|в|с|до|к|и|около|примерно|минут|мин)$/i, '').replace(/^[-–—:,.\s]+|[-–—:,.\s]+$/g, '').trim();
+    var kind = lpKind(low);
+    it.kind = kind;
+    it.cat = kind && kind.cat ? kind.cat : 'other';
+    it.title = title ? title.charAt(0).toUpperCase() + title.slice(1, 60) : '';
+    if (!it.dur) it.dur = it.start != null && it.end != null ? it.end - it.start : (kind && kind.dur) || 45;
+    return it;
+  }
+  /* фраза → список дел; «алгебра 40 минут и физика полчаса» делится на два дела */
+  function lpSplit(text) {
+    var raw = String(text).replace(/\s+/g, ' ').trim();
+    var pieces = raw.split(/\s*(?:[;\n]|[.!?](?!\d)|,(?!\d))\s*|\s+(?:а\s+потом|и\s+потом|потом|затем|после\s+этого|дальше)\s+/i);
+    var out = [];
+    pieces.forEach(function (pc) {
+      pc = (pc || '').trim().replace(/^(?:а\s+|и\s+)?(?:потом|затем|дальше|после\s+этого)\s+/i, '');
+      if (!pc) return;
+      var parts = pc.split(/\s+и\s+/i);
+      if (parts.length > 1 && !/\sпо\s/i.test(parts[0]) && parts.every(function (x) { var l = x.toLowerCase(); return lpKind(l) || /\d|час|минут/.test(l); })) out.push.apply(out, parts);
+      else out.push(pc);
+    });
+    return out;
+  }
   function localPlan(text) {
-    var now = Math.ceil((nowMin() + 10) / 5) * 5;
-    var bed = bedtime();
-    var limit = bed >= 18 * 60 ? bed : 23 * 60;
+    var nowR = Math.ceil((nowMin() + 10) / 5) * 5;
+    var bed = bedtime(), limit = bed >= 18 * 60 ? bed : 23 * 60;
     var age = state.profile ? state.profile.age : 15;
     var maxBlock = age <= 12 ? 40 : 60;
-
-    // Already occupied intervals
-    var busy = sorted(state.tasks).filter(function (t) { return t.status !== 'done'; })
-      .map(function (t) { return { start: t.start, end: t.end }; });
-
-    function isFree(s, e) {
-      if (s < 0 || e > 1439 || e <= s) return false;
-      // Allow past times only if user explicitly set them (we still place them)
-      for (var i = 0; i < busy.length; i++) {
-        if (s < busy[i].end && e > busy[i].start) return false;
-      }
-      return true;
-    }
-    function findSlot(preferStart, duration, afterNow) {
-      var start = preferStart != null ? preferStart : (afterNow ? now : 0);
-      start = Math.max(start, afterNow ? now : 0);
-      start = Math.ceil(start / 5) * 5;
-      for (var t = start; t + duration <= limit; t += 5) {
-        if (isFree(t, t + duration)) return t;
-      }
-      // try shorter
+    var plan = sorted(state.tasks).filter(function (t) { return t.status !== 'done'; });
+    var school = sorted(state.tasks).filter(function (t) { return t.cat === 'school'; })[0];
+    var ctx = { now: nowMin(), schoolEnd: school ? school.end : null };
+    var busy = plan.map(function (t) { return { start: t.start, end: t.end, title: taskTitle(t) }; });
+    var placed = [], notes = [];
+    function clash(s, e) { for (var i = 0; i < busy.length; i++) if (s < busy[i].end && e > busy[i].start) return busy[i]; return null; }
+    function slotFrom(s, d) {
+      s = Math.ceil(s / 5) * 5;
+      for (var t = s; t + d <= limit; t += 5) if (!clash(t, t + d)) return t;
       return null;
     }
-
-    // ---------- helpers for time parsing ----------
-    function parseTimeToken(h, m, period) {
-      h = +h; m = m !== undefined && m !== '' ? +m : 0;
-      if (isNaN(h) || h > 23) return null;
-      if (isNaN(m) || m > 59) m = 0;
-      period = (period || '').toLowerCase();
-      // "5 вечера" / "5 веч" → 17:00
-      if ((period.indexOf('веч') >= 0 || period.indexOf('дня') >= 0) && h < 12) h += 12;
-      if (period.indexOf('ут') >= 0 && h === 12) h = 0;
-      return h * 60 + m;
+    function put(it, s, e) {
+      placed.push({ title: it.title, start: s, end: e, cat: it.cat });
+      busy.push({ start: s, end: e, title: it.title });
+      cursor = e; lastCat = it.cat;
     }
-
-    // Extract all explicit time ranges and single times from the whole text
-    // Patterns:
-    //   с 8:40 ... до 15:25
-    //   с 5 до 9 вечера
-    //   в 19:00
-    //   домой в 15:25
-    //   с 17:00 до 21:00
-
-    var raw = text.replace(/\s+/g, ' ').trim();
-    var lower = raw.toLowerCase();
-
-    // Collect structured events
-    var events = [];
-
-    // Early: find "домой в HH:MM" / "приду домой в" → school end
-    var homeEnd = null;
-    var homeRe = /(?:домой|приду|вернуться|вернус)\s+в\s+(\d{1,2})[:.h](\d{2})/i;
-    var hm = homeRe.exec(raw);
-    if (hm) {
-      homeEnd = parseTimeToken(hm[1], hm[2], '');
-    }
-
-
-    // 1) "с X[:MM] [утра/вечера] ... до Y[:MM] [утра/вечера]"
-    var rangeRe = /с\s+(\d{1,2})(?:[:.h](\d{2}))?\s*(утра|вечера|веч|дня|ут)?\s*(?:до|[-–—])\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(утра|вечера|веч|дня|ут)?/gi;
-    var m;
-    while ((m = rangeRe.exec(raw)) !== null) {
-      var period = m[6] || m[3] || '';
-      var st = parseTimeToken(m[1], m[2], period);
-      var en = parseTimeToken(m[4], m[5], period);
-      // parseTimeToken already applied "вечера"/"утра"
-      if (st !== null && en !== null && en > st) {
-        var before = raw.slice(Math.max(0, m.index - 50), m.index).trim();
-        var after = raw.slice(m.index + m[0].length, m.index + m[0].length + 40).trim();
-        var label = '';
-        var beforeWords = before.split(/[,;.]/).pop().trim();
-        beforeWords = beforeWords.replace(/^(и|а|потом|затем|ещё|еще|также|на|потом\s+на)\s+/i, '').trim();
-        if (beforeWords && beforeWords.length > 1 && beforeWords.length < 40) label = beforeWords;
-        if (!label) {
-          var afterWords = after.split(/[,;.]/)[0].trim();
-          afterWords = afterWords.replace(/^(и|а|потом|затем)\s+/i, '').trim();
-          if (afterWords && afterWords.length > 1 && afterWords.length < 40) label = afterWords;
-        }
-        if (/работ/i.test(label + before)) label = 'Работа';
-        if (/школ/i.test(label + before)) label = 'Школа';
-        events.push({
-          start: st,
-          end: en,
-          title: label || 'Дело',
-          fixed: true,
-          source: m[0],
-          isSchool: /школ/i.test(label)
-        });
+    var cursor = nowR, lastCat = null, study = { homework: 1, exam: 1 };
+    lpSplit(text).forEach(function (piece) {
+      var it = lpItem(piece, ctx);
+      if (it.kind && it.kind.skip === 'sleep') { notes.push('Отбой уже учтён: ' + fmt(bed)); return; }
+      if (it.cat === 'school') {
+        if (school) return; // школа уже стоит в плане
+        if (it.start == null) return;
       }
-    }
-
-    // 2) "с X[:MM] [period] TITLE"  (no "до")
-    var fromRe = /с\s+(\d{1,2})(?:[:.h](\d{2}))?\s*(утра|вечера|веч|дня|ут)?\s+([^,;.]+)/gi;
-    while ((m = fromRe.exec(raw)) !== null) {
-      // skip if this position was already part of a range match
-      var already = events.some(function (e) {
-        if (!e.source) return false;
-        // if fromRe match starts inside a range source
-        return m.index >= raw.indexOf(e.source) && m.index < raw.indexOf(e.source) + e.source.length;
-      });
-      // also skip if title starts with "до " (it's a range leftover)
-      var title = (m[4] || '').replace(/^(и|а|потом|затем|на)\s+/i, '').trim().slice(0, 50);
-      if (/^до\s+\d/i.test(title)) continue;
-      if (already) continue;
-      var stF = parseTimeToken(m[1], m[2], m[3]);
-      if (stF === null) continue;
-      if (!title || title.length < 2) continue;
-      var isSchool = /школ/i.test(title);
-      var isWork = /работ/i.test(title);
-      var durF = 45;
-      if (isSchool) durF = 6 * 60;
-      if (isWork) durF = 4 * 60;
-      var endT = stF + durF;
-      if (isSchool && homeEnd && homeEnd > stF) endT = homeEnd;
-      var finalTitle = isSchool ? 'Школа' : (isWork ? 'Работа' : title);
-      events.push({ start: stF, end: endT, title: finalTitle, fixed: true, source: m[0], isSchool: isSchool });
-    }
-
-    // 3) "в X[:MM] TITLE" or "TITLE в X[:MM]"
-    var atRe = /(?:в\s+)?(\d{1,2})[:.h](\d{2})\s+([^,;.]+)|([^,;.]+?)\s+в\s+(\d{1,2})[:.h](\d{2})/gi;
-    while ((m = atRe.exec(raw)) !== null) {
-      var stA, titleA;
-      if (m[1] !== undefined) {
-        stA = parseTimeToken(m[1], m[2], '');
-        titleA = (m[3] || '').trim();
-      } else {
-        stA = parseTimeToken(m[5], m[6], '');
-        titleA = (m[4] || '').trim();
+      if (!it.title) {
+        if (it.start == null) return;
+        it.title = 'Дело';
       }
-      if (stA === null || !titleA) continue;
-      // skip if already captured
-      var capturedA = events.some(function (e) { return Math.abs(e.start - stA) < 5; });
-      if (capturedA) continue;
-      // special: "домой в 15:25" → this is end of school, not a task
-      if (/домой|прид(у|ти)|вернус/i.test(titleA)) {
-        // look for a school event and set its end
-        for (var i = 0; i < events.length; i++) {
-          if (events[i].isSchool || /школ/i.test(events[i].title)) {
-            events[i].end = stA;
-            events[i].isSchool = true;
-          }
-        }
-        continue;
-      }
-      var durA = 45;
-      if (/тренир|спорт/i.test(titleA)) durA = 60;
-      if (/прогул|гулят/i.test(titleA)) durA = 40;
-      events.push({ start: stA, end: stA + durA, title: titleA.replace(/^(и|а|потом)\s+/i, '').trim(), fixed: true });
-    }
-
-    // 4) Free-form remaining phrases (no clear time)
-    // Remove already matched parts from text to find leftovers
-    var cleaned = raw;
-    events.forEach(function (e) {
-      if (e.source) cleaned = cleaned.replace(e.source, ' ');
-    });
-    // also remove common connectors and time leftovers
-    cleaned = cleaned.replace(/сегодня|потом|затем|а\s+потом|и\s+потом|домой\s+в\s+\d{1,2}[:.]\d{2}/gi, ' ');
-    cleaned = cleaned.replace(/\d{1,2}[:.]\d{2}/g, ' ');
-    cleaned = cleaned.replace(/\s+/g, ' ').trim();
-
-    var freeParts = cleaned.split(/[,;]+|\s+и\s+/i).map(function (s) {
-      return s.replace(/^(а|и|потом|затем|ещё|еще|также)\s+/i, '').trim();
-    }).filter(function (s) { return s.length > 2; });
-
-    freeParts.forEach(function (p) {
-      // skip pure time leftovers or very short
-      if (/^\d+$/.test(p) || p.length < 3) return;
-      // "спать" / "сон" → respect bedtime, don't create a task
-      if (/^(спать|сон|отбой|лечь\s+спать)$/i.test(p)) return;
-      // skip if looks like already captured title
-      var already = events.some(function (e) { return e.title.toLowerCase().indexOf(p.toLowerCase().slice(0, 8)) >= 0; });
-      if (already) return;
-
-      var cat = 'other';
-      var dur = 45;
-      var t = p.toLowerCase();
-      if (/экзамен|контрол|егэ|огэ|зачёт|зачет/.test(t)) { cat = 'exam'; dur = 50; }
-      else if (/прогул|спорт|тренир|отдых|поиграть|ютуб|сериал|фильм|почитать|книг|гулят/.test(t)) { cat = 'rest'; dur = 40; }
-      else if (/алгебр|геометр|физик|хими|биолог|истори|матем|информат|домашн|урок|параграф|школ/.test(t)) { cat = 'homework'; dur = 45; }
-      if (/школ/.test(t)) { cat = 'school'; dur = 6 * 60; }
-
-      events.push({
-        start: null,
-        end: null,
-        title: p.charAt(0).toUpperCase() + p.slice(1).slice(0, 50),
-        fixed: false,
-        dur: Math.min(dur, maxBlock),
-        cat: cat
-      });
-    });
-
-    // Drop invalid + dedupe by start (keep longest)
-    events = events.filter(function (e) {
-      if (e.fixed && (e.end == null || e.start == null || e.end <= e.start)) return false;
-      return true;
-    });
-    events.sort(function (a, b) { return (b.end - b.start) - (a.end - a.start); });
-    var seenStarts = {};
-    events = events.filter(function (e) {
-      if (!e.fixed) return true;
-      var key = e.start;
-      if (seenStarts[key]) return false;
-      seenStarts[key] = true;
-      return true;
-    });
-
-    // ---------- assign categories & clean titles ----------
-    function guessCat(title) {
-      var t = title.toLowerCase();
-      if (/школ/.test(t)) return 'school';
-      if (/экзамен|контрол|егэ|огэ|зачёт|зачет|тест/.test(t)) return 'exam';
-      if (/прогул|спорт|тренир|отдых|поиграть|ютуб|сериал|фильм|почитать|книг|гулят|работ/.test(t)) return 'rest';
-      if (/алгебр|геометр|физик|хими|биолог|истори|матем|информат|домашн|урок|параграф/.test(t)) return 'homework';
-      if (/работ/.test(t)) return 'other';
-      return 'other';
-    }
-    function cleanTitle(t) {
-      t = t.replace(/^(и|а|потом|затем|ещё|еще|также|на)\s+/i, '').trim();
-      t = t.replace(/\s+/g, ' ');
-      // capitalize
-      if (t) t = t.charAt(0).toUpperCase() + t.slice(1);
-      return t.slice(0, 55) || 'Дело';
-    }
-
-    events.forEach(function (e) {
-      e.title = cleanTitle(e.title);
-      if (!e.cat) e.cat = guessCat(e.title);
-      // school default end if still too long / missing
-      if (e.isSchool && e.end - e.start > 8 * 60) e.end = e.start + 6 * 60;
-    });
-
-    // ---------- place into schedule ----------
-    var placed = [];
-    var notes = [];
-
-    // First: fixed-time events — always keep user's time for school/work/long blocks
-    events.filter(function (e) { return e.fixed; }).forEach(function (e) {
-      var st = e.start, en = e.end;
-      var forceKeep = e.isSchool || (en - st >= 90) || /работ|школ/i.test(e.title);
-      if (forceKeep || isFree(st, en)) {
-        // Keep exact user times (even if overlaps template — user is describing their real day)
-        placed.push({ title: e.title, start: st, end: en, cat: e.cat || guessCat(e.title) });
-        busy.push({ start: st, end: en });
-        busy.sort(function (a, b) { return a.start - b.start; });
-        if (!isFree(st, en) && !forceKeep) notes.push('«' + e.title + '» пересекается с текущим планом');
+      // длинная учёба без точного времени делится на части с перерывами: «домашка 2 часа» → 2 × 60 минут
+      if (study[it.cat] && it.dur > maxBlock && it.start == null && it.deadline == null) {
+        var n = Math.min(4, Math.ceil(it.dur / maxBlock)), part = Math.round(it.dur / n / 5) * 5;
+        for (var q = 1; q <= n; q++) placeFlexible({ title: it.title + ' (' + q + '/' + n + ')', cat: it.cat, after: q === 1 ? it.after : null, beforeBed: false }, part);
         return;
       }
-      // Try keep start, shorter duration
-      var dur = en - st;
-      if (isFree(st, st + Math.min(dur, 60))) {
-        placed.push({ title: e.title, start: st, end: st + Math.min(dur, 60), cat: e.cat || guessCat(e.title) });
-        busy.push({ start: st, end: st + Math.min(dur, 60) });
-        busy.sort(function (a, b) { return a.start - b.start; });
-        notes.push('«' + e.title + '» сокращено');
+      var d = Math.max(10, Math.min(it.dur, it.cat === 'school' ? 8 * 60 : 4 * 60));
+      // точное время — ставим как сказали, только предупреждаем о пересечении
+      if (it.start != null) {
+        var e = it.end != null ? it.end : it.start + d;
+        if (e > 1439) e = 1439;
+        if (e <= it.start) return;
+        var c = clash(it.start, e);
+        if (c) notes.push('«' + it.title + '» пересекается с «' + c.title + '»');
+        if (e > limit) notes.push('«' + it.title + '» заканчивается после отбоя (' + fmt(bed) + ')');
+        put(it, it.start, e);
         return;
       }
-      var slot = findSlot(st, Math.min(dur, maxBlock), false);
-      if (slot !== null) {
-        placed.push({ title: e.title, start: slot, end: slot + Math.min(dur, maxBlock), cat: e.cat || guessCat(e.title) });
-        busy.push({ start: slot, end: slot + Math.min(dur, maxBlock) });
-        busy.sort(function (a, b) { return a.start - b.start; });
-        if (Math.abs(slot - st) > 15) notes.push('«' + e.title + '» сдвинуто с ' + fmt(st));
-      } else {
-        notes.push('Не нашлось места для «' + e.title + '»');
+      // «к 19:00» — закончить к сроку
+      if (it.deadline != null) {
+        var s0 = Math.max(nowR, it.deadline - d);
+        var sl = null;
+        for (var t = it.deadline - d; t >= nowR; t -= 5) if (!clash(t, t + d)) { sl = t; break; }
+        if (sl == null) { sl = slotFrom(s0, d); if (sl != null && sl + d > it.deadline) notes.push('«' + it.title + '» не успевает к ' + fmt(it.deadline)); }
+        if (sl != null) { put(it, sl, sl + d); return; }
       }
+      placeFlexible(it, d);
     });
-
-    // Then: flexible events
-    events.filter(function (e) { return !e.fixed; }).forEach(function (e) {
-      var dur = e.dur || 45;
-      var slot = findSlot(null, dur, true);
-      if (slot !== null) {
-        placed.push({ title: e.title, start: slot, end: slot + dur, cat: e.cat });
-        busy.push({ start: slot, end: slot + dur });
-        busy.sort(function (a, b) { return a.start - b.start; });
-      } else {
-        var short = Math.max(20, Math.floor(dur * 0.6));
-        slot = findSlot(null, short, true);
-        if (slot !== null) {
-          placed.push({ title: e.title, start: slot, end: slot + short, cat: e.cat });
-          notes.push('«' + e.title + '» укорочено до ' + short + ' мин');
-        } else {
-          notes.push('Не влезло: «' + e.title + '»');
-        }
+    /* вечером / после школы / перед сном / просто следом за предыдущим делом */
+    function placeFlexible(it, d) {
+      var from = cursor;
+      if (it.after != null) from = Math.max(nowR, it.after);
+      if (it.beforeBed) from = Math.max(nowR, limit - 30 - d);
+      if (study[it.cat] && study[lastCat] && from === cursor && placed.length) from += 10; // перерыв между учёбой
+      var slot = slotFrom(from, d);
+      if (slot == null) {
+        var short = Math.max(15, Math.round(d * 0.6 / 5) * 5);
+        slot = slotFrom(from, short);
+        if (slot != null) { notes.push('«' + it.title + '» сокращено до ' + short + ' мин'); d = short; }
       }
-    });
-
-    placed.sort(function (a, b) { return a.start - b.start; });
-
-    var note = '';
-    if (!placed.length) {
-      note = 'Не удалось разобрать. Попробуй так: «школа с 8:40 до 15:25, работа с 17:00 до 21:00».';
-    } else if (notes.length) {
-      note = notes.slice(0, 3).join('. ') + '.';
-    } else {
-      note = 'Готово. Проверь время и добавь в план.';
+      if (slot == null) { notes.push('До отбоя не хватает времени на «' + it.title + '»'); return; }
+      put(it, slot, slot + d);
     }
+    placed.sort(byStart);
+    var note;
+    if (!placed.length) note = 'Не удалось разобрать. Попробуй так: «алгебра в 16:00 на 40 минут, потом прогулка, в 19:00 тренировка».';
+    else if (notes.length) note = notes.slice(0, 3).join('. ') + '.';
+    else note = 'Готово: ' + placed.length + ' ' + plural(placed.length, ['дело', 'дела', 'дел']) + '. Проверь время и добавь в план.';
     return { tasks: placed, note: note };
   }
 
@@ -1000,7 +1068,10 @@
   NP.syncInit = syncInit; NP.syncFlush = syncFlush;
   NP.dayKey = dayKey; NP.weekStats = weekStats; NP.taskTitle = taskTitle; NP.weekdayShort = weekdayShort;
   NP.exportData = exportData; NP.parseImport = parseImport; NP.applyImport = applyImport;
-  NP.getApiKey = getApiKey; NP.setApiKey = setApiKey;
+  NP.packData = packData; NP.unpackData = unpackData; NP.parseIcs = parseIcs;
+  NP.getApiKey = getApiKey; NP.setApiKey = setApiKey; NP.detectProvider = detectProvider; NP.apiTest = apiTest;
+  NP.providerName = function (p) { return PROVIDERS[p] ? PROVIDERS[p].name : p; };
+  NP.providerModel = function (p) { return (state.settings.aiModel || '').trim() || (PROVIDERS[p] ? PROVIDERS[p].model : ''); };
   NP.apiPlan = apiPlan; NP.localPlan = localPlan; NP.aiPrompt = aiPrompt; NP.aiClean = aiClean;
   NP.schoolFor = schoolFor; NP.examList = examList; NP.dayText = dayText; NP.journal = journal;
   NP.refreshToday = refreshToday; NP.usedImageIds = usedImageIds; NP.newId = newId;
