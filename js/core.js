@@ -361,6 +361,7 @@
     state.savedAt = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     syncSchedule();
+    if(NP.reminders&&NP.reminders.nativeSync)NP.reminders.nativeSync();
   }
   function rollover() {
     var today = dayKey(new Date());
