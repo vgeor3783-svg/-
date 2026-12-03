@@ -30,6 +30,10 @@
   function weekdayShort(day) { return new Date(2024, 0, 7 + day).toLocaleDateString(NP.i18n.locale, { weekday: 'short' }).replace('.', ''); }
   /* названия стандартных задач переводятся, названия своих остаются как их написали */
   function taskTitle(t) {
+    if(t.id==='t1' && state && state.settings && state.settings.education && state.settings.education!=='school'){
+      var lang=NP.i18n.lang, college=state.settings.education==='college';
+      return lang==='en'?(college?'College classes':'University classes'):lang==='es'?(college?'Clases del colegio':'Clases universitarias'):(college?'Пары в колледже':'Пары в университете');
+    }
     if (/^e_/.test(t.id)) return NP.i18n.t('exam.prep', { s: t.title });
     return /^t[1-4]$/.test(t.id) ? NP.i18n.t('tpl.' + t.id) : t.title;
   }
@@ -158,7 +162,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', theme: null, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
+      settings: { education: 'school', wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', theme: null, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -301,6 +305,7 @@
       base.fatigue = typeof s.fatigue === 'number' ? s.fatigue : null;
       if (s.tomorrow) base.tomorrow = { buffer: !!s.tomorrow.buffer, removed: Array.isArray(s.tomorrow.removed) ? s.tomorrow.removed : [] };
       if (s.settings) base.settings = {
+        education: ['school','college','university'].indexOf(s.settings.education)>=0?s.settings.education:'school',
         wake: clamp(s.settings.wake, 0, 1439, 420),
         sleep: clamp(s.settings.sleep, 6, 12, 8),
         travel: clamp(s.settings.travel, 0, 180, 20),
