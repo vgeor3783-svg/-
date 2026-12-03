@@ -18,12 +18,23 @@
   var ui = newUi();
   var toastTimer = null;
   function extra(ru,en,es){return NP.i18n.lang==='en'?en:NP.i18n.lang==='es'?es:ru;}
+  var legalVersion='2026-12-03-test', legalKey='np-legal-v1', aiPermissionKey='np-ai-permission-v1';
+  function readFlag(k){try{return localStorage.getItem(k)===legalVersion;}catch(e){return false;}}
+  function writeFlag(k,v){try{if(v)localStorage.setItem(k,legalVersion);else localStorage.removeItem(k);}catch(e){}}
+  var legalAccepted=readFlag(legalKey), externalAllowed=readFlag(aiPermissionKey);
+  function allowExternal(){return legalAccepted&&externalAllowed&&state.profile&&state.profile.age>=18;}
+  function legalPanel(){
+    return '<div class="reg"><h1>'+esc(extra('Правила тестовой версии','Test version terms','Condiciones de prueba'))+'</h1><div class="reg-card glass">'+legalText()+
+    '<label><input id="legal-accept" type="checkbox"> '+esc(extra('Принимаю условия лицензии','I accept the license','Acepto la licencia'))+'</label><p><label><input id="privacy-read" type="checkbox"> '+esc(extra('Ознакомился с политикой','I have read the privacy notice','He leído el aviso de privacidad'))+'</label></p><p id="legal-error" class="err"></p><button type="button" class="btn btn-primary btn-block" data-act="acceptLegal">'+esc(extra('Продолжить','Continue','Continuar'))+'</button></div></div>';
+  }
+  function legalText(){return '<p>'+esc(extra('Тестовый планировщик предоставляется бесплатно для личного использования. Проверяйте расписание и результаты ИИ. Не распространяйте код без разрешения, кроме предусмотренных законом и сторонними лицензиями случаев. Обязательные права пользователя сохраняются.','Free test planner for personal use. Verify schedules and AI output. Do not redistribute code without permission except as allowed by law or third-party licenses. Mandatory user rights remain intact.','Planificador de prueba gratuito para uso personal. Verifica horarios y resultados de IA. No redistribuyas código sin permiso salvo lo permitido por ley o licencias de terceros. Se mantienen los derechos obligatorios.'))+'</p><p>'+esc(extra('Профиль, задачи и расписание хранятся на устройстве; фото — в IndexedDB. QR и экспорт могут содержать личные данные. Внешние сервисы получают запросы, фото или сетевые метаданные при использовании. Не вводите реальные персональные данные. Реквизиты правообладателя и политика для публичного выпуска ещё не утверждены.','Profile, tasks and schedule are stored locally; photos in IndexedDB. QR and exports may contain personal data. External services receive requests, photos or network metadata when used. Do not enter real personal data. Publisher details and public release policy are not finalized.','Perfil, tareas y horario se guardan localmente; fotos en IndexedDB. QR y exportaciones pueden incluir datos personales. Servicios externos reciben solicitudes, fotos o metadatos de red al usarlos. No introduzcas datos personales reales. Los datos del editor y la política pública aún no están aprobados.'))+'</p>';}
   var examSession=null;
   function examRemaining(){return examSession?Math.max(0,Math.ceil((examSession.end?examSession.end-Date.now():examSession.left)/1000)):0;}
   function examDraw(){var e=document.getElementById('extra-exam-clock');if(e){var n=examRemaining();e.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}if(examSession&&examSession.end&&examRemaining()===0){examSession.end=0;examSession.left=0;FX.play('warn');toast(extra('Время вышло','Time is up','Se acabó el tiempo'),false);}}
   setInterval(examDraw,1000);
   var photoPreview=null;
   function recognizeSchedule(file){
+    if(!allowExternal()){toast(extra('Внешний ИИ доступен только совершеннолетним после отдельного разрешения в настройках','External AI requires adult status and separate permission in settings','La IA externa requiere mayoría de edad y permiso separado'),false);return;}
     var key=getApiKey(),prov=state.settings.aiProvider,lang=NP.i18n.lang;
     if(!key||['openai','gemini'].indexOf(prov)<0){toast(extra('Настрой OpenAI или Gemini с API-ключом','Configure OpenAI or Gemini with an API key','Configura OpenAI o Gemini con una clave API'),false);return;}
     if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>8*1024*1024){toast(extra('Фото JPG, PNG или WebP до 8 МБ','JPG, PNG or WebP up to 8 MB','JPG, PNG o WebP hasta 8 MB'),false);return;}
@@ -322,7 +333,7 @@
         '<button type="button" class="icon-btn player-min" data-act="playerMin">' + I('chev') + '</button>' +
         '<button type="button" class="icon-btn" data-act="playerClose">' + I('x') + '</button></div>' +
         '<div class="player-frame' + (em.video ? ' video' : '') + '"' + (em.h ? ' style="height:' + em.h + 'px"' : '') + '>' +
-        '<iframe src="' + esc(em.src) + '" allow="autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+        '<iframe src="' + esc(em.src) + '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
     }
     player.cat = cat; player.url = url; player.mini = false;
     dock.hidden = false;
@@ -747,6 +758,7 @@
       '<p class="pro-price">' + te('pro.price') + '</p>' +
       '<button type="button" class="btn btn-primary btn-block" data-act="proInterest" style="margin-top:12px">' + te(s.proInterest ? 'pro.btn.on' : 'pro.btn.off') + '</button></div></div>';
 
+    h += '<div class="set-group"><div class="set-title">'+esc(extra('Право и конфиденциальность','Legal and privacy','Legal y privacidad'))+'</div><div class="set-card pad"><button type="button" class="btn btn-ghost btn-block" data-act="openLegal">'+esc(extra('Условия и политика','Terms and privacy','Condiciones y privacidad'))+'</button><button type="button" class="btn btn-ghost btn-block" data-act="toggleExternal">'+esc(externalAllowed?extra('Отключить внешний ИИ','Disable external AI','Desactivar IA externa'):extra('Разрешить внешний ИИ (18+)','Allow external AI (18+)','Permitir IA externa (18+)'))+'</button></div></div>';
     h += '<div class="set-group"><div class="set-title">' + te('set.danger') + '</div><div class="set-card pad" style="display:grid;gap:8px">' +
       '<button type="button" class="btn btn-ghost btn-block" data-act="openReset">' + te('btn.reset') + '</button>' +
       '<button type="button" class="btn btn-danger btn-block" data-act="openLogout">' + te('btn.delete') + '</button></div></div>' +
@@ -820,6 +832,7 @@
       }
       body += '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:16px">' + te('common.done') + '</button>';
       body+='<label class="btn btn-ghost btn-block" style="margin-top:8px">'+esc(extra('Распознать фото расписания','Read timetable photo','Leer foto del horario'))+'<input type="file" id="extra-photo" accept="image/jpeg,image/png,image/webp" style="display:block;width:100%"></label>';
+    } else if(sh.type==='legal'){body='<h2>'+esc(extra('Условия и конфиденциальность','Terms and privacy','Condiciones y privacidad'))+'</h2>'+legalText()+closeBtn();
     } else if(sh.type==='photoPreview'&&photoPreview){
       body='<h2>'+esc(extra('Проверь расписание','Review timetable','Revisa el horario'))+'</h2>'+photoPreview.map(function(d){return '<p><b>'+esc(NP.weekdayLong(d.day))+'</b> '+fmt(d.start)+'–'+fmt(d.end)+'<br>'+esc(d.subjects.join(', '))+'</p>';}).join('')+'<button type="button" class="btn btn-primary btn-block" data-act="applyPhoto">'+esc(extra('Применить распознанные дни','Apply recognized days','Aplicar días reconocidos'))+'</button>'+closeBtn();
     } else if(sh.type==='extraExam'&&tk){
@@ -970,6 +983,7 @@
       who.innerHTML = avatarHtml(false) + '<span>@' + esc(state.profile.nick) + '</span>';
     }
     main.className = ui.enter ? 'enter' : '';
+    if(!legalAccepted){who.hidden=true;document.getElementById('fab').hidden=true;main.innerHTML=legalPanel();return;}
     main.innerHTML = reg ? viewRegister() : viewHome();
     ui.enter = false;
     ui.pop = null;
@@ -1183,6 +1197,9 @@
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null
   };
   var A = {
+    acceptLegal:function(){if(!document.getElementById('legal-accept').checked||!document.getElementById('privacy-read').checked){document.getElementById('legal-error').textContent=extra('Отметь оба пункта','Check both boxes','Marca ambas casillas');return;}legalAccepted=true;writeFlag(legalKey,true);render();},
+    openLegal:function(){ui.sheet={type:'legal'};render();},
+    toggleExternal:function(){if(externalAllowed){externalAllowed=false;writeFlag(aiPermissionKey,false);setApiKey('');save();render();return;}if(!state.profile||state.profile.age<18){toast(extra('В тестовой версии внешний ИИ только для 18+','External AI is 18+ in this test','IA externa solo para mayores de 18'),false);return;}if(confirm(extra('Разрешить передачу запросов и выбранных фото внешнему ИИ? Не отправляйте личные данные.','Allow requests and selected photos to be sent to external AI? Do not send personal data.','¿Permitir enviar solicitudes y fotos a IA externa? No envíes datos personales.'))){externalAllowed=true;writeFlag(aiPermissionKey,true);render();}},
     applyPhoto:function(){if(!photoPreview)return;photoPreview.forEach(function(d){state.timetable.days[d.day]={on:true,start:d.start,end:d.end,subjects:d.subjects};});state.timetable.on=true;photoPreview=null;NP.refreshToday();save();ui.sheet={type:'timetable'};render();},
     extraExam:function(d){if(examSession&&examSession.id!==d.id&&examRemaining()>0){toast(extra('Сначала заверши текущий экзамен','Finish the current exam first','Termina el examen actual'),false);return;}if(examSession&&examSession.id!==d.id)examSession=null;ui.sheet={type:'extraExam',id:d.id};render();examDraw();},
     extraExamStart:function(d){var m=Number(document.getElementById('extra-exam-min').value);if(!Number.isInteger(m)||m<1||m>300)return;examSession={id:d.id,end:Date.now()+m*60000,left:m*60000};renderSheet();examDraw();},
@@ -1294,6 +1311,7 @@
       var text = ai.draft.trim();
       if (ai.busy) return;
       if (!text) { FX.play('warn'); ai.msg = t('ai.err.empty'); render(); return; }
+      if(!allowExternal()){var local=localPlan(text);if(local&&local.tasks&&local.tasks.length){ai.result=local;ui.sheet={type:'aiPlan'};render();}else{ai.msg=t('ai.err.noplan');render();}return;}
       FX.play('tap');
       ai.busy = true; ai.msg = ''; render();
 
@@ -1375,6 +1393,7 @@
     },
 
     register: function () {
+      if(!legalAccepted)return;
       var r = readProfile(), err = document.getElementById('form-err');
       if (r.err) { FX.play('warn'); err.textContent = r.err; return; }
       state.profile = r.p;
@@ -1396,6 +1415,7 @@
       toast(t('toast.pro'), false);
     },
     saveApiKey: function () {
+      if(!allowExternal()){toast(extra('Сначала разреши внешний ИИ в настройках (18+)','First allow external AI in settings (18+)','Primero permite IA externa en ajustes (18+)'),false);return;}
       var inp = document.getElementById('set-api-key');
       var v = inp ? inp.value.trim() : '';
       if (!v) { FX.play('warn'); toast(t('toast.key.empty'), false); return; }
@@ -1421,6 +1441,7 @@
     },
     openLogout: function () { ui.sheet = { type: 'logout' }; render(); },
     doLogout: function () {
+      setApiKey('');externalAllowed=false;writeFlag(aiPermissionKey,false);examSession=null;photoPreview=null;
       var lang = state.settings.lang, hue = state.settings.hue, theme = state.settings.theme;
       NP.resetState(); ui = newUi();
       /* язык и цвет остаются: это не данные профиля */
@@ -1755,7 +1776,7 @@
   } else {
     ai.checked = true;
   }
-  NP.syncInit();
+  /* Cloud sync disabled in public-test build until consent and deletion are verified. */
   checkHashImport();
   window.addEventListener('hashchange', checkHashImport);
   R.start();
