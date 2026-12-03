@@ -5,6 +5,10 @@ import android.content.Intent;
 import android.net.Uri;
 import android.webkit.*;
 public class MainActivity extends Activity {
+ private String permission(){return ((android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled()?"granted":(android.os.Build.VERSION.SDK_INT>=33&&!getPreferences(0).getBoolean("asked",false)?"default":"denied");}
+ private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
+ @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
+ @Override protected void onResume(){super.onResume();if(web!=null)reportPermission();}
  private WebView web; private ValueCallback<Uri[]> pending;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
@@ -13,8 +17,18 @@ public class MainActivity extends Activity {
   s.setAllowFileAccess(false); s.setAllowContentAccess(true);
   s.setMediaPlaybackRequiresUserGesture(true);
   web.setWebViewClient(new WebViewClient(){
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
-    Uri u=r.getUrl(); if ("file".equals(u.getScheme()) && u.toString().startsWith("file:///android_asset/")) return false;
+    Uri u=r.getUrl();
+    if("np-reminder".equals(u.getScheme())){
+     if(!r.isForMainFrame()||!"file:///android_asset/neopozdai.html".equals(v.getUrl()))return true;
+     String action=u.getHost();
+     if("permission".equals(action)){reportPermission();}
+     else if("request".equals(action)){if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){getPreferences(0).edit().putBoolean("asked",true).apply();requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},124);}else reportPermission();}
+     else if("schedule".equals(action)){String data=u.getQueryParameter("data");if(data!=null&&data.length()<150000)ReminderReceiver.replace(MainActivity.this,data);}
+     else if("test".equals(action)){ReminderReceiver.show(MainActivity.this,999999,"НеОпоздай","Уведомления работают");}
+     return true;
+    } if ("file".equals(u.getScheme()) && u.toString().startsWith("file:///android_asset/")) return false;
     if ("https".equals(u.getScheme())) {try {startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}}
     return true;
    }
