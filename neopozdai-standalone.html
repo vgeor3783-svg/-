@@ -1,0 +1,2194 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E5A3F" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1612" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="НеОпоздай">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Твой план. Твой ритм. Планировщик дня для школьников.">
+<title>НеОпоздай</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%D0%9D%D0%B5%D0%9E%D0%BF%D0%BE%D0%B7%D0%B4%D0%B0%D0%B9%22%2C%22short_name%22%3A%22%D0%9D%D0%B5%D0%9E%D0%BF%D0%BE%D0%B7%D0%B4%D0%B0%D0%B9%22%2C%22description%22%3A%22%D0%A2%D0%B2%D0%BE%D0%B9%20%D0%BF%D0%BB%D0%B0%D0%BD.%20%D0%A2%D0%B2%D0%BE%D0%B9%20%D1%80%D0%B8%D1%82%D0%BC.%20%D0%9F%D0%BB%D0%B0%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D1%89%D0%B8%D0%BA%20%D0%B4%D0%BD%D1%8F%20%D0%B4%D0%BB%D1%8F%20%D1%88%D0%BA%D0%BE%D0%BB%D1%8C%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2.%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23EEF2EC%22%2C%22theme_color%22%3A%22%231E5A3F%22%2C%22lang%22%3A%22ru%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage/svg%2Bxml%2C%253Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%253E%253Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2750%27%20fill%3D%27%25231E5A3F%27/%253E%253Cpath%20d%3D%27M50%2025v30l18%2010%27%20stroke%3D%27white%27%20stroke-width%3D%278%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27/%253E%253C/svg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image/svg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231E5A3F'/%3E%3Cpath d='M50 25v30l18 10' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%231E5A3F'/%3E%3Cpath d='M50 25v30l18 10' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* style.css: оформление «Liquid Glass». Матовое стекло на цветном размытом фоне, крупные скругления, мягкие пружинные нажатия.
+   Цвета заданы токенами на :root; тёмная тема включается сама по настройке системы. */
+:root {
+  --bg: #E6F0EA;
+  --orb1: #7FD6B0; --orb2: #8EC5F2; --orb3: #F3D79A;
+  --glass: rgba(255, 255, 255, .62);
+  --glass-strong: rgba(255, 255, 255, .82);
+  --glass-edge: rgba(255, 255, 255, .85);
+  --glass-shadow: 0 10px 30px rgba(24, 60, 44, .12), 0 1px 2px rgba(24, 60, 44, .08);
+  --ink: #0F1D16;
+  --muted: #4A5F54;
+  --line: rgba(15, 29, 22, .12);
+  --accent: #17734C;
+  --accent2: #2F9E78;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(47, 158, 120, .16);
+  --warn: #8A4106;
+  --warn-soft: rgba(245, 190, 90, .32);
+  --danger: #A93A22;
+  --c-school: #2B5CA3;  --s-school: rgba(43, 92, 163, .16);
+  --c-homework: #74379A; --s-homework: rgba(116, 55, 154, .16);
+  --c-rest: #0B6F66;    --s-rest: rgba(11, 111, 102, .16);
+  --c-exam: #A93A22;    --s-exam: rgba(169, 58, 34, .16);
+  --c-other: #46564D;   --s-other: rgba(70, 86, 77, .16);
+  --scrim: rgba(8, 16, 12, .42);
+  --f-display: 'Unbounded', 'Onest', system-ui, sans-serif;
+  --f-body: 'Onest', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09110D;
+    --orb1: #1F7A58; --orb2: #20508A; --orb3: #6B5A22;
+    --glass: rgba(34, 50, 41, .56);
+    --glass-strong: rgba(30, 44, 36, .86);
+    --glass-edge: rgba(255, 255, 255, .14);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, .4), 0 1px 2px rgba(0, 0, 0, .4);
+    --ink: #E9F2EC; --muted: #A5B8AD; --line: rgba(233, 242, 236, .14);
+    --accent: #6CC79A; --accent2: #86D9B0; --on-accent: #08170F;
+    --accent-soft: rgba(108, 199, 154, .2);
+    --warn: #F0B866; --warn-soft: rgba(240, 184, 102, .2);
+    --danger: #F4A08C;
+    --c-school: #8DB4F0;  --s-school: rgba(141, 180, 240, .2);
+    --c-homework: #CDA6EA; --s-homework: rgba(205, 166, 234, .2);
+    --c-rest: #5CD0C2;    --s-rest: rgba(92, 208, 194, .2);
+    --c-exam: #F4A08C;    --s-exam: rgba(244, 160, 140, .2);
+    --c-other: #A9BAB0;   --s-other: rgba(169, 186, 176, .2);
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-body); font-size: 15px; line-height: 1.45;
+  padding-inline: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { text-wrap: balance; }
+
+.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- фон: три мягких цветных пятна, которые медленно плывут ---------- */
+.bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.bg i { position: absolute; width: 60vmax; height: 60vmax; max-width: 640px; max-height: 640px; border-radius: 50%; filter: blur(70px); opacity: .75; animation: drift 26s ease-in-out infinite alternate; }
+.bg i:nth-child(1) { background: var(--orb1); top: -18%; left: -22%; }
+.bg i:nth-child(2) { background: var(--orb2); top: 28%; right: -30%; animation-duration: 32s; animation-delay: -8s; }
+.bg i:nth-child(3) { background: var(--orb3); bottom: -22%; left: 8%; animation-duration: 38s; animation-delay: -15s; opacity: .55; }
+@keyframes drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(8%, 6%, 0) scale(1.14); } }
+
+/* ---------- стекло ---------- */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, .35);
+  border-radius: 22px;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .sheet, .toast, .fab { background: var(--glass-strong); }
+}
+
+.app { max-width: 560px; margin-inline: auto; padding-block: 12px 130px; }
+
+/* ---------- верхняя панель ---------- */
+.topbar { position: sticky; top: 10px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 12px; border-radius: 99px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-mark { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--accent2), var(--accent)); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+.brand-name { font: 700 15px/1.1 var(--f-display); letter-spacing: -.01em; }
+.brand-tag { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.who { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--glass-strong); border-radius: 99px; padding: 3px 14px 3px 3px; min-height: 40px; max-width: 54%; font-size: 13px; font-weight: 600; }
+.who span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--accent2), var(--accent)); color: var(--on-accent); display: grid; place-items: center; font: 700 14px var(--f-display); font-style: normal; flex: none; }
+.avatar.big { width: 56px; height: 56px; font-size: 21px; }
+
+/* ---------- кнопки: везде мягко «продавливаются» ---------- */
+.btn, .opt, .who, .face, .icon-btn, .fab, .tab-chip {
+  transition: transform .22s var(--spring), background-color .2s, box-shadow .2s, border-color .2s;
+}
+.btn:active, .opt:active, .who:active, .face:active, .icon-btn:active, .fab:active, .tab-chip:active { transform: scale(.94); transition-duration: .08s; }
+.btn { min-height: 46px; padding: 0 18px; border-radius: 16px; border: 1px solid transparent; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-primary { background: linear-gradient(135deg, var(--accent2), var(--accent)); color: var(--on-accent); box-shadow: 0 6px 16px rgba(23, 115, 76, .28); }
+.btn-primary:hover { box-shadow: 0 8px 20px rgba(23, 115, 76, .38); }
+.btn-warn { background: var(--warn-soft); color: var(--warn); }
+.btn-ghost { background: var(--glass); border-color: var(--line); color: var(--ink); }
+.btn-link { background: transparent; color: var(--accent); padding: 0 6px; min-height: 36px; text-decoration: underline; text-underline-offset: 3px; }
+.btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.btn-block { width: 100%; }
+.btn:disabled { opacity: .5; cursor: default; }
+.icon-btn { width: 38px; height: 38px; border: 0; background: transparent; color: var(--muted); border-radius: 12px; display: grid; place-items: center; flex: none; }
+.icon-btn:hover { background: var(--accent-soft); color: var(--ink); }
+
+/* ---------- главный экран: приветствие и кольцо ---------- */
+.hero { margin-top: 14px; padding: 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.hero h1 { font: 700 22px/1.15 var(--f-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.hero .date { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--ink); white-space: nowrap; }
+.pill.warm { background: var(--warn-soft); color: var(--warn); }
+.ring { position: relative; width: 104px; height: 104px; flex: none; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--accent-soft); stroke-width: 9; }
+.ring-fg { fill: none; stroke: url(#ringGrad); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 263.9; transition: stroke-dashoffset .9s cubic-bezier(.2, .8, .2, 1); }
+.ring-num { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 700 24px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.ring-num small { display: block; font: 500 11px var(--f-body); color: var(--muted); margin-top: 4px; }
+
+/* ---------- неделя ---------- */
+.week { margin-top: 12px; padding: 14px 16px 12px; }
+.week-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.week-head b { font-size: 14px; }
+.week-head span { font-size: 12px; color: var(--muted); }
+.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 10px; align-items: end; height: 64px; }
+.wd { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.wd-bar { width: 100%; max-width: 28px; flex: none; border-radius: 9px; background: var(--accent-soft); position: relative; overflow: hidden; height: 38px; }
+.wd-bar > i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, var(--accent2), var(--accent)); border-radius: 9px; min-height: 0; }
+.wd.none .wd-bar { background: transparent; border: 1px dashed var(--line); }
+.wd.today .wd-bar { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wd span { font-size: 11px; color: var(--muted); font-weight: 600; }
+.wd.today span { color: var(--ink); }
+
+/* ---------- помощник (как поле сообщения в мессенджере) ---------- */
+.composer { margin-top: 12px; padding: 14px; }
+.composer-head { display: flex; align-items: center; gap: 10px; }
+.spark { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; background: linear-gradient(135deg, #E9A27C, #C96442); color: #fff; }
+.composer h2 { font-size: 16px; font-weight: 700; line-height: 1.2; }
+.composer .lead { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.bubble { display: flex; align-items: flex-end; gap: 8px; margin-top: 12px; background: var(--glass-strong); border: 1px solid var(--line); border-radius: 22px; padding: 6px 6px 6px 14px; }
+.bubble textarea { flex: 1; min-width: 0; border: 0; background: transparent; resize: none; padding: 8px 0; font-size: 16px; line-height: 1.35; max-height: 140px; min-height: 56px; overflow-y: auto; }
+.bubble textarea:focus-visible { outline: none; }
+.bubble:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.send { width: 42px; height: 42px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--accent2), var(--accent)); color: var(--on-accent); display: grid; place-items: center; flex: none; transition: transform .22s var(--spring); }
+.send:active { transform: scale(.88); }
+.send:disabled { opacity: .5; }
+.composer .fine { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.err { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 6px; }
+.busy-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; color: var(--muted); font-size: 14px; }
+.dots i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite both; }
+.dots i:nth-child(2) { animation-delay: .2s; } .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1.1); } }
+
+.banner { margin-top: 12px; padding: 12px 14px; border-radius: 18px; background: var(--warn-soft); color: var(--warn); font-size: 14px; font-weight: 500; display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); }
+.banner .ic { margin-top: 1px; }
+
+/* ---------- заголовки разделов ---------- */
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 26px 4px 10px; }
+.section-title .btn-link { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* ---------- таймлайн ---------- */
+.day { display: grid; gap: 10px; }
+.slot { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; }
+.slot-time { text-align: right; padding-top: 16px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; line-height: 1.2; }
+.slot-time span { display: block; color: var(--muted); font-weight: 400; font-size: 12px; margin-top: 2px; }
+.task { min-width: 0; padding: 14px; border-radius: 22px; position: relative; }
+.task.current { border-color: var(--accent); box-shadow: var(--glass-shadow), 0 0 0 2px var(--accent); }
+.task-top { display: flex; gap: 12px; align-items: flex-start; }
+.cat-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--cs, var(--s-other)); font-size: 18px; line-height: 1; }
+.task-title { flex: 1; min-width: 0; font-weight: 600; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; padding-top: 1px; }
+.task.done { opacity: .72; }
+.task.done .task-title { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0 50px; }
+.chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--cs, var(--s-other)); color: var(--cc, var(--c-other)); }
+.chip.now { background: var(--accent); color: var(--on-accent); }
+.chip.shift { background: var(--warn-soft); color: var(--warn); }
+.chip.late { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.cat-school { --cc: var(--c-school); --cs: var(--s-school); }
+.cat-homework { --cc: var(--c-homework); --cs: var(--s-homework); }
+.cat-rest { --cc: var(--c-rest); --cs: var(--s-rest); }
+.cat-exam { --cc: var(--c-exam); --cs: var(--s-exam); }
+.cat-other { --cc: var(--c-other); --cs: var(--s-other); }
+.done-mark { color: var(--accent); flex: none; margin: 3px 2px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 50px; }
+.empty { padding: 28px 18px; text-align: center; border: 1px dashed var(--line); border-radius: 22px; color: var(--muted); }
+
+/* ---------- вечер: усталость, совет, завтра ---------- */
+.card { border-radius: 22px; }
+.pad { padding: 16px; }
+.faces { display: flex; justify-content: space-between; gap: 6px; }
+.face { width: 54px; height: 54px; border-radius: 50%; border: 2px solid transparent; background: var(--glass-strong); font-size: 25px; line-height: 1; display: grid; place-items: center; padding: 0; }
+.face[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.1); }
+.face-label { text-align: center; color: var(--muted); font-size: 14px; margin-top: 10px; min-height: 20px; }
+.tip { padding: 16px; border-radius: 22px; background: var(--accent-soft); border: 1px solid var(--glass-edge); }
+.tip p { font-size: 15px; }
+.tip-actions { display: grid; gap: 8px; margin-top: 14px; }
+.plan-mini { display: grid; overflow: hidden; }
+.mini { display: flex; gap: 12px; padding: 11px 16px; align-items: baseline; }
+.mini + .mini { border-top: 1px solid var(--line); }
+.mini-time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; width: 98px; flex: none; }
+.mini-title { min-width: 0; overflow-wrap: anywhere; }
+.note { font-size: 13px; color: var(--muted); margin-top: 8px; padding-inline: 4px; }
+
+/* ---------- напоминания ---------- */
+.notif { display: flex; gap: 14px; padding: 14px; }
+.notif + .notif { margin-top: 10px; }
+.notif-ic { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--s-school); color: var(--c-school); }
+.notif.morning .notif-ic { background: var(--warn-soft); color: var(--warn); }
+.notif-body { min-width: 0; flex: 1; }
+.notif-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.notif-head b { font-weight: 600; }
+.notif-time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.notif p { margin-top: 5px; color: var(--muted); font-size: 14px; }
+
+.credit { margin: 30px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
+.credit button { border: 0; background: transparent; color: inherit; font-size: inherit; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 99px; transition: transform .22s var(--spring), background-color .2s; }
+.credit button:hover { background: var(--accent-soft); }
+.credit button:active { transform: scale(.94); }
+.credit .spark { width: 20px; height: 20px; }
+
+/* ---------- плавающая кнопка ---------- */
+.fab { position: fixed; z-index: 25; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 24px; border-radius: 99px; border: 0; font-size: 15px; font-weight: 700; color: var(--on-accent); background: linear-gradient(135deg, var(--accent2), var(--accent)); box-shadow: 0 10px 28px rgba(23, 115, 76, .42), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.fab:active { transform: translateX(-50%) scale(.94); }
+.fab[hidden] { display: none; }
+
+/* ---------- шторки, поля, уведомления ---------- */
+.scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; animation: fade .2s ease-out; }
+.sheet { width: 100%; max-width: 560px; background: var(--glass-strong); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: 28px 28px 0 0; padding: 12px 18px calc(18px + env(safe-area-inset-bottom, 0px)); max-height: 92%; overflow-y: auto; animation: up .35s var(--spring); box-shadow: 0 -10px 40px rgba(0, 0, 0, .18); }
+.sheet:focus { outline: none; }
+.sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 99px; background: var(--line); margin: 0 auto 14px; }
+@keyframes up { from { transform: translateY(40px); opacity: .5; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.sheet h2 { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.sheet .sub { color: var(--muted); margin-top: 4px; margin-bottom: 16px; }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; margin-bottom: 8px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); font-size: 15px; font-weight: 500; text-align: left; }
+.opt .ic { color: var(--accent); }
+.opt:hover { border-color: var(--accent); }
+.field { display: grid; gap: 6px; margin-bottom: 12px; }
+.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.input { min-height: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass-strong); color: var(--ink); padding: 0 12px; font-size: 16px; font-weight: 500; max-width: 100%; }
+.field .input { width: 100%; }
+.input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.diff { display: grid; gap: 6px; margin: 12px 0 16px; }
+.diff-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--glass); border-radius: 12px; font-size: 14px; }
+.diff-row b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.diff-row span { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 40; width: calc(100% - 32px); max-width: 520px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--bg); padding: 6px 8px 6px 18px; border-radius: 18px; font-size: 14px; font-weight: 500; animation: toastIn .3s var(--spring); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
+@keyframes toastIn { from { transform: translate(-50%, 16px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+.toast button { background: transparent; border: 0; color: inherit; font-weight: 700; text-decoration: underline; min-height: 40px; padding: 0 10px; }
+
+/* ---------- настройки (в шторке) ---------- */
+.me { display: flex; align-items: center; gap: 14px; padding: 4px 0 12px; }
+.me b { font-size: 17px; display: block; overflow-wrap: anywhere; }
+.me small { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.set-group { margin-top: 18px; }
+.set-title { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 4px 8px; }
+.set-card { background: var(--glass); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 56px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row-ic { color: var(--accent); }
+.row-label { flex: 1; min-width: 0; }
+.row-label small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.row-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.row.wrap { flex-wrap: wrap; }
+.row .input { width: auto; }
+.row .input.full { width: 100%; flex: 1 1 100%; }
+.switch { position: relative; width: 52px; height: 32px; flex: none; border: 0; border-radius: 99px; background: var(--line); transition: background-color .25s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .3); transition: transform .3s var(--spring); }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(20px); }
+.seg { display: flex; gap: 6px; padding: 4px; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 12px; }
+.seg button { flex: 1; min-height: 40px; border: 0; border-radius: 10px; background: transparent; font-size: 14px; font-weight: 600; color: var(--muted); transition: background-color .2s, color .2s, transform .2s var(--spring); }
+.seg button:active { transform: scale(.95); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.pro-card { padding: 16px; border-radius: 18px; border: 1px solid var(--accent); background: linear-gradient(180deg, var(--accent-soft) 0%, transparent 70%); }
+.pro-badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); padding: 3px 8px; border-radius: 99px; margin-bottom: 8px; }
+.pro-list { margin: 10px 0 0; padding: 0 0 0 18px; font-size: 14px; }
+.pro-list li { margin: 4px 0; }
+.pro-price { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+/* ---------- знакомство и гид ---------- */
+.reg { padding-top: 26px; }
+.reg h1 { font: 700 26px/1.15 var(--f-display); letter-spacing: -.02em; }
+.reg .lead { color: var(--muted); margin: 10px 0 20px; }
+.reg-card { padding: 18px; }
+.guide-art { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; margin: 4px auto 14px; font-size: 38px; background: var(--accent-soft); animation: float 3.2s ease-in-out infinite; }
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.guide h2 { text-align: center; }
+.guide .sub { text-align: center; margin-bottom: 12px; }
+.guide-dots { display: flex; justify-content: center; gap: 6px; margin: 4px 0 16px; }
+.guide-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); transition: width .3s var(--spring), background-color .2s; }
+.guide-dots i.on { width: 24px; background: var(--accent); }
+.guide-row { display: flex; gap: 8px; }
+.guide-row .btn { flex: 1; }
+
+/* ---------- появление и «хлопок» при выполнении ---------- */
+.enter > * { animation: rise .5s var(--spring) both; }
+.enter > *:nth-child(2) { animation-delay: .05s; } .enter > *:nth-child(3) { animation-delay: .1s; }
+.enter > *:nth-child(4) { animation-delay: .15s; } .enter > *:nth-child(5) { animation-delay: .2s; }
+.enter > *:nth-child(n+6) { animation-delay: .25s; }
+@keyframes rise { from { transform: translateY(14px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+.pop { animation: pop .5s var(--spring); }
+@keyframes pop { 0% { transform: scale(.96); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
+.pop .done-mark { animation: check .55s var(--spring); }
+@keyframes check { from { transform: scale(0) rotate(-40deg); } to { transform: scale(1) rotate(0); } }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+@media (max-width: 380px) {
+  .ring { width: 88px; height: 88px; }
+  .hero h1 { font-size: 19px; }
+  .face { width: 48px; height: 48px; }
+}
+
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="app" id="app">
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-mark" id="brand-mark"></div>
+      <div>
+        <div class="brand-name">НеОпоздай</div>
+        <div class="brand-tag">Твой план. Твой ритм.</div>
+      </div>
+    </div>
+    <button type="button" id="music-toggle" class="who" aria-label="Музыкальный плеер" aria-expanded="false">♫</button>
+    <button type="button" class="who" id="who" data-act="openSettings" aria-label="Настройки и профиль" hidden></button>
+  </header>
+  <section id="music-panel" class="glass" hidden style="padding:16px;margin:12px 0;border-radius:18px">
+    <h2 style="font-size:1.1rem">Музыка</h2>
+    <label for="music-files">Выбрать музыку с устройства</label>
+    <input id="music-files" type="file" accept="audio/*" multiple style="display:block;width:100%;margin:10px 0">
+    <p id="music-title" aria-live="polite">Нет треков</p>
+    <audio id="music-audio" controls preload="metadata" style="width:100%"></audio>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button type="button" class="btn btn-ghost" id="music-prev" disabled>Предыдущий</button>
+      <button type="button" class="btn btn-ghost" id="music-next" disabled>Следующий</button>
+    </div>
+  </section>
+  <main id="main"></main>
+</div>
+<button type="button" class="fab" id="fab" data-act="openAdd" aria-label="Добавить задачу" hidden></button>
+<input type="file" id="import-file" accept=".json,application/json" hidden>
+<div id="sheet"></div>
+<div id="toast" aria-live="polite"></div>
+
+<script>
+/* core.js: ядро НеОпоздай. Время, план дня, данные, сохранение, ИИ-планировщик.
+   Ничего не знает про экран: только считает и хранит. Интерфейс (ui.js) берёт всё через NP. */
+(function (global) {
+  'use strict';
+  var NP = global.NP = global.NP || {};
+  /* ui.js подставляет сюда свои функции, чтобы ядро могло попросить перерисовать экран */
+  NP.hooks = { render: function () {}, syncStatus: function () {} };
+  var KEY = 'neopozdai-v1';
+  var CATS = { school: 'Школа', homework: 'Домашнее задание', rest: 'Отдых', exam: 'Экзамены', other: 'Другое' };
+  var TEMPLATE = [
+    { id: 't1', title: 'Уроки в школе', start: 510, end: 860, cat: 'school' },
+    { id: 't2', title: 'Домашнее задание по алгебре', start: 960, end: 1020, cat: 'homework' },
+    { id: 't3', title: 'Прогулка', start: 1110, end: 1170, cat: 'rest' },
+    { id: 't4', title: 'Подготовка к экзаменам', start: 1200, end: 1290, cat: 'exam' }
+  ];
+
+  /* ---------- helpers ---------- */
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(m) { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+  function toMin(s) { var p = String(s).split(':'); return (+p[0]) * 60 + (+p[1]); }
+  function plural(n, f) { var a = Math.abs(n) % 100, b = a % 10; if (a > 10 && a < 20) return f[2]; if (b > 1 && b < 5) return f[1]; if (b === 1) return f[0]; return f[2]; }
+  function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function nowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function dateLabel(d) { return cap(d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })); }
+  function byStart(a, b) { return a.start - b.start || a.end - b.end; }
+  function sorted(list) { return list.slice().sort(byStart); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function dur(t) { return t.end - t.start; }
+  function fmtDur(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + ' ч ' : '') + (r || !h ? r + ' мин' : '').trim(); }
+
+  /* ---------- plan logic ---------- */
+  function schoolTimes() {
+    var s = typeof state !== 'undefined' && state && state.settings;
+    return { start: s && s.schoolStart != null ? s.schoolStart : TEMPLATE[0].start, end: s && s.schoolEnd != null ? s.schoolEnd : TEMPLATE[0].end };
+  }
+  function buildPlan(removed, buffer) {
+    var sch = schoolTimes();
+    var t = TEMPLATE.filter(function (x) { return removed.indexOf(x.id) < 0; })
+      .map(function (x) {
+        var school = x.cat === 'school';
+        return { id: x.id, title: x.title, start: school ? sch.start : x.start, end: school ? sch.end : x.end, cat: x.cat, status: 'pending', shiftedBy: 0 };
+      });
+    t.sort(byStart);
+    if (buffer) {
+      for (var i = 0; i < t.length; i++) {
+        if (t[i].cat === 'homework' || t[i].cat === 'exam') {
+          t[i].end += 15;
+          for (var j = i + 1; j < t.length; j++) {
+            if (t[j].start < t[j - 1].end) { var d = t[j - 1].end - t[j].start; t[j].start += d; t[j].end += d; }
+          }
+        }
+      }
+    }
+    return t;
+  }
+
+  function planShift(tasks, id, m) {
+    var t = sorted(clone(tasks));
+    var i = t.findIndex(function (x) { return x.id === id; });
+    if (i < 0) return t;
+    t[i].end += m;
+    t[i].shiftedBy = (t[i].shiftedBy || 0) + m;
+    var edge = t[i].end;
+    for (var j = i + 1; j < t.length; j++) {
+      if (t[j].status === 'done') continue;
+      if (t[j].start < edge) { var d = edge - t[j].start; t[j].start += d; t[j].end += d; }
+      edge = Math.max(edge, t[j].end);
+    }
+    return t;
+  }
+
+  function bedtime() { return (((state.settings.wake - Math.round(state.settings.sleep * 60)) % 1440) + 1440) % 1440; }
+  function pastBed(list) {
+    var bed = bedtime();
+    if (bed < 18 * 60) return null;
+    var late = sorted(list).filter(function (t) { return t.status !== 'done' && t.end > bed; });
+    return late.length ? late[late.length - 1] : null;
+  }
+
+  function freshState() {
+    return {
+      date: dayKey(new Date()),
+      tasks: buildPlan([], false),
+      fatigue: null,
+      savedAt: 0,
+      profile: null,
+      tomorrow: { buffer: false, removed: [] },
+      history: [],
+      guideSeen: false,
+      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true }
+    };
+  }
+  function clamp(v, lo, hi, dflt) {
+    v = +v;
+    return isFinite(v) && v >= lo && v <= hi ? v : dflt;
+  }
+  /* задачи и история могут прийти из файла, поэтому оставляем только корректные записи */
+  function cleanTask(t) {
+    if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
+    var st = +t.start, en = +t.end;
+    /* до 48 часов: сдвиги иногда уводят позднюю задачу за полночь, терять её при перезагрузке нельзя */
+    if (!(st >= 0 && en <= 2880 && en > st)) return null;
+    return {
+      id: typeof t.id === 'string' && t.id ? t.id.slice(0, 40) : 'u' + Date.now() + Math.floor(Math.random() * 1000),
+      title: t.title.trim().slice(0, 60), start: st, end: en,
+      cat: CATS[t.cat] ? t.cat : 'other',
+      status: t.status === 'done' ? 'done' : 'pending',
+      shiftedBy: +t.shiftedBy > 0 ? +t.shiftedBy : 0
+    };
+  }
+  function cleanHistory(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (h) {
+      if (!h || !/^\d{4}-\d{2}-\d{2}$/.test(String(h.date)) || seen[h.date]) return;
+      var total = Math.max(0, Math.min(99, parseInt(h.total, 10) || 0));
+      var done = Math.max(0, Math.min(total, parseInt(h.done, 10) || 0));
+      seen[h.date] = true;
+      out.push({ date: h.date, done: done, total: total, shifted: Math.max(0, parseInt(h.shifted, 10) || 0), fatigue: typeof h.fatigue === 'number' && h.fatigue >= 0 && h.fatigue <= 4 ? h.fatigue : null });
+    });
+    out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    return out.slice(-365);
+  }
+  function normalize(s) {
+    var base = freshState();
+    if (s && Array.isArray(s.tasks)) {
+      base.date = /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) ? s.date : base.date;
+      base.tasks = s.tasks.map(cleanTask).filter(Boolean);
+      base.history = cleanHistory(s.history);
+      base.guideSeen = !!s.guideSeen;
+      base.savedAt = +s.savedAt || 0;
+      base.fatigue = typeof s.fatigue === 'number' ? s.fatigue : null;
+      if (s.tomorrow) base.tomorrow = { buffer: !!s.tomorrow.buffer, removed: Array.isArray(s.tomorrow.removed) ? s.tomorrow.removed : [] };
+      if (s.settings) base.settings = {
+        wake: clamp(s.settings.wake, 0, 1439, 420),
+        sleep: clamp(s.settings.sleep, 6, 12, 8),
+        travel: clamp(s.settings.travel, 0, 180, 20),
+        schoolStart: clamp(s.settings.schoolStart, 0, 1438, TEMPLATE[0].start),
+        schoolEnd: clamp(s.settings.schoolEnd, 1, 1439, TEMPLATE[0].end),
+        aiProvider: ['groq','openai','deepseek','gemini'].indexOf(s.settings.aiProvider) >= 0 ? s.settings.aiProvider : 'none',
+        aiModel: typeof s.settings.aiModel === 'string' ? s.settings.aiModel : '',
+        proInterest: !!s.settings.proInterest,
+        sound: s.settings.sound !== false
+      };
+      if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
+      if (base.settings.schoolEnd <= base.settings.schoolStart) { base.settings.schoolStart = TEMPLATE[0].start; base.settings.schoolEnd = TEMPLATE[0].end; }
+    }
+    return base;
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) return normalize(JSON.parse(raw));
+    } catch (e) {}
+    return freshState();
+  }
+  var state = load();
+  var snapshot = null;
+  var sync = { ref: null, on: false, timer: null, busy: false, dirty: false };
+  /* state всегда один и тот же объект: при замене меняем содержимое, а не ссылку */
+  function replaceState(next) {
+    Object.keys(state).forEach(function (k) { delete state[k]; });
+    Object.keys(next).forEach(function (k) { state[k] = next[k]; });
+  }
+  function resetState() { replaceState(freshState()); snapshot = null; }
+  function takeSnapshot() { snapshot = JSON.stringify({ tasks: state.tasks, fatigue: state.fatigue, tomorrow: state.tomorrow }); }
+  function restoreSnapshot() {
+    if (!snapshot) return false;
+    var s = JSON.parse(snapshot);
+    state.tasks = s.tasks; state.fatigue = s.fatigue; state.tomorrow = s.tomorrow;
+    snapshot = null;
+    return true;
+  }
+  function syncFlush() { clearTimeout(sync.timer); syncPush(); }
+  function save() {
+    state.savedAt = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    syncSchedule();
+  }
+  function rollover() {
+    var today = dayKey(new Date());
+    if (state.date !== today) {
+      if (state.profile) recordDay(state.date);
+      state.tasks = buildPlan(state.tomorrow.removed, state.tomorrow.buffer);
+      state.tomorrow = { buffer: false, removed: [] };
+      state.fatigue = null;
+      state.date = today;
+      save();
+    }
+  }
+  /* ---------- история дней: одна короткая запись на день ---------- */
+  function daySummary(date) {
+    var done = state.tasks.filter(function (t) { return t.status === 'done'; }).length;
+    return {
+      date: date, done: done, total: state.tasks.length,
+      shifted: state.tasks.filter(function (t) { return t.shiftedBy > 0; }).length,
+      fatigue: typeof state.fatigue === 'number' ? state.fatigue : null
+    };
+  }
+  function recordDay(date) {
+    if (!state.tasks.length) return;
+    var rec = daySummary(date);
+    state.history = state.history.filter(function (h) { return h.date !== date; });
+    state.history.push(rec);
+    state.history = cleanHistory(state.history);
+  }
+  /* последние 7 дней (с сегодняшним): для полоски «Твоя неделя» */
+  function weekStats() {
+    var out = [], byDate = {};
+    state.history.forEach(function (h) { byDate[h.date] = h; });
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var key = dayKey(d);
+      var rec = i === 0 ? daySummary(key) : byDate[key];
+      out.push({ date: key, weekday: d.getDay(), today: i === 0, done: rec ? rec.done : 0, total: rec ? rec.total : 0, known: !!rec });
+    }
+    return out;
+  }
+
+  /* ---------- выгрузка и загрузка данных (файл на устройстве пользователя) ---------- */
+  var FILE_APP = 'neopozdai', FILE_VERSION = 1;
+  function exportData(days) {
+    var today = dayKey(new Date());
+    var copy = JSON.parse(JSON.stringify(state));
+    delete copy.savedAt;
+    var hist = copy.history.filter(function (h) { return h.date !== today; });
+    hist.push(daySummary(today));
+    if (days > 0) {
+      var from = new Date(); from.setDate(from.getDate() - (days - 1));
+      var fromKey = dayKey(from);
+      hist = hist.filter(function (h) { return h.date >= fromKey; });
+    }
+    copy.history = hist;
+    return { app: FILE_APP, version: FILE_VERSION, exportedAt: new Date().toISOString(), range: days > 0 ? days : 'all', data: copy };
+  }
+  function parseImport(text) {
+    var obj;
+    try { obj = JSON.parse(text); } catch (e) { return { ok: false, error: 'Это не файл НеОпоздай: он не читается.' }; }
+    if (!obj || obj.app !== FILE_APP || !obj.data) return { ok: false, error: 'Это не файл НеОпоздай.' };
+    if ((obj.version == null ? 1 : +obj.version) > FILE_VERSION) return { ok: false, error: 'Файл создан в более новой версии приложения.' };
+    var data = normalize(obj.data);
+    if (!data.profile) return { ok: false, error: 'В файле нет профиля.' };
+    return { ok: true, data: data, info: { name: data.profile.name, nick: data.profile.nick, days: data.history.length, date: String(obj.exportedAt || '').slice(0, 10) } };
+  }
+  /* история объединяется (запись из файла главнее), остальное берётся из файла */
+  function applyImport(data) {
+    var merged = state.history.concat(data.history);
+    var seen = {};
+    merged = merged.reverse().filter(function (h) { if (seen[h.date]) return false; seen[h.date] = true; return true; });
+    data.history = cleanHistory(merged);
+    replaceState(data);
+    rollover();
+    save();
+  }
+
+  /* ---------- account sync: private per-viewer document, localStorage stays as the fallback ---------- */
+  function syncSchedule() {
+    if (!sync.on) return;
+    sync.dirty = true;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(syncPush, 1500);
+  }
+  function syncStatusRender() {
+    NP.hooks.syncStatus();
+  }
+  function syncPush() {
+    if (!sync.on || sync.busy || !sync.dirty) return;
+    sync.busy = true; sync.dirty = false;
+    if (!state.savedAt) state.savedAt = Date.now();
+    sync.ref.set({ savedAt: state.savedAt, json: JSON.stringify(state) }).then(function () {
+      sync.busy = false;
+      if (sync.dirty) syncPush();
+    }).catch(function () {
+      sync.busy = false; sync.on = false; syncStatusRender();
+    });
+  }
+  function syncInit() {
+    if (!(window.claude && typeof window.claude.use === 'function')) return;
+    Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function (r) {
+      if (!r[0] || !r[1]) return null;
+      return r[1].id().then(function (uid) {
+        if (!uid) return null;
+        sync.ref = r[0].collection('data/users/' + uid).doc('app');
+        return sync.ref.get();
+      });
+    }).then(function (snap) {
+      if (!sync.ref) return;
+      var remote = snap && snap.exists ? snap.data() : null;
+      var remoteAt = remote ? (+remote.savedAt || 0) : 0;
+      sync.on = true;
+      if (remote && typeof remote.json === 'string' && remoteAt > (state.savedAt || 0)) {
+        try {
+          replaceState(normalize(JSON.parse(remote.json)));
+          state.savedAt = remoteAt;
+          rollover();
+          try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+          NP.hooks.render();
+        } catch (e) {}
+      } else if (state.profile && (!remote || (state.savedAt || 0) > remoteAt)) {
+        sync.dirty = true; syncPush();
+      }
+      syncStatusRender();
+    }).catch(function () { sync.on = false; });
+  }
+
+  /* ---------- External AI (user API key) ---------- */
+  var API_KEY_STORE = 'neopozdai-api-key';
+  function getApiKey() {
+    try { return localStorage.getItem(API_KEY_STORE) || ''; } catch (e) { return ''; }
+  }
+  function setApiKey(k) {
+    try {
+      if (k) localStorage.setItem(API_KEY_STORE, k);
+      else localStorage.removeItem(API_KEY_STORE);
+    } catch (e) {}
+  }
+  function providerConfig(name) {
+    var map = {
+      groq: { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', kind: 'openai' },
+      openai: { url: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', kind: 'openai' },
+      deepseek: { url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat', kind: 'openai' },
+      gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent', model: 'gemini-2.0-flash', kind: 'gemini' }
+    };
+    return map[name] || null;
+  }
+  function extractJsonObject(text) {
+    if (!text) return null;
+    text = String(text).trim();
+    // strip markdown fences
+    var fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) text = fence[1].trim();
+    try { return JSON.parse(text); } catch (e) {}
+    var a = text.indexOf('{'), b = text.lastIndexOf('}');
+    if (a >= 0 && b > a) {
+      try { return JSON.parse(text.slice(a, b + 1)); } catch (e2) {}
+    }
+    return null;
+  }
+  function apiPlan(text) {
+    var provName = (state.settings && state.settings.aiProvider) || 'none';
+    var cfg = providerConfig(provName);
+    var key = getApiKey();
+    if (!cfg || !key) return Promise.reject(new Error('no_api'));
+    var model = (state.settings.aiModel || '').trim() || cfg.model;
+    var prompt = aiPrompt(text);
+
+    if (cfg.kind === 'gemini') {
+      var gUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+      return fetch(gUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.3 }
+        })
+      }).then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) {
+            var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+            throw new Error(msg);
+          }
+          var t = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts
+            ? j.candidates[0].content.parts.map(function (p) { return p.text || ''; }).join('')
+            : '';
+          var data = extractJsonObject(t);
+          if (!data) throw new Error('bad_json');
+          return aiClean(data);
+        });
+      });
+    }
+
+    // OpenAI-compatible (Groq, OpenAI, DeepSeek)
+    return fetch(cfg.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + key
+      },
+      body: JSON.stringify({
+        model: model,
+        temperature: 0.3,
+        messages: [
+          { role: 'system', content: 'Отвечай только валидным JSON без markdown и пояснений.' },
+          { role: 'user', content: prompt }
+        ]
+      })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) {
+          var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+          throw new Error(msg);
+        }
+        var t = j && j.choices && j.choices[0] && j.choices[0].message
+          ? j.choices[0].message.content
+          : '';
+        var data = extractJsonObject(t);
+        if (!data) throw new Error('bad_json');
+        return aiClean(data);
+      });
+    });
+  }
+
+  /* ---------- Claude helpers (used when available) ---------- */
+  function aiPrompt(text) {
+    var now = Math.ceil((nowMin() + 10) / 5) * 5;
+    var bed = bedtime(), limit = bed >= 18 * 60 ? bed : 23 * 60;
+    var age = state.profile ? state.profile.age : 15;
+    var cur = sorted(state.tasks).filter(function (t) { return t.status !== 'done'; }).map(function (t) {
+      return '- ' + fmt(t.start) + '–' + fmt(t.end) + ' ' + t.title + ' (' + (CATS[t.cat] || 'Другое') + ')';
+    }).join('\n') || '- пока ничего';
+    var wake = state.settings ? state.settings.wake : 420;
+    var sleepH = state.settings ? state.settings.sleep : 8;
+    var shiftedN = sorted(state.tasks).filter(function (t) { return t.shiftedBy > 0; }).length;
+    var fatigue = state.fatigue;
+    var regimeLine = 'Режим: подъём ' + fmt(wake) + ', нужно сна ' + String(sleepH).replace('.', ',') + ' ч, отбой ' + fmt(bed) + '.';
+    var extra = 'Сдвигов задач сегодня: ' + shiftedN + '.' + (fatigue != null ? ' Самооценка усталости: ' + fatigue + '/4.' : '');
+    return [
+      'Ты помощник-планировщик дня для школьника. Помоги успеть день и не уезжать за отбой.',
+      'Возраст: ' + age + '. Сейчас ' + fmt(nowMin()) + '. ' + regimeLine + ' ' + extra,
+      'Планируй не раньше ' + fmt(now) + ' и закончи всё до ' + fmt(limit) + ' (отбой). Если не влезает — убери менее важное и напиши об этом в note.',
+      'Уже есть в плане (не пересекайся):',
+      cur,
+      'Пожелания школьника (если пусто — собери разумный вечер после учёбы с учётом режима):',
+      '<<<' + text.slice(0, 600) + '>>>',
+      'Правила:',
+      '- Верни только дела, которые нужно добавить, а не весь план.',
+      '- Один блок учёбы не длиннее 60 минут (для возраста до 12 лет не длиннее 40), между блоками 10–15 минут отдыха.',
+      '- Если всё не помещается, выбери самое важное и скажи об этом в note.',
+      '- Если школьник назвал точное время, поставь дело на это время.',
+      '- Названия короткие, по-русски. cat: homework (учёба), exam (экзамены), rest (отдых, прогулка, спорт), other (остальное), school (школа).',
+      'Ответь только JSON такого вида: {"tasks":[{"title":"Физика, параграф 12","start":"17:30","end":"18:15","cat":"homework"}],"note":"одно-два предложения совета"}'
+    ].join('\n');
+  }
+  function aiClean(data) {
+    var out = [], list = data && Array.isArray(data.tasks) ? data.tasks.slice(0, 12) : [];
+    list.forEach(function (t) {
+      if (!t || typeof t.title !== 'string') return;
+      var a = /^(\d{1,2}):(\d{2})$/.exec(String(t.start || '')), b = /^(\d{1,2}):(\d{2})$/.exec(String(t.end || ''));
+      if (!a || !b) return;
+      var st = (+a[1]) * 60 + (+a[2]), en = (+b[1]) * 60 + (+b[2]);
+      if (!(st >= 0 && en <= 1439 && en > st)) return;
+      var title = t.title.trim().slice(0, 60);
+      if (!title) return;
+      var cat = ['homework', 'exam', 'rest', 'other', 'school'].indexOf(t.cat) >= 0 ? t.cat : 'other';
+      out.push({ title: title, start: st, end: en, cat: cat });
+    });
+    out.sort(byStart);
+    return { tasks: out, note: data && typeof data.note === 'string' ? data.note.trim().slice(0, 300) : '' };
+  }
+
+  /* ---------- Local planner (fallback when Claude is unavailable) ---------- */
+  function localPlan(text) {
+    var now = Math.ceil((nowMin() + 10) / 5) * 5;
+    var bed = bedtime();
+    var limit = bed >= 18 * 60 ? bed : 23 * 60;
+    var age = state.profile ? state.profile.age : 15;
+    var maxBlock = age <= 12 ? 40 : 60;
+
+    // Already occupied intervals
+    var busy = sorted(state.tasks).filter(function (t) { return t.status !== 'done'; })
+      .map(function (t) { return { start: t.start, end: t.end }; });
+
+    function isFree(s, e) {
+      if (s < 0 || e > 1439 || e <= s) return false;
+      // Allow past times only if user explicitly set them (we still place them)
+      for (var i = 0; i < busy.length; i++) {
+        if (s < busy[i].end && e > busy[i].start) return false;
+      }
+      return true;
+    }
+    function findSlot(preferStart, duration, afterNow) {
+      var start = preferStart != null ? preferStart : (afterNow ? now : 0);
+      start = Math.max(start, afterNow ? now : 0);
+      start = Math.ceil(start / 5) * 5;
+      for (var t = start; t + duration <= limit; t += 5) {
+        if (isFree(t, t + duration)) return t;
+      }
+      // try shorter
+      return null;
+    }
+
+    // ---------- helpers for time parsing ----------
+    function parseTimeToken(h, m, period) {
+      h = +h; m = m !== undefined && m !== '' ? +m : 0;
+      if (isNaN(h) || h > 23) return null;
+      if (isNaN(m) || m > 59) m = 0;
+      period = (period || '').toLowerCase();
+      // "5 вечера" / "5 веч" → 17:00
+      if ((period.indexOf('веч') >= 0 || period.indexOf('дня') >= 0) && h < 12) h += 12;
+      if (period.indexOf('ут') >= 0 && h === 12) h = 0;
+      return h * 60 + m;
+    }
+
+    // Extract all explicit time ranges and single times from the whole text
+    // Patterns:
+    //   с 8:40 ... до 15:25
+    //   с 5 до 9 вечера
+    //   в 19:00
+    //   домой в 15:25
+    //   с 17:00 до 21:00
+
+    var raw = text.replace(/\s+/g, ' ').trim();
+    var lower = raw.toLowerCase();
+
+    // Collect structured events
+    var events = [];
+
+    // Early: find "домой в HH:MM" / "приду домой в" → school end
+    var homeEnd = null;
+    var homeRe = /(?:домой|приду|вернуться|вернус)\s+в\s+(\d{1,2})[:.h](\d{2})/i;
+    var hm = homeRe.exec(raw);
+    if (hm) {
+      homeEnd = parseTimeToken(hm[1], hm[2], '');
+    }
+
+
+    // 1) "с X[:MM] [утра/вечера] ... до Y[:MM] [утра/вечера]"
+    var rangeRe = /с\s+(\d{1,2})(?:[:.h](\d{2}))?\s*(утра|вечера|веч|дня|ут)?\s*(?:до|[-–—])\s*(\d{1,2})(?:[:.h](\d{2}))?\s*(утра|вечера|веч|дня|ут)?/gi;
+    var m;
+    while ((m = rangeRe.exec(raw)) !== null) {
+      var period = m[6] || m[3] || '';
+      var st = parseTimeToken(m[1], m[2], period);
+      var en = parseTimeToken(m[4], m[5], period);
+      // parseTimeToken already applied "вечера"/"утра"
+      if (st !== null && en !== null && en > st) {
+        var before = raw.slice(Math.max(0, m.index - 50), m.index).trim();
+        var after = raw.slice(m.index + m[0].length, m.index + m[0].length + 40).trim();
+        var label = '';
+        var beforeWords = before.split(/[,;.]/).pop().trim();
+        beforeWords = beforeWords.replace(/^(и|а|потом|затем|ещё|еще|также|на|потом\s+на)\s+/i, '').trim();
+        if (beforeWords && beforeWords.length > 1 && beforeWords.length < 40) label = beforeWords;
+        if (!label) {
+          var afterWords = after.split(/[,;.]/)[0].trim();
+          afterWords = afterWords.replace(/^(и|а|потом|затем)\s+/i, '').trim();
+          if (afterWords && afterWords.length > 1 && afterWords.length < 40) label = afterWords;
+        }
+        if (/работ/i.test(label + before)) label = 'Работа';
+        if (/школ/i.test(label + before)) label = 'Школа';
+        events.push({
+          start: st,
+          end: en,
+          title: label || 'Дело',
+          fixed: true,
+          source: m[0],
+          isSchool: /школ/i.test(label)
+        });
+      }
+    }
+
+    // 2) "с X[:MM] [period] TITLE"  (no "до")
+    var fromRe = /с\s+(\d{1,2})(?:[:.h](\d{2}))?\s*(утра|вечера|веч|дня|ут)?\s+([^,;.]+)/gi;
+    while ((m = fromRe.exec(raw)) !== null) {
+      // skip if this position was already part of a range match
+      var already = events.some(function (e) {
+        if (!e.source) return false;
+        // if fromRe match starts inside a range source
+        return m.index >= raw.indexOf(e.source) && m.index < raw.indexOf(e.source) + e.source.length;
+      });
+      // also skip if title starts with "до " (it's a range leftover)
+      var title = (m[4] || '').replace(/^(и|а|потом|затем|на)\s+/i, '').trim().slice(0, 50);
+      if (/^до\s+\d/i.test(title)) continue;
+      if (already) continue;
+      var stF = parseTimeToken(m[1], m[2], m[3]);
+      if (stF === null) continue;
+      if (!title || title.length < 2) continue;
+      var isSchool = /школ/i.test(title);
+      var isWork = /работ/i.test(title);
+      var durF = 45;
+      if (isSchool) durF = 6 * 60;
+      if (isWork) durF = 4 * 60;
+      var endT = stF + durF;
+      if (isSchool && homeEnd && homeEnd > stF) endT = homeEnd;
+      var finalTitle = isSchool ? 'Школа' : (isWork ? 'Работа' : title);
+      events.push({ start: stF, end: endT, title: finalTitle, fixed: true, source: m[0], isSchool: isSchool });
+    }
+
+    // 3) "в X[:MM] TITLE" or "TITLE в X[:MM]"
+    var atRe = /(?:в\s+)?(\d{1,2})[:.h](\d{2})\s+([^,;.]+)|([^,;.]+?)\s+в\s+(\d{1,2})[:.h](\d{2})/gi;
+    while ((m = atRe.exec(raw)) !== null) {
+      var stA, titleA;
+      if (m[1] !== undefined) {
+        stA = parseTimeToken(m[1], m[2], '');
+        titleA = (m[3] || '').trim();
+      } else {
+        stA = parseTimeToken(m[5], m[6], '');
+        titleA = (m[4] || '').trim();
+      }
+      if (stA === null || !titleA) continue;
+      // skip if already captured
+      var capturedA = events.some(function (e) { return Math.abs(e.start - stA) < 5; });
+      if (capturedA) continue;
+      // special: "домой в 15:25" → this is end of school, not a task
+      if (/домой|прид(у|ти)|вернус/i.test(titleA)) {
+        // look for a school event and set its end
+        for (var i = 0; i < events.length; i++) {
+          if (events[i].isSchool || /школ/i.test(events[i].title)) {
+            events[i].end = stA;
+            events[i].isSchool = true;
+          }
+        }
+        continue;
+      }
+      var durA = 45;
+      if (/тренир|спорт/i.test(titleA)) durA = 60;
+      if (/прогул|гулят/i.test(titleA)) durA = 40;
+      events.push({ start: stA, end: stA + durA, title: titleA.replace(/^(и|а|потом)\s+/i, '').trim(), fixed: true });
+    }
+
+    // 4) Free-form remaining phrases (no clear time)
+    // Remove already matched parts from text to find leftovers
+    var cleaned = raw;
+    events.forEach(function (e) {
+      if (e.source) cleaned = cleaned.replace(e.source, ' ');
+    });
+    // also remove common connectors and time leftovers
+    cleaned = cleaned.replace(/сегодня|потом|затем|а\s+потом|и\s+потом|домой\s+в\s+\d{1,2}[:.]\d{2}/gi, ' ');
+    cleaned = cleaned.replace(/\d{1,2}[:.]\d{2}/g, ' ');
+    cleaned = cleaned.replace(/\s+/g, ' ').trim();
+
+    var freeParts = cleaned.split(/[,;]+|\s+и\s+/i).map(function (s) {
+      return s.replace(/^(а|и|потом|затем|ещё|еще|также)\s+/i, '').trim();
+    }).filter(function (s) { return s.length > 2; });
+
+    freeParts.forEach(function (p) {
+      // skip pure time leftovers or very short
+      if (/^\d+$/.test(p) || p.length < 3) return;
+      // "спать" / "сон" → respect bedtime, don't create a task
+      if (/^(спать|сон|отбой|лечь\s+спать)$/i.test(p)) return;
+      // skip if looks like already captured title
+      var already = events.some(function (e) { return e.title.toLowerCase().indexOf(p.toLowerCase().slice(0, 8)) >= 0; });
+      if (already) return;
+
+      var cat = 'other';
+      var dur = 45;
+      var t = p.toLowerCase();
+      if (/экзамен|контрол|егэ|огэ|зачёт|зачет/.test(t)) { cat = 'exam'; dur = 50; }
+      else if (/прогул|спорт|тренир|отдых|поиграть|ютуб|сериал|фильм|почитать|книг|гулят/.test(t)) { cat = 'rest'; dur = 40; }
+      else if (/алгебр|геометр|физик|хими|биолог|истори|матем|информат|домашн|урок|параграф|школ/.test(t)) { cat = 'homework'; dur = 45; }
+      if (/школ/.test(t)) { cat = 'school'; dur = 6 * 60; }
+
+      events.push({
+        start: null,
+        end: null,
+        title: p.charAt(0).toUpperCase() + p.slice(1).slice(0, 50),
+        fixed: false,
+        dur: Math.min(dur, maxBlock),
+        cat: cat
+      });
+    });
+
+    // Drop invalid + dedupe by start (keep longest)
+    events = events.filter(function (e) {
+      if (e.fixed && (e.end == null || e.start == null || e.end <= e.start)) return false;
+      return true;
+    });
+    events.sort(function (a, b) { return (b.end - b.start) - (a.end - a.start); });
+    var seenStarts = {};
+    events = events.filter(function (e) {
+      if (!e.fixed) return true;
+      var key = e.start;
+      if (seenStarts[key]) return false;
+      seenStarts[key] = true;
+      return true;
+    });
+
+    // ---------- assign categories & clean titles ----------
+    function guessCat(title) {
+      var t = title.toLowerCase();
+      if (/школ/.test(t)) return 'school';
+      if (/экзамен|контрол|егэ|огэ|зачёт|зачет|тест/.test(t)) return 'exam';
+      if (/прогул|спорт|тренир|отдых|поиграть|ютуб|сериал|фильм|почитать|книг|гулят|работ/.test(t)) return 'rest';
+      if (/алгебр|геометр|физик|хими|биолог|истори|матем|информат|домашн|урок|параграф/.test(t)) return 'homework';
+      if (/работ/.test(t)) return 'other';
+      return 'other';
+    }
+    function cleanTitle(t) {
+      t = t.replace(/^(и|а|потом|затем|ещё|еще|также|на)\s+/i, '').trim();
+      t = t.replace(/\s+/g, ' ');
+      // capitalize
+      if (t) t = t.charAt(0).toUpperCase() + t.slice(1);
+      return t.slice(0, 55) || 'Дело';
+    }
+
+    events.forEach(function (e) {
+      e.title = cleanTitle(e.title);
+      if (!e.cat) e.cat = guessCat(e.title);
+      // school default end if still too long / missing
+      if (e.isSchool && e.end - e.start > 8 * 60) e.end = e.start + 6 * 60;
+    });
+
+    // ---------- place into schedule ----------
+    var placed = [];
+    var notes = [];
+
+    // First: fixed-time events — always keep user's time for school/work/long blocks
+    events.filter(function (e) { return e.fixed; }).forEach(function (e) {
+      var st = e.start, en = e.end;
+      var forceKeep = e.isSchool || (en - st >= 90) || /работ|школ/i.test(e.title);
+      if (forceKeep || isFree(st, en)) {
+        // Keep exact user times (even if overlaps template — user is describing their real day)
+        placed.push({ title: e.title, start: st, end: en, cat: e.cat || guessCat(e.title) });
+        busy.push({ start: st, end: en });
+        busy.sort(function (a, b) { return a.start - b.start; });
+        if (!isFree(st, en) && !forceKeep) notes.push('«' + e.title + '» пересекается с текущим планом');
+        return;
+      }
+      // Try keep start, shorter duration
+      var dur = en - st;
+      if (isFree(st, st + Math.min(dur, 60))) {
+        placed.push({ title: e.title, start: st, end: st + Math.min(dur, 60), cat: e.cat || guessCat(e.title) });
+        busy.push({ start: st, end: st + Math.min(dur, 60) });
+        busy.sort(function (a, b) { return a.start - b.start; });
+        notes.push('«' + e.title + '» сокращено');
+        return;
+      }
+      var slot = findSlot(st, Math.min(dur, maxBlock), false);
+      if (slot !== null) {
+        placed.push({ title: e.title, start: slot, end: slot + Math.min(dur, maxBlock), cat: e.cat || guessCat(e.title) });
+        busy.push({ start: slot, end: slot + Math.min(dur, maxBlock) });
+        busy.sort(function (a, b) { return a.start - b.start; });
+        if (Math.abs(slot - st) > 15) notes.push('«' + e.title + '» сдвинуто с ' + fmt(st));
+      } else {
+        notes.push('Не нашлось места для «' + e.title + '»');
+      }
+    });
+
+    // Then: flexible events
+    events.filter(function (e) { return !e.fixed; }).forEach(function (e) {
+      var dur = e.dur || 45;
+      var slot = findSlot(null, dur, true);
+      if (slot !== null) {
+        placed.push({ title: e.title, start: slot, end: slot + dur, cat: e.cat });
+        busy.push({ start: slot, end: slot + dur });
+        busy.sort(function (a, b) { return a.start - b.start; });
+      } else {
+        var short = Math.max(20, Math.floor(dur * 0.6));
+        slot = findSlot(null, short, true);
+        if (slot !== null) {
+          placed.push({ title: e.title, start: slot, end: slot + short, cat: e.cat });
+          notes.push('«' + e.title + '» укорочено до ' + short + ' мин');
+        } else {
+          notes.push('Не влезло: «' + e.title + '»');
+        }
+      }
+    });
+
+    placed.sort(function (a, b) { return a.start - b.start; });
+
+    var note = '';
+    if (!placed.length) {
+      note = 'Не удалось разобрать. Попробуй так: «школа с 8:40 до 15:25, работа с 17:00 до 21:00».';
+    } else if (notes.length) {
+      note = notes.slice(0, 3).join('. ') + '.';
+    } else {
+      note = 'Готово. Проверь время и добавь в план.';
+    }
+    return { tasks: placed, note: note };
+  }
+
+  /* ---------- что отдаём интерфейсу ---------- */
+  NP.state = state;
+  NP.CATS = CATS; NP.TEMPLATE = TEMPLATE;
+  NP.esc = esc; NP.pad = pad; NP.fmt = fmt; NP.toMin = toMin; NP.plural = plural; NP.nowMin = nowMin;
+  NP.dateLabel = dateLabel; NP.sorted = sorted; NP.dur = dur; NP.byStart = byStart;
+  NP.buildPlan = buildPlan; NP.planShift = planShift; NP.bedtime = bedtime; NP.pastBed = pastBed;
+  NP.save = save; NP.rollover = rollover; NP.replaceState = replaceState; NP.resetState = resetState;
+  NP.takeSnapshot = takeSnapshot; NP.restoreSnapshot = restoreSnapshot;
+  NP.syncInit = syncInit; NP.syncFlush = syncFlush;
+  NP.dayKey = dayKey; NP.weekStats = weekStats;
+  NP.exportData = exportData; NP.parseImport = parseImport; NP.applyImport = applyImport;
+  NP.getApiKey = getApiKey; NP.setApiKey = setApiKey;
+  NP.apiPlan = apiPlan; NP.localPlan = localPlan; NP.aiPrompt = aiPrompt; NP.aiClean = aiClean;
+
+  rollover();
+})(window);
+</script>
+<script>
+/* fx.js: звуки и вибрация. Звуки рисуются прямо в браузере (Web Audio), отдельных файлов нет.
+   Работает только после нажатия пользователя, громкость тихая, выключается в настройках. */
+(function (global) {
+  'use strict';
+  var FX = global.FX = {};
+  var ctx = null, enabled = true;
+
+  function audio() {
+    if (!ctx) {
+      try {
+        var C = global.AudioContext || global.webkitAudioContext;
+        if (C) ctx = new C();
+      } catch (e) { ctx = null; }
+    }
+    if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+
+  /* одна нота: [частота Гц, начало с, длина с, громкость] */
+  function note(c, freq, at, len, vol) {
+    var o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + len + 0.02);
+  }
+
+  var SOUNDS = {
+    tap:   [[560, 0, 0.06, 0.05]],
+    open:  [[420, 0, 0.07, 0.05], [560, 0.05, 0.08, 0.04]],
+    add:   [[440, 0, 0.08, 0.06], [660, 0.07, 0.12, 0.06]],
+    done:  [[523, 0, 0.12, 0.07], [659, 0.08, 0.12, 0.07], [784, 0.16, 0.2, 0.07]],
+    shift: [[392, 0, 0.1, 0.06], [330, 0.09, 0.14, 0.05]],
+    undo:  [[400, 0, 0.08, 0.05], [300, 0.07, 0.12, 0.05]],
+    warn:  [[300, 0, 0.14, 0.06], [300, 0.18, 0.14, 0.06]],
+    cheer: [[523, 0, 0.12, 0.07], [659, 0.1, 0.12, 0.07], [784, 0.2, 0.12, 0.07], [1047, 0.3, 0.3, 0.07]]
+  };
+
+  FX.setEnabled = function (on) { enabled = !!on; };
+  FX.play = function (name) {
+    if (!enabled || !SOUNDS[name]) return;
+    var c = audio();
+    if (!c) return;
+    SOUNDS[name].forEach(function (n) { note(c, n[0], n[1], n[2], n[3]); });
+  };
+  FX.haptic = function (ms) {
+    if (!enabled) return;
+    /* браузер разрешает вибрацию только после настоящего касания */
+    var ua = navigator.userActivation;
+    if (ua && !ua.hasBeenActive) return;
+    try { if (navigator.vibrate) navigator.vibrate(ms || 10); } catch (e) {}
+  };
+})(window);
+
+</script>
+<script>
+/* ui.js: интерфейс НеОпоздай. Один главный экран со всеми функциями, шторки для решений и настроек.
+   Вся логика приходит из core.js через NP, звуки из fx.js через FX; здесь только показываем и реагируем на нажатия. */
+(function () {
+  'use strict';
+  var NP = window.NP, FX = window.FX;
+  var state = NP.state;
+  var CATS = NP.CATS, TEMPLATE = NP.TEMPLATE;
+  var esc = NP.esc, fmt = NP.fmt, toMin = NP.toMin, plural = NP.plural, nowMin = NP.nowMin;
+  var dateLabel = NP.dateLabel, sorted = NP.sorted, dur = NP.dur;
+  var buildPlan = NP.buildPlan, planShift = NP.planShift, bedtime = NP.bedtime, pastBed = NP.pastBed;
+  var save = NP.save, rollover = NP.rollover;
+  var getApiKey = NP.getApiKey, setApiKey = NP.setApiKey;
+  var apiPlan = NP.apiPlan, localPlan = NP.localPlan, aiPrompt = NP.aiPrompt, aiClean = NP.aiClean;
+
+  var ui = { sheet: null, enter: true, pop: null, ringPct: 0, nextPct: 0, exportDays: 30, importData: null };
+  var toastTimer = null;
+  var examKey = 'neopozdai-exam-v1', exam = null;
+  try { exam = JSON.parse(localStorage.getItem(examKey) || 'null'); } catch (_) {}
+  function persistExam() { try { if (exam) localStorage.setItem(examKey, JSON.stringify(exam)); else localStorage.removeItem(examKey); } catch (_) {} }
+  function remainingExam() { return exam ? Math.max(0, Math.ceil(exam.endAt ? (exam.endAt - Date.now()) / 1000 : exam.remaining)) : 0; }
+  function examClock() { var n = remainingExam(); return String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0'); }
+  function examTick() {
+    if (exam && (exam.date !== state.date || !findTask(exam.id) || findTask(exam.id).status === 'done')) { exam = null; persistExam(); }
+    var el = document.getElementById('exam-clock');
+    if (el) el.textContent = examClock();
+    if (exam && exam.endAt && remainingExam() === 0) { exam.endAt = 0; exam.remaining = 0; persistExam(); FX.play('warn'); toast('Время экзамена истекло', false); if (ui.sheet && ui.sheet.type === 'exam') renderSheet(); }
+  }
+  setInterval(examTick, 250);
+  var RING = 263.9; /* длина окружности кольца прогресса */
+
+  var FACES = ['😊', '🙂', '😐', '😕', '😫'];
+  var FACE_LABELS = ['Бодро', 'Хорошо', 'Средний', 'Устал', 'Совсем без сил'];
+  var CAT_EMOJI = { school: '🏫', homework: '📘', rest: '🌿', exam: '🎯', other: '✨' };
+  var WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+  var GUIDE = [
+    { art: '👋', title: 'Привет! Это НеОпоздай', text: 'Весь твой день и все функции на одном экране. Заходи на 10–20 минут: утром глянуть план, вечером подвести итог.' },
+    { art: '✨', title: 'Расскажи словами', text: 'Напиши в поле вверху, например: «физика в 17:30, потом прогулка». План сложится сам, а ты проверишь и добавишь.' },
+    { art: '✅', title: 'Отмечай дела', text: '«Готово» освобождает время. «Нужно больше времени» сдвигает остальное, и ничего не наползает друг на друга. Любое действие можно отменить.' },
+    { art: '🌙', title: 'Вечером подведи итог', text: 'Отметь, как себя чувствуешь, посмотри совет и подготовь завтра: добавь запас или убери лишнее.' },
+    { art: '💾', title: 'Твои данные — твои', text: 'Нажми на аватар сверху: там настройки. Прогресс можно скачать файлом и загрузить на другом телефоне или в другом браузере.' }
+  ];
+
+  var P = {
+    plan: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+    bell: '<path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    checkc: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+    next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    bed: '<path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.5"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    warn: '<path d="M12 4l10 17H2z"/><path d="M12 10v5M12 18v.5"/>',
+    down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    up: '<path d="M12 16V5M7 9l5-5 5 5M5 20h14"/>',
+    send: '<path d="M12 19V6M6 11l6-6 6 6"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"/>',
+    sound: '<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
+    spark: '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>',
+    health: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'
+  };
+  function I(n) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; }
+
+  /* ---------- изменения, отмена, всплывающие сообщения ---------- */
+  function mutate(fn, msg) {
+    NP.takeSnapshot();
+    fn();
+    save();
+    render();
+    if (msg) toast(msg, true);
+  }
+  function undo() {
+    if (!NP.restoreSnapshot()) return;
+    ui.sheet = null;
+    save(); render(); toast('Отменено', false);
+  }
+  function toast(msg, withUndo) {
+    clearTimeout(toastTimer);
+    var el = document.getElementById('toast');
+    el.innerHTML = '<div class="toast"><span>' + esc(msg) + '</span>' + (withUndo ? '<button type="button" data-act="undo">Отменить</button>' : '') + '</div>';
+    toastTimer = setTimeout(function () { el.innerHTML = ''; }, 5000);
+  }
+
+  /* ---------- состояние поля помощника ---------- */
+  var ai = { sample: null, ready: false, checked: false, busy: false, ctl: null, msg: '', draft: '', result: null };
+  ai.typing = function () { var a = document.activeElement; return !!a && a.id === 'ai-text'; };
+
+  function aiError(e) {
+    var code = e && e.code;
+    if (code === 'cancelled') return '';
+    if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed') { ai.ready = false; return ''; }
+    if (code === 'rate_limited') return 'Слишком много запросов или закончился лимит Claude. Попробуй позже.';
+    if (code === 'session_expired') return 'Нужно заново войти в Claude и повторить.';
+    return 'Не получилось составить план через Claude. Попробуй ещё раз или опиши дела проще.';
+  }
+
+  /* ---------- главный экран: блоки ---------- */
+  function greeting() {
+    var h = new Date().getHours();
+    var hi = h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+    return hi + ', ' + state.profile.name;
+  }
+
+  function heroBlock(tasks) {
+    var done = tasks.filter(function (t) { return t.status === 'done'; }).length;
+    var shifted = tasks.filter(function (t) { return t.shiftedBy > 0; }).length;
+    var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+    ui.nextPct = pct;
+    var school = tasks.filter(function (t) { return t.cat === 'school' && t.status !== 'done'; })[0];
+    var chips = '<span class="pill">' + I('moon').replace('class="ic"', 'class="ic" style="width:13px;height:13px;vertical-align:-2px"') + ' Отбой в ' + fmt(bedtime()) + '</span>';
+    if (school) chips += '<span class="pill warm">Выйти в ' + fmt(school.start - state.settings.travel) + '</span>';
+    if (shifted) chips += '<span class="pill warm">Сдвинуто: ' + shifted + '</span>';
+    var off = (RING * (1 - ui.ringPct / 100)).toFixed(1);
+    return '<section class="hero glass"><div style="min-width:0"><h1>' + esc(greeting()) + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div>' +
+      '<div class="hero-chips">' + chips + '</div></div>' +
+      '<div class="ring" role="img" aria-label="Выполнено ' + done + ' из ' + tasks.length + '"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent2)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient></defs>' +
+      '<circle class="ring-bg" cx="50" cy="50" r="42"/><circle class="ring-fg" cx="50" cy="50" r="42" style="stroke-dashoffset:' + off + '"/></svg>' +
+      '<div class="ring-num">' + done + '/' + tasks.length + '<small>готово</small></div></div></section>';
+  }
+
+  function weekBlock() {
+    var days = NP.weekStats();
+    var doneSum = 0, totalSum = 0;
+    days.forEach(function (d) { doneSum += d.done; totalSum += d.total; });
+    var bars = days.map(function (d) {
+      var p = d.total ? Math.max(8, Math.round(d.done / d.total * 100)) : 0;
+      return '<div class="wd' + (d.today ? ' today' : '') + (d.known && d.total ? '' : ' none') + '" title="' + esc(d.date) + ': ' + d.done + ' из ' + d.total + '">' +
+        '<div class="wd-bar"><i style="height:' + p + '%"></i></div><span>' + WEEKDAYS[d.weekday] + '</span></div>';
+    }).join('');
+    return '<section class="week glass"><div class="week-head"><b>Твоя неделя</b><span>' + (totalSum ? 'выполнено ' + doneSum + ' из ' + totalSum : 'история появится завтра') + '</span></div>' +
+      '<div class="week-bars">' + bars + '</div></section>';
+  }
+
+  function aiCard() {
+    var prov = state.settings.aiProvider || 'none';
+    var modeNote;
+    if (ai.ready) modeNote = 'Работает через Claude: понимает сложные формулировки.';
+    else if (prov !== 'none' && getApiKey()) modeNote = 'Свой ИИ: ' + prov + '. Ключ хранится на этом устройстве.';
+    else if (prov !== 'none') modeNote = 'Сервис ИИ выбран, но ключ не сохранён: Настройки → Свой ИИ.';
+    else modeNote = 'Локальный режим. Умный ИИ: Claude или свой API-ключ в настройках.';
+    return '<section class="composer glass"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + (ai.ready ? 'Спроси Claude' : 'Составь день словами') + '</h2>' +
+      '<p class="lead">Напиши дела своими словами, план сложится сам.</p></div></div>' +
+      '<div class="bubble"><label class="sr" for="ai-text">Что ты хочешь сделать сегодня</label>' +
+      '<textarea id="ai-text" rows="2" maxlength="600" placeholder="Например: школа с 8:40 до 15:25, потом физика и прогулка"' + (ai.busy ? ' disabled' : '') + '>' + esc(ai.draft) + '</textarea>' +
+      '<button type="button" class="send" data-act="aiGo" aria-label="Составить план"' + (ai.busy ? ' disabled' : '') + '>' + I('send') + '</button></div>' +
+      (ai.msg ? '<div class="err" role="status" style="margin-top:8px">' + esc(ai.msg) + '</div>' : '') +
+      (ai.busy ? '<div class="busy-row"><span>Составляю план <span class="dots"><i></i><i></i><i></i></span></span><button type="button" class="btn btn-ghost" data-act="aiStop">Остановить</button></div>' : '') +
+      '<p class="fine">' + esc(modeNote) + '</p></section>';
+  }
+
+  function taskCard(t, now) {
+    var isDone = t.status === 'done';
+    var current = !isDone && t.start <= now && now < t.end;
+    var late = !isDone && t.end <= now;
+    var chips = '<span class="chip">' + esc(CATS[t.cat] || CATS.other) + '</span>';
+    if (current) chips += '<span class="chip now">Сейчас</span>';
+    if (t.shiftedBy > 0) chips += '<span class="chip shift">Сдвинуто на ' + t.shiftedBy + ' мин</span>';
+    if (late) chips += '<span class="chip late">Время прошло</span>';
+    var right = isDone ? '<span class="done-mark">' + I('checkc') + '</span>'
+      : (t.cat !== 'school' ? '<button type="button" class="icon-btn" style="margin:-4px -4px 0 0" data-act="del" data-id="' + esc(t.id) + '" aria-label="Удалить задачу">' + I('trash') + '</button>' : '');
+    var actions;
+    if (isDone) {
+      actions = '<div class="actions"><button type="button" class="btn btn-link" data-act="undone" data-id="' + esc(t.id) + '">Вернуть в план</button></div>';
+    } else {
+      actions = '<div class="actions"><button type="button" class="btn btn-primary" data-act="openDone" data-id="' + esc(t.id) + '">' + I('check') + 'Готово</button>' +
+        (t.cat !== 'school' ? '<button type="button" class="btn btn-warn" data-act="openMore" data-id="' + esc(t.id) + '">Нужно больше времени</button>' : '') + '</div>';
+    }
+    if (!isDone && t.cat === 'exam') actions += '<button type="button" class="btn btn-primary btn-block" style="margin-top:8px" data-act="openExam" data-id="' + esc(t.id) + '">' + I('clock') + (exam && exam.id === t.id ? 'Продолжить экзамен' : 'Режим экзамена') + '</button>';
+    return '<div class="slot"><div class="slot-time">' + fmt(t.start) + '<span>' + fmt(t.end) + '</span></div>' +
+      '<article class="task glass cat-' + esc(t.cat) + (isDone ? ' done' : '') + (current ? ' current' : '') + (ui.pop === t.id ? ' pop' : '') + '">' +
+      '<div class="task-top"><span class="cat-ic" aria-hidden="true">' + (CAT_EMOJI[t.cat] || CAT_EMOJI.other) + '</span><div class="task-title">' + esc(t.title) + '</div>' + right + '</div>' +
+      '<div class="chips">' + chips + '</div>' + actions + '</article></div>';
+  }
+
+  function sleepHint() {
+    var a = state.profile ? state.profile.age : 0;
+    if (a >= 5 && a <= 13) return '<small>для твоего возраста обычно 9–11 ч</small>';
+    if (a >= 14 && a <= 17) return '<small>для твоего возраста обычно 8–10 ч</small>';
+    return '';
+  }
+
+  function viewHome() {
+    var tasks = sorted(state.tasks), now = nowMin();
+    var done = tasks.filter(function (t) { return t.status === 'done'; }).length;
+    var shifted = tasks.filter(function (t) { return t.shiftedBy > 0; }).length;
+    var late = pastBed(tasks);
+    var f = state.fatigue;
+    var s = state.settings, bed = bedtime();
+
+    var h = heroBlock(tasks) + weekBlock() + aiCard();
+    if (late) {
+      h += '<div class="banner">' + I('warn') + '<div>«' + esc(late.title) + '» заканчивается в ' + fmt(late.end) + ', а отбой в ' + fmt(bed) + '. Подумай, что можно убрать или перенести.</div></div>';
+    }
+
+    h += '<div class="section-title"><span>План на день</span></div>';
+    if (!tasks.length) {
+      h += '<div class="empty">На сегодня задач нет. ' + (ai.ready ? 'Попроси Claude разложить день или нажми «Задача».' : 'Напиши дела в поле выше или нажми «Задача».') + '</div>';
+    } else {
+      h += '<div class="day">' + tasks.map(function (t) { return taskCard(t, now); }).join('') + '</div>';
+    }
+
+    /* вечерний итог */
+    var total = tasks.length;
+    var sub = !total ? 'Задач на сегодня не было'
+      : done === total ? 'Всё выполнено, отличный день!'
+      : done * 2 >= total ? 'Сегодня ты молодец!'
+      : done === 0 ? 'День ещё впереди' : 'Главное, что ты двигаешься дальше';
+    var tipText;
+    if (shifted >= 2) tipText = 'Ты сдвинул ' + shifted + ' ' + plural(shifted, ['задачу', 'задачи', 'задач']) + ' за день. Завтра добавить запас по времени или убрать одну задачу?';
+    else if (f !== null && f >= 3) tipText = 'Ты устал. Завтра можно добавить запас по времени или убрать одну задачу.';
+    else tipText = 'Сегодня всё идёт ровно. Запас на завтра можно не добавлять, но если хочешь, он под рукой.';
+
+    h += '<div class="section-title"><span>Как ты себя чувствуешь</span></div><div class="card glass pad"><div class="faces" role="group" aria-label="Уровень усталости">' +
+      FACES.map(function (e, i) { return '<button type="button" class="face" data-act="fatigue" data-i="' + i + '" aria-pressed="' + (f === i) + '" aria-label="' + esc(FACE_LABELS[i]) + '">' + e + '</button>'; }).join('') +
+      '</div><div class="face-label">' + (f === null ? 'Отметь, как ты себя чувствуешь' : esc(FACE_LABELS[f])) + '</div></div>';
+
+    h += '<div class="section-title"><span>Вечерний итог</span></div><div class="tip"><p><b>' + esc(sub) + '</b></p><p style="margin-top:4px">' + esc(tipText) + '</p><div class="tip-actions">' +
+      '<button type="button" class="btn ' + (state.tomorrow.buffer ? 'btn-ghost' : 'btn-primary') + ' btn-block" data-act="buffer">' + (state.tomorrow.buffer ? 'Запас добавлен. Убрать' : 'Добавить запас на завтра') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="openRemove">Убрать задачу из завтра</button></div></div>';
+
+    var tm = new Date(Date.now() + 864e5);
+    var tPlan = sorted(buildPlan(state.tomorrow.removed, state.tomorrow.buffer));
+    var removedCount = state.tomorrow.removed.length;
+    h += '<div class="section-title"><span>План на завтра · ' + esc(dateLabel(tm)) + '</span></div>';
+    if (tPlan.length) {
+      h += '<div class="card glass plan-mini">' + tPlan.map(function (t) {
+        return '<div class="mini"><span class="mini-time">' + fmt(t.start) + '–' + fmt(t.end) + '</span><span class="mini-title">' + esc(t.title) + '</span></div>';
+      }).join('') + '</div>';
+    } else {
+      h += '<div class="empty">Завтра задач нет.</div>';
+    }
+    var notes = [];
+    if (state.tomorrow.buffer) notes.push('К домашнему заданию и подготовке добавлено по 15 минут.');
+    if (removedCount) notes.push('Убрано задач: ' + removedCount + '.');
+    if (notes.length) h += '<p class="note">' + esc(notes.join(' ')) + (removedCount ? ' <button type="button" class="btn btn-link" data-act="restoreAll">Вернуть все</button>' : '') + '</p>';
+
+    /* напоминания */
+    var school = tasks.filter(function (t) { return t.cat === 'school'; })[0];
+    var morning = 'Подъём в ' + fmt(s.wake) + '. На сон отведено ' + String(s.sleep).replace('.', ',') + ' ч.';
+    if (school) morning += ' Выходи в ' + fmt(school.start - s.travel) + ', чтобы не опоздать.';
+    h += '<div class="section-title"><span>Напоминания</span></div>';
+    h += '<div class="card glass notif"><div class="notif-ic">' + I('moon') + '</div><div class="notif-body"><div class="notif-head"><b>Вечернее напоминание</b><span class="notif-time">в ' + fmt(bed - 30) + '</span></div>' +
+      '<p>Через 30 минут отбой (' + fmt(bed) + '). Собери сумку сейчас, утром поспишь на 10 минут дольше.</p></div></div>';
+    h += '<div class="card glass notif morning"><div class="notif-ic">' + I('sun') + '</div><div class="notif-body"><div class="notif-head"><b>Утреннее напоминание</b><span class="notif-time">в ' + fmt(s.wake) + '</span></div>' +
+      '<p>' + esc(morning) + '</p></div></div>';
+    h += '<p class="note">Время считается из настроек. Это веб-версия: на телефон напоминания она пока не отправляет.</p>';
+
+    h += '<p class="credit"><button type="button" data-act="credit"><span class="spark">' + I('spark') + '</span>Сделано вместе с Claude</button></p>';
+    return h;
+  }
+
+  /* ---------- знакомство ---------- */
+  function readProfile() {
+    function g(id) {
+      var el = document.getElementById(id);
+      return el ? el.value.trim() : '';
+    }
+    var name = g('pf-name'), nick = g('pf-nick').replace(/^@/, '');
+    var age = parseInt(g('pf-age'), 10);
+    if (!name) return { err: 'Напиши своё имя.' };
+    if (!/^[A-Za-zА-Яа-яЁё0-9_.\-]{3,20}$/.test(nick)) return { err: 'Ник: от 3 до 20 символов, буквы, цифры, точка, дефис или подчёркивание, без пробелов.' };
+    if (!(age >= 5 && age <= 99)) return { err: 'Возраст должен быть от 5 до 99.' };
+    var out = { p: { name: name.slice(0, 30), nick: nick, age: age } };
+    var wakeEl = document.getElementById('pf-wake');
+    var sleepEl = document.getElementById('pf-sleep');
+    if (wakeEl && sleepEl) {
+      var wake = toMin(wakeEl.value);
+      var sleep = parseFloat(sleepEl.value);
+      if (!wakeEl.value) return { err: 'Укажи время подъёма.' };
+      if (!(sleep >= 6 && sleep <= 12)) return { err: 'Сон: выбери от 6 до 12 часов.' };
+      out.regime = { wake: wake, sleep: sleep };
+    }
+    return out;
+  }
+  function profileFields(p, opts) {
+    p = p || {};
+    opts = opts || {};
+    function v(x) { return x === undefined || x === null ? '' : esc(x); }
+    var h = '<div class="field"><label for="pf-name">Имя</label><input class="input" id="pf-name" type="text" maxlength="30" autocomplete="given-name" value="' + v(p.name) + '" placeholder="Как тебя зовут"></div>' +
+      '<div class="field"><label for="pf-nick">Ник</label><input class="input" id="pf-nick" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + v(p.nick) + '" placeholder="например, alex_09"></div>' +
+      '<div class="field"><label for="pf-age">Возраст</label><input class="input" id="pf-age" type="text" inputmode="numeric" maxlength="2" value="' + v(p.age) + '" placeholder="например, 15"></div>';
+    if (opts.regime) {
+      var wake = state.settings.wake || 420;
+      var sleep = state.settings.sleep || 8;
+      var sleepOpts = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11].map(function (x) {
+        return '<option value="' + x + '"' + (x === sleep ? ' selected' : '') + '>' + String(x).replace('.', ',') + ' ч</option>';
+      }).join('');
+      h += '<div class="field"><label for="pf-wake">Подъём</label><input class="input" id="pf-wake" type="time" value="' + fmt(wake) + '"></div>' +
+        '<div class="field"><label for="pf-sleep">Сколько нужно сна</label><select class="input" id="pf-sleep">' + sleepOpts + '</select><p class="note" style="margin:4px 0 0">От этого считается отбой. Потом всё можно поменять в настройках.</p></div>';
+    }
+    return h;
+  }
+  function viewRegister() {
+    return '<div class="reg"><h1>Давай познакомимся</h1>' +
+      '<p class="lead">Имя, возраст и режим сна: чтобы план и отбой были под тебя. Рост и вес не спрашиваем. Данные хранятся в этом браузере.</p>' +
+      '<div class="reg-card glass">' + profileFields(null, { regime: true }) +
+      '<div class="err" id="form-err" role="alert"></div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-act="register">Создать профиль</button>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="pickFile" style="margin-top:8px">' + I('up') + 'У меня есть файл с данными</button></div>' +
+      '<p class="note">Новый телефон или браузер? Загрузи файл, который ты скачивал раньше: прогресс вернётся.</p></div>';
+  }
+  function storageNote() {
+    return 'Прогресс сохраняется только в этом браузере. Если очистить данные браузера или открыть ссылку на другом устройстве, он не сохранится. Чтобы перенести его, скачай файл в разделе «Мои данные». Облачное сохранение между устройствами работает только внутри Claude.';
+  }
+
+  /* ---------- шторки ---------- */
+  function findTask(id) { return state.tasks.find(function (t) { return t.id === id; }); }
+  function closeBtn() { return '<button type="button" class="btn btn-ghost btn-block" data-act="closeSheet">Отмена</button>'; }
+
+  function settingsSheet() {
+    var s = state.settings, bed = bedtime(), pr = state.profile;
+    var prov = s.aiProvider || 'none', key = getApiKey();
+    var sleepOpts = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map(function (v) { return '<option value="' + v + '"' + (v === s.sleep ? ' selected' : '') + '>' + String(v).replace('.', ',') + ' ч</option>'; }).join('');
+    var travelOpts = [5, 10, 15, 20, 25, 30, 40, 50, 60].map(function (v) { return '<option value="' + v + '"' + (v === s.travel ? ' selected' : '') + '>' + v + ' мин</option>'; }).join('');
+    var provOpts = [['none', 'Выкл'], ['groq', 'Groq'], ['openai', 'OpenAI'], ['deepseek', 'DeepSeek'], ['gemini', 'Google Gemini']].map(function (x) {
+      return '<option value="' + x[0] + '"' + (prov === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+    }).join('');
+    var d = ui.exportDays;
+    var h = '<h2>Настройки</h2>' +
+      '<div class="me" style="margin-top:10px"><div class="avatar big">' + esc(pr.name.charAt(0).toUpperCase()) + '</div><div style="min-width:0;flex:1"><b>' + esc(pr.name) + '</b><small>@' + esc(pr.nick) + ' · ' + pr.age + ' ' + plural(pr.age, ['год', 'года', 'лет']) + '</small></div>' +
+      '<button type="button" class="btn btn-ghost" data-act="openProfile">Изменить</button></div>';
+
+    h += '<div class="set-group"><div class="set-title">Режим</div><div class="set-card">' +
+      '<div class="row"><span class="row-ic">' + I('sun') + '</span><label class="row-label" for="set-wake">Подъём<small>утреннее напоминание придёт в это время</small></label><input class="input" id="set-wake" type="time" data-set="wake" value="' + fmt(s.wake) + '"></div>' +
+      '<div class="row"><span class="row-ic">' + I('bed') + '</span><label class="row-label" for="set-sleep">Сколько нужно сна' + sleepHint() + '</label><select class="input" id="set-sleep" data-set="sleep">' + sleepOpts + '</select></div>' +
+      '<div class="row"><span class="row-ic">' + I('next') + '</span><label class="row-label" for="set-travel">Дорога до школы</label><select class="input" id="set-travel" data-set="travel">' + travelOpts + '</select></div>' +
+      '<div class="row"><span class="row-ic">' + I('plan') + '</span><label class="row-label" for="set-school-start">Начало уроков</label><input class="input" id="set-school-start" type="time" data-set="schoolStart" value="' + fmt(s.schoolStart) + '"></div>' +
+      '<div class="row"><span class="row-ic">' + I('plan') + '</span><label class="row-label" for="set-school-end">Конец уроков</label><input class="input" id="set-school-end" type="time" data-set="schoolEnd" value="' + fmt(s.schoolEnd) + '"></div>' +
+      '<div class="row"><span class="row-ic">' + I('moon') + '</span><div class="row-label">Отбой<small>вечернее напоминание в ' + fmt(bed - 30) + '</small></div><b class="row-val">' + fmt(bed) + '</b></div></div></div>';
+
+    h += '<div class="set-group"><div class="set-title">Звук</div><div class="set-card"><div class="row"><span class="row-ic">' + I('sound') + '</span><div class="row-label" id="snd-l">Звуки и вибрация<small>тихие сигналы при нажатиях</small></div>' +
+      '<button type="button" class="switch" role="switch" aria-checked="' + (s.sound !== false) + '" aria-labelledby="snd-l" data-act="toggleSound"></button></div></div></div>';
+
+    h += '<div class="set-group"><div class="set-title">Мои данные</div><div class="set-card"><div class="row wrap" style="display:block">' +
+      '<div class="row-label" style="margin-bottom:10px">Скачать прогресс<small>Файл с профилем, настройками, сегодняшним планом и историей за выбранный период</small></div>' +
+      '<div class="seg" role="group" aria-label="Период">' +
+      [[7, '7 дней'], [30, '30 дней'], [0, 'Всё']].map(function (x) { return '<button type="button" data-act="expDays" data-d="' + x[0] + '" aria-pressed="' + (d === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-act="doExport">' + I('down') + 'Скачать мои данные</button></div>' +
+      '<div class="row" style="display:block"><div class="row-label" style="margin-bottom:10px">Загрузить из файла<small>Для нового телефона или после очистки браузера. История объединится с текущей</small></div>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="pickFile">' + I('up') + 'Выбрать файл</button></div></div>' +
+      '<p class="note">API-ключ в файл не попадает: его надёжнее вводить заново на каждом устройстве. ' + esc(storageNote()) + '</p></div>';
+
+    h += '<div class="set-group"><div class="set-title">Свой ИИ</div><div class="set-card">' +
+      '<div class="row"><span class="row-ic">' + I('spark') + '</span><label class="row-label" for="set-ai-provider">Модель / сервис</label><select class="input" id="set-ai-provider" data-set="aiProvider" style="max-width:55%">' + provOpts + '</select></div>' +
+      (prov !== 'none' ? (
+        '<div class="row wrap"><label class="row-label" for="set-api-key" style="flex:1 1 100%">API-ключ<small>Хранится только на этом устройстве. Не отправляй его никому.</small></label>' +
+        '<input class="input full" id="set-api-key" type="password" autocomplete="off" placeholder="' + (key ? '•••••••• (сохранён)' : 'вставь ключ') + '"></div>' +
+        '<div class="row wrap"><label class="row-label" for="set-ai-model" style="flex:1 1 100%">Модель (необязательно)<small>Пусто = модель по умолчанию для сервиса</small></label>' +
+        '<input class="input full" id="set-ai-model" type="text" data-set="aiModel" value="' + esc(s.aiModel || '') + '" placeholder="например llama-3.3-70b-versatile"></div>' +
+        '<div class="row" style="gap:8px"><button type="button" class="btn btn-primary" data-act="saveApiKey" style="flex:1">Сохранить ключ</button>' +
+        (key ? '<button type="button" class="btn btn-ghost" data-act="clearApiKey" style="flex:1">Удалить ключ</button>' : '') + '</div>'
+      ) : '<p class="note" style="padding:12px 14px;margin:0">Без ключа план собирается локально. Внутри Claude может работать встроенный ИИ. Чтобы умный ИИ был в браузере, выбери сервис и вставь свой API-ключ.</p>') +
+      '</div></div>';
+
+    h += '<div class="set-group"><div class="set-title">Помощь</div><div class="set-card"><div class="row"><span class="row-ic">' + I('help') + '</span><div class="row-label">Гид по приложению<small>Короткая подсказка из пяти шагов</small></div>' +
+      '<button type="button" class="btn btn-ghost" data-act="openGuide">Показать</button></div></div></div>';
+
+    h += '<div class="set-group"><div class="set-title">Скоро</div><div class="set-card">' +
+      '<div class="row"><span class="row-ic">' + I('health') + '</span><div class="row-label">Apple Health, Google Fit</div><span class="pill">Скоро</span></div>' +
+      '<div class="row"><span class="row-ic">' + I('plan') + '</span><div class="row-label">Дневник.ру, Моя школа</div><span class="pill">Скоро</span></div></div></div>';
+
+    h += '<div class="set-group"><div class="pro-card"><div class="pro-badge">Скоро</div>' +
+      '<h2 style="font-size:18px">НеОпоздай Pro</h2>' +
+      '<p class="sub" style="margin:6px 0 0">Базово приложение бесплатное. Pro — для тех, кому нужен умный разбор и спокойствие родителей.</p>' +
+      '<ul class="pro-list"><li>Умный ИИ без своего API-ключа</li><li>Разбор: почему снова опоздал</li><li>История дней и привычек сна</li><li>Режим родителя: план ребёнка по ссылке</li></ul>' +
+      '<p class="pro-price">Ориентир: ~149 ₽/мес или ~999 ₽/год · оплату пока не берём</p>' +
+      '<button type="button" class="btn btn-primary btn-block" data-act="proInterest" style="margin-top:12px">' + (s.proInterest ? 'Ты в списке — спасибо' : 'Хочу Pro, когда запустите') + '</button></div></div>';
+
+    h += '<div class="set-group"><div class="set-title">Осторожно</div><div class="set-card pad" style="display:grid;gap:8px">' +
+      '<button type="button" class="btn btn-ghost btn-block" data-act="openReset">Начать день заново</button>' +
+      '<button type="button" class="btn btn-danger btn-block" data-act="openLogout">Удалить профиль</button></div></div>' +
+      '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:16px">Готово</button>';
+    return h;
+  }
+
+  function guideSheet() {
+    var i = ui.sheet.step, g = GUIDE[i], last = i === GUIDE.length - 1;
+    return '<div class="guide"><div class="guide-art" aria-hidden="true">' + g.art + '</div><h2>' + esc(g.title) + '</h2><p class="sub">' + esc(g.text) + '</p>' +
+      '<div class="guide-dots" aria-label="Шаг ' + (i + 1) + ' из ' + GUIDE.length + '">' + GUIDE.map(function (_, k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
+      '<div class="guide-row">' + (i > 0 ? '<button type="button" class="btn btn-ghost" data-act="guidePrev">Назад</button>' : '<button type="button" class="btn btn-ghost" data-act="guideSkip">Пропустить</button>') +
+      '<button type="button" class="btn btn-primary" data-act="' + (last ? 'guideSkip' : 'guideNext') + '">' + (last ? 'Поехали!' : 'Дальше') + '</button></div></div>';
+  }
+
+  function sheetHtml() {
+    var sh = ui.sheet;
+    if (!sh) return '';
+    var body = '';
+    var t = sh.id ? findTask(sh.id) : null;
+
+    if (sh.type === 'settings') {
+      body = settingsSheet();
+    } else if (sh.type === 'guide') {
+      body = guideSheet();
+    } else if (sh.type === 'import' && ui.importData) {
+      var inf = ui.importData.info;
+      body = '<h2>Загрузить данные?</h2><p class="sub">Профиль «' + esc(inf.name) + '» (@' + esc(inf.nick) + '). Дней в истории: ' + inf.days + (inf.date ? '. Файл от ' + esc(inf.date) : '') + '.</p>' +
+        (state.profile ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>Профиль, настройки и сегодняшний план на этом устройстве будут заменены данными из файла. История дней объединится.</div></div>' : '') +
+        '<button type="button" class="btn btn-primary btn-block" data-act="doImport" style="margin-bottom:8px">Да, загрузить</button>' + closeBtn();
+    } else if (sh.type === 'exam' && t) {
+      var active = exam && exam.id === t.id;
+      body = '<h2>Режим экзамена</h2><p class="sub">' + esc(t.title) + '</p>';
+      if (!active) {
+        body += '<div class="field"><label for="exam-minutes">Продолжительность (минуты)</label><input class="input" id="exam-minutes" type="number" min="1" max="300" value="' + Math.max(1,Math.min(300,dur(t))) + '"></div><div class="err" id="exam-error"></div><button type="button" class="btn btn-primary btn-block" data-act="startExam" data-id="' + esc(t.id) + '">Начать экзамен</button>';
+      } else {
+        body += '<div style="text-align:center;padding:24px 0"><div class="sub">Осталось времени</div><div id="exam-clock" role="timer" style="font-size:clamp(42px,12vw,72px);font-weight:700;font-variant-numeric:tabular-nums">' + examClock() + '</div></div>' +
+          (remainingExam() > 0 ? '<button type="button" class="btn btn-ghost btn-block" data-act="pauseExam">' + (exam.endAt ? 'Пауза' : 'Продолжить') + '</button>' : '<p class="sub">Время вышло. Заверши экзамен.</p>') +
+          '<button type="button" class="btn btn-primary btn-block" style="margin-top:8px" data-act="finishExam" data-id="' + esc(t.id) + '">Завершить экзамен</button><button type="button" class="btn btn-ghost btn-block" data-act="cancelExam">Сбросить таймер</button>';
+      }
+      body += closeBtn();
+    } else if (sh.type === 'done' && t) {
+      var d = dur(t);
+      var opts = [0, 10, 20, 30].filter(function (x) { return x === 0 || x <= d - 10; });
+      body = '<h2>Задача выполнена?</h2><p class="sub">«' + esc(t.title) + '». Закончил вовремя, раньше или позже?</p>' +
+        opts.map(function (x) {
+          return '<button type="button" class="opt" data-act="finish" data-id="' + esc(t.id) + '" data-freed="' + x + '">' + I(x ? 'clock' : 'check') + (x ? 'Закончил на ' + x + ' минут раньше' : 'Закончил вовремя') + '</button>';
+        }).join('') + [10, 20, 30].map(function (m) {
+          return '<button type="button" class="opt" data-act="finishLate" data-id="' + esc(t.id) + '" data-m="' + m + '">' + I('clock') + 'Закончил на ' + m + ' минут позже</button>';
+        }).join('') + closeBtn();
+    } else if (sh.type === 'freed') {
+      var next = sorted(state.tasks).filter(function (x) { return x.status !== 'done' && x.start >= sh.slotEnd; })[0];
+      body = '<h2>Освободилось ' + sh.freed + ' ' + plural(sh.freed, ['минута', 'минуты', 'минут']) + '</h2><p class="sub">' + fmt(sh.slotStart) + '–' + fmt(sh.slotEnd) + '. Чем занять?</p>' +
+        '<button type="button" class="opt" data-act="freedRest">' + I('bed') + 'Отдохнуть</button>' +
+        (next ? '<button type="button" class="opt" data-act="freedNext" data-id="' + esc(next.id) + '">' + I('next') + 'Следующая задача<small style="color:var(--muted);margin-left:auto">в ' + fmt(sh.slotStart) + '</small></button>' : '') +
+        '<button type="button" class="opt" data-act="freedCustom">' + I('pen') + 'Своё</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-act="closeSheet">Оставить свободным</button>';
+    } else if (sh.type === 'custom') {
+      body = '<h2>Чем займёшься?</h2><p class="sub">' + fmt(sh.slotStart) + '–' + fmt(sh.slotEnd) + '</p>' +
+        '<div class="field"><label for="custom-title">Название</label><input class="input" id="custom-title" type="text" maxlength="60" autocomplete="off" placeholder="Например, почитать"></div>' +
+        '<div class="err" id="sheet-err"></div><button type="button" class="btn btn-primary btn-block" data-act="customSave" style="margin-bottom:8px">Добавить</button>' + closeBtn();
+    } else if (sh.type === 'more' && t) {
+      body = '<h2>На сколько?</h2><p class="sub">«' + esc(t.title) + '» закончится в ' + fmt(t.end) + '. Продлить:</p>' +
+        [15, 30, 45].map(function (m) { return '<button type="button" class="opt" data-act="pickMore" data-id="' + esc(t.id) + '" data-m="' + m + '">' + I('clock') + m + ' минут</button>'; }).join('') + closeBtn();
+    } else if (sh.type === 'confirm' && t) {
+      var after = planShift(state.tasks, t.id, sh.m);
+      var changes = after.filter(function (a) {
+        var o = findTask(a.id);
+        return o && (o.start !== a.start || o.end !== a.end);
+      });
+      var warn = pastBed(after);
+      body = '<h2>«' + esc(t.title) + '» продлится до ' + fmt(t.end + sh.m) + '</h2><p class="sub">Сдвигаются:</p><div class="diff">' +
+        changes.map(function (a) {
+          var o = findTask(a.id);
+          return '<div class="diff-row"><b>' + esc(a.title) + '</b><span>' + fmt(o.start) + '–' + fmt(o.end) + ' → ' + fmt(a.start) + '–' + fmt(a.end) + '</span></div>';
+        }).join('') + '</div>' +
+        (warn ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>После этого «' + esc(warn.title) + '» закончится в ' + fmt(warn.end) + ', позже отбоя (' + fmt(bedtime()) + ').</div></div>' : '') +
+        '<button type="button" class="btn btn-primary btn-block" data-act="confirmShift" data-id="' + esc(t.id) + '" data-m="' + sh.m + '" style="margin-bottom:8px">Да, сдвинуть</button>' + closeBtn();
+    } else if (sh.type === 'add') {
+      body = '<h2>Новая задача</h2><p class="sub">Появится в плане на сегодня.</p>' +
+        '<div class="field"><label for="add-title">Название</label><input class="input" id="add-title" type="text" maxlength="60" autocomplete="off" placeholder="Например, физика, параграф 12"></div>' +
+        '<div class="two"><div class="field"><label for="add-start">Начало</label><input class="input" id="add-start" type="time" value="' + fmt(Math.min(1380, Math.max(sh.start || 0, 0))) + '"></div>' +
+        '<div class="field"><label for="add-end">Конец</label><input class="input" id="add-end" type="time" value="' + fmt(Math.min(1439, (sh.start || 0) + 45)) + '"></div></div>' +
+        '<div class="field"><label for="add-cat">Тип</label><select class="input" id="add-cat"><option value="homework">Домашнее задание</option><option value="exam">Экзамены</option><option value="rest">Отдых</option><option value="other">Другое</option></select></div>' +
+        '<div class="err" id="sheet-err"></div><button type="button" class="btn btn-primary btn-block" data-act="addSave" style="margin-bottom:8px">Добавить в план</button>' + closeBtn();
+    } else if (sh.type === 'remove') {
+      var avail = TEMPLATE.filter(function (x) { return x.cat !== 'school' && state.tomorrow.removed.indexOf(x.id) < 0; });
+      body = '<h2>Что убрать из завтра?</h2><p class="sub">Выбранная задача не попадёт в план на завтра.</p>' +
+        (avail.length ? avail.map(function (x) { return '<button type="button" class="opt" data-act="removeTomorrow" data-id="' + esc(x.id) + '">' + I('trash') + esc(x.title) + '</button>'; }).join('') : '<p class="sub">Убирать больше нечего.</p>') + closeBtn();
+    } else if (sh.type === 'aiPlan' && ai.result) {
+      var r = ai.result;
+      var keep = state.tasks.filter(function (x) { return x.status !== 'done'; });
+      var confAdd = r.tasks.filter(function (n) { return keep.some(function (o) { return n.start < o.end && o.start < n.end; }); }).length;
+      var lateAi = pastBed(r.tasks.map(function (n) { return { title: n.title, start: n.start, end: n.end, status: 'pending' }; }));
+      body = '<h2>Вот план на сегодня</h2><p class="sub">' + esc(r.note || 'Проверь время и добавь в план.') + '</p><div class="diff">' +
+        r.tasks.map(function (n) { return '<div class="diff-row"><b>' + esc(n.title) + '</b><span>' + fmt(n.start) + '–' + fmt(n.end) + '</span></div>'; }).join('') + '</div>' +
+        (confAdd ? '<div class="banner" style="margin:0 0 12px">' + I('warn') + '<div>' + confAdd + ' из них пересекаются с задачами, которые уже есть в плане. Если выберешь «Добавить к плану», проверь время.</div></div>' : '') +
+        (lateAi ? '<div class="banner" style="margin:0 0 12px">' + I('warn') + '<div>«' + esc(lateAi.title) + '» заканчивается в ' + fmt(lateAi.end) + ', позже отбоя (' + fmt(bedtime()) + ').</div></div>' : '') +
+        '<button type="button" class="btn btn-primary btn-block" data-act="aiApply" data-mode="add" style="margin-bottom:8px">Добавить к плану</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-act="aiApply" data-mode="replace" style="margin-bottom:8px">Заменить мои задачи (уроки и выполненное останутся)</button>' + closeBtn();
+    } else if (sh.type === 'profile') {
+      body = '<h2>Твои данные</h2><p class="sub">Эти данные видны только тебе.</p>' + profileFields(state.profile) +
+        '<div class="err" id="form-err" role="alert"></div><button type="button" class="btn btn-primary btn-block" data-act="saveProfile" style="margin-bottom:8px">Сохранить</button>' + closeBtn();
+    } else if (sh.type === 'logout') {
+      body = '<h2>Удалить профиль?</h2><p class="sub">Профиль, задачи, история и настройки будут удалены с этого устройства без возможности вернуть. Если хочешь сохранить прогресс, сначала скачай файл в настройках.</p>' +
+        '<button type="button" class="btn btn-primary btn-block" data-act="doLogout" style="margin-bottom:8px">Да, удалить всё</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" data-act="openSettings" style="margin-bottom:8px">Сначала скачать данные</button>' + closeBtn();
+    } else if (sh.type === 'reset') {
+      body = '<h2>Начать день заново?</h2><p class="sub">Задачи вернутся к исходному плану, добавленные тобой пропадут. Настройки и история останутся.</p>' +
+        '<button type="button" class="btn btn-primary btn-block" data-act="doReset" style="margin-bottom:8px">Да, начать заново</button>' + closeBtn();
+    } else {
+      return '';
+    }
+    return '<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true">' + body + '</div></div>';
+  }
+
+  /* ---------- отрисовка ---------- */
+  function autosize() {
+    var ta = document.getElementById('ai-text');
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
+  }
+  function renderMain() {
+    var reg = !state.profile;
+    var who = document.getElementById('who');
+    var main = document.getElementById('main');
+    FX.setEnabled(state.settings.sound !== false);
+    document.getElementById('fab').hidden = reg || !!ui.sheet;
+    if (reg) who.hidden = true;
+    else {
+      who.hidden = false;
+      who.innerHTML = '<i class="avatar">' + esc(state.profile.name.charAt(0).toUpperCase()) + '</i><span>@' + esc(state.profile.nick) + '</span>';
+    }
+    main.className = ui.enter ? 'enter' : '';
+    main.innerHTML = reg ? viewRegister() : viewHome();
+    ui.enter = false;
+    var fg = main.querySelector('.ring-fg');
+    if (fg && ui.ringPct !== ui.nextPct) {
+      var target = (RING * (1 - ui.nextPct / 100)).toFixed(1);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { fg.style.strokeDashoffset = target; }); });
+    }
+    ui.ringPct = ui.nextPct;
+    ui.pop = null;
+    autosize();
+  }
+  function renderSheet() {
+    var host = document.getElementById('sheet');
+    var old = host.querySelector('.sheet');
+    var top = old ? old.scrollTop : 0;
+    var type = ui.sheet ? ui.sheet.type : '';
+    var same = host.dataset.type === type && !!old;
+    host.innerHTML = sheetHtml();
+    host.dataset.type = host.querySelector('.sheet') ? type : '';
+    var sh = host.querySelector('.sheet');
+    if (sh && same) {
+      /* та же шторка перерисована (например, сменили настройку): без повторной анимации появления */
+      sh.style.animation = 'none';
+      host.querySelector('.scrim').style.animation = 'none';
+      sh.scrollTop = top;
+    }
+    document.getElementById('fab').hidden = !state.profile || !!ui.sheet;
+    if (sh && !same) {
+      /* новая шторка: фокус внутрь (в поле ввода или на саму шторку), чтобы клавиатура работала с ней */
+      var f = /^(add|custom|profile)$/.test(ui.sheet.type) ? host.querySelector('input[type="text"]') : null;
+      if (!f) { sh.setAttribute('tabindex', '-1'); f = sh; }
+      f.focus({ preventScroll: true });
+    }
+  }
+  function render() { renderMain(); renderSheet(); }
+
+  /* ---------- файл с данными ---------- */
+  function downloadExport() {
+    var payload = NP.exportData(ui.exportDays);
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'neopozdai-' + NP.dayKey(new Date()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+  function handleFile(input) {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { input.value = ''; FX.play('warn'); toast('Файл слишком большой для НеОпоздай.', false); return; }
+    f.text().then(function (text) {
+      input.value = '';
+      var r = NP.parseImport(text);
+      if (!r.ok) { FX.play('warn'); toast(r.error, false); return; }
+      ui.importData = r;
+      ui.sheet = { type: 'import' };
+      FX.play('open');
+      render();
+    }).catch(function () { input.value = ''; FX.play('warn'); toast('Не получилось прочитать файл.', false); });
+  }
+
+  /* ---------- действия ---------- */
+  /* какой звук играет на какую кнопку; остальные кнопки играют короткий «тап», проверяемые формы звучат сами */
+  var SOUND = {
+    openSettings: 'open', openDone: 'open', openMore: 'open', openAdd: 'open', openRemove: 'open', openProfile: 'open', openGuide: 'open', openReset: 'open', openLogout: 'open',
+    finish: 'done', undone: 'undo', undo: 'undo', del: 'warn', confirmShift: 'shift',
+    aiApply: 'add', freedRest: 'add', freedNext: 'add', doLogout: 'warn', doReset: 'warn',
+    register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null, guideSkip: null
+  };
+  var A = {
+    openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
+    closeSheet: function () { ui.sheet = null; render(); },
+    scrim: function (d, el, e) { if (e.target === el) { ui.sheet = null; render(); } },
+
+    openExam: function (d) { examTick(); var t = findTask(d.id); if (!t || t.cat !== 'exam' || t.status === 'done') return; if (exam && exam.id !== d.id) { toast('Сначала заверши текущий экзамен', false); return; } ui.sheet = {type:'exam',id:d.id}; render(); },
+    startExam: function (d) { var t = findTask(d.id), m = Number(document.getElementById('exam-minutes').value); if (exam || !t || t.cat !== 'exam' || t.status === 'done') return; if (!Number.isInteger(m) || m < 1 || m > 300) { document.getElementById('exam-error').textContent = 'Укажи от 1 до 300 минут'; return; } exam = {id:d.id,date:state.date,remaining:m*60,endAt:Date.now()+m*60000}; persistExam(); renderSheet(); },
+    pauseExam: function () { if (!exam || !remainingExam()) return; if (exam.endAt) { exam.remaining = remainingExam(); exam.endAt = 0; } else { exam.endAt = Date.now()+exam.remaining*1000; } persistExam(); renderSheet(); },
+    cancelExam: function () { if (!exam || !window.confirm('Сбросить таймер экзамена?')) return; exam = null; persistExam(); renderSheet(); },
+    finishExam: function (d) { if (!exam || exam.id !== d.id) return; ui.sheet = {type:'done',id:d.id}; render(); },
+    openDone: function (d) { ui.sheet = { type: 'done', id: d.id }; render(); },
+    finish: function (d) {
+      var freed = +d.freed, slot = null;
+      /* закрываем шторку до перерисовки: карточка перерисуется один раз и «хлопок» не прервётся */
+      ui.pop = d.id; ui.sheet = null;
+      mutate(function () {
+        var t = findTask(d.id); if (!t) return;
+        t.status = 'done';
+        if (exam && exam.id === t.id) { exam = null; persistExam(); }
+        if (freed > 0) { slot = { slotEnd: t.end, slotStart: t.end - freed }; t.end -= freed; }
+      }, null);
+      FX.haptic(18);
+      if (slot) { ui.sheet = { type: 'freed', freed: freed, slotStart: slot.slotStart, slotEnd: slot.slotEnd }; renderSheet(); }
+      else {
+        toast('Задача выполнена', true);
+        var all = state.tasks.length && state.tasks.every(function (t) { return t.status === 'done'; });
+        if (all) setTimeout(function () { FX.play('cheer'); }, 450);
+      }
+    },
+    finishLate: function (d) {
+      var m = Number(d.m), t = findTask(d.id);
+      if (!t || t.status === 'done' || [10, 20, 30].indexOf(m) < 0) return;
+      var after = planShift(state.tasks, d.id, m);
+      if (after.some(function (x) { return x.end > 2880; })) { toast('Слишком большой сдвиг расписания', false); return; }
+      var warning = pastBed(after);
+      if (!window.confirm('Завершить задачу на ' + m + ' мин позже и сдвинуть пересекающиеся задачи?' + (warning ? '\nВнимание: план выходит за время отбоя.' : ''))) return;
+      ui.pop = d.id; ui.sheet = null;
+      mutate(function () {
+        state.tasks = after;
+        var finished = findTask(d.id);
+        if (finished) finished.status = 'done';
+        if (exam && exam.id === d.id) { exam = null; persistExam(); }
+      }, null);
+      FX.play('done'); FX.haptic(18);
+      toast('Задача выполнена на ' + m + ' мин позже', true);
+    },
+    freedRest: function () {
+      var sh = ui.sheet;
+      mutate(function () { state.tasks.push({ id: 'u' + Date.now(), title: 'Отдых', start: sh.slotStart, end: sh.slotEnd, cat: 'rest', status: 'pending', shiftedBy: 0 }); }, null);
+      ui.sheet = null; render(); toast('Добавлен отдых в ' + fmt(sh.slotStart), true);
+    },
+    freedNext: function (d) {
+      var sh = ui.sheet, title = '';
+      mutate(function () {
+        var n = findTask(d.id); if (!n) return;
+        var len = dur(n); n.start = sh.slotStart; n.end = sh.slotStart + len; title = n.title;
+      }, null);
+      ui.sheet = null; render(); toast('«' + title + '» теперь в ' + fmt(sh.slotStart), true);
+    },
+    freedCustom: function () { ui.sheet = { type: 'custom', slotStart: ui.sheet.slotStart, slotEnd: ui.sheet.slotEnd }; render(); },
+    customSave: function () {
+      var v = document.getElementById('custom-title').value.trim();
+      if (!v) { FX.play('warn'); document.getElementById('sheet-err').textContent = 'Напиши название.'; return; }
+      var sh = ui.sheet;
+      FX.play('add');
+      mutate(function () { state.tasks.push({ id: 'u' + Date.now(), title: v, start: sh.slotStart, end: sh.slotEnd, cat: 'other', status: 'pending', shiftedBy: 0 }); }, null);
+      ui.sheet = null; render(); toast('Добавлено: ' + v, true);
+    },
+
+    openMore: function (d) { ui.sheet = { type: 'more', id: d.id }; render(); },
+    pickMore: function (d) { ui.sheet = { type: 'confirm', id: d.id, m: +d.m }; render(); },
+    confirmShift: function (d) {
+      mutate(function () { state.tasks = planShift(state.tasks, d.id, +d.m); }, null);
+      ui.sheet = null; render(); toast('Задачи сдвинуты', true);
+    },
+
+    undone: function (d) { mutate(function () { var t = findTask(d.id); if (t) t.status = 'pending'; }, null); },
+    undo: undo,
+    del: function (d) {
+      var title = '';
+      mutate(function () { var t = findTask(d.id); title = t ? t.title : ''; state.tasks = state.tasks.filter(function (x) { return x.id !== d.id; }); }, null);
+      toast('Удалено: ' + title, true);
+    },
+
+    openAdd: function () {
+      var last = sorted(state.tasks).filter(function (t) { return t.status !== 'done'; }).pop();
+      var start = Math.max(nowMin(), last ? last.end : 0);
+      start = Math.ceil(start / 5) * 5;
+      ui.sheet = { type: 'add', start: start }; render();
+    },
+    addSave: function () {
+      var title = document.getElementById('add-title').value.trim();
+      var s = document.getElementById('add-start').value, e = document.getElementById('add-end').value;
+      var err = document.getElementById('sheet-err');
+      if (!title) { FX.play('warn'); err.textContent = 'Напиши название задачи.'; return; }
+      if (!s || !e) { FX.play('warn'); err.textContent = 'Укажи время начала и конца.'; return; }
+      if (toMin(e) <= toMin(s)) { FX.play('warn'); err.textContent = 'Конец должен быть позже начала.'; return; }
+      var cat = document.getElementById('add-cat').value;
+      FX.play('add');
+      mutate(function () { state.tasks.push({ id: 'u' + Date.now(), title: title, start: toMin(s), end: toMin(e), cat: cat, status: 'pending', shiftedBy: 0 }); }, null);
+      ui.sheet = null; render(); toast('Добавлено: ' + title, true);
+    },
+
+    fatigue: function (d) { mutate(function () { state.fatigue = (state.fatigue === +d.i) ? null : +d.i; }, null); },
+    buffer: function () { mutate(function () { state.tomorrow.buffer = !state.tomorrow.buffer; }, state.tomorrow.buffer ? 'Запас на завтра убран' : 'Запас на завтра добавлен'); },
+    openRemove: function () { ui.sheet = { type: 'remove' }; render(); },
+    removeTomorrow: function (d) {
+      var name = (TEMPLATE.find(function (x) { return x.id === d.id; }) || {}).title || '';
+      mutate(function () { state.tomorrow.removed.push(d.id); }, null);
+      ui.sheet = null; render(); toast('Убрано из завтра: ' + name, true);
+    },
+    restoreAll: function () { mutate(function () { state.tomorrow.removed = []; }, 'Все задачи возвращены'); },
+
+    aiGo: function () {
+      var ta = document.getElementById('ai-text');
+      if (ta) ai.draft = ta.value;
+      var text = ai.draft.trim();
+      if (ai.busy) return;
+      if (!text) { FX.play('warn'); ai.msg = 'Напиши, что хочешь успеть сегодня.'; render(); return; }
+      FX.play('tap');
+      ai.busy = true; ai.msg = ''; render();
+
+      function showRes(res) {
+        ai.busy = false;
+        if (!res || !res.tasks || !res.tasks.length) {
+          FX.play('warn');
+          ai.msg = (res && res.note) || 'Не получилось составить план. Попробуй описать дела подробнее.';
+          render();
+          return;
+        }
+        ai.result = res;
+        ui.sheet = { type: 'aiPlan' };
+        FX.play('open');
+        render();
+      }
+      function showErr(msg) {
+        ai.busy = false;
+        FX.play('warn');
+        ai.msg = msg || 'Не получилось составить план.';
+        render();
+      }
+      function useLocal() {
+        try {
+          showRes(localPlan(text));
+        } catch (e) {
+          showErr('Ошибка при составлении плана. Попробуй ещё раз.');
+        }
+      }
+
+      /* 1) Claude, если доступен */
+      if (ai.ready && ai.sample) {
+        ai.ctl = new AbortController();
+        ai.sample.json(aiPrompt(text), { signal: ai.ctl.signal, cache: false }).then(function (data) {
+          showRes(aiClean(data));
+        }).catch(function (e) {
+          var err = aiError(e);
+          if (err) { showErr(err); return; }
+          if ((state.settings.aiProvider || 'none') !== 'none' && getApiKey()) {
+            apiPlan(text).then(showRes).catch(function (e2) {
+              showErr('ИИ: ' + (e2 && e2.message ? e2.message : 'ошибка') + '. Пробую локальный план…');
+              setTimeout(useLocal, 400);
+            });
+          } else {
+            useLocal();
+          }
+        });
+        return;
+      }
+
+      /* 2) свой API-ключ */
+      if ((state.settings.aiProvider || 'none') !== 'none' && getApiKey()) {
+        apiPlan(text).then(showRes).catch(function (e) {
+          var m = e && e.message ? e.message : 'ошибка сети';
+          if (m === 'no_api') { useLocal(); return; }
+          if (m === 'bad_json') { showErr('ИИ ответил в неожиданном формате. Попробуй ещё раз или упрости текст.'); return; }
+          showErr('ИИ недоступен: ' + m + '. Можно выключить «Свой ИИ» в настройках, тогда сработает локальный план.');
+        });
+        return;
+      }
+
+      /* 3) локальный разбор */
+      setTimeout(useLocal, 40);
+    },
+    aiStop: function () { if (ai.ctl) ai.ctl.abort(); ai.busy = false; render(); },
+    aiApply: function (d) {
+      var res = ai.result; if (!res) return;
+      mutate(function () {
+        if (d.mode === 'replace') state.tasks = state.tasks.filter(function (t) { return t.status === 'done' || t.cat === 'school'; });
+        res.tasks.forEach(function (t, i) {
+          state.tasks.push({ id: 'u' + Date.now() + '_' + i, title: t.title, start: t.start, end: t.end, cat: t.cat, status: 'pending', shiftedBy: 0 });
+        });
+      }, null);
+      ai.result = null; ai.draft = ''; ui.sheet = null; render(); toast('План обновлён', true);
+    },
+
+    register: function () {
+      var r = readProfile(), err = document.getElementById('form-err');
+      if (r.err) { FX.play('warn'); err.textContent = r.err; return; }
+      state.profile = r.p;
+      if (r.regime) {
+        state.settings.wake = r.regime.wake;
+        state.settings.sleep = r.regime.sleep;
+      }
+      ui.enter = true;
+      if (!state.guideSeen) ui.sheet = { type: 'guide', step: 0 };
+      save(); render(); window.scrollTo(0, 0);
+      FX.play('cheer'); FX.haptic(20);
+      if (!ui.sheet) toast('Привет, ' + r.p.name + '!', false);
+    },
+    proInterest: function () {
+      if (state.settings.proInterest) { toast('Уже в списке', false); return; }
+      state.settings.proInterest = true;
+      save();
+      render();
+      toast('Записали интерес к Pro', false);
+    },
+    saveApiKey: function () {
+      var inp = document.getElementById('set-api-key');
+      var v = inp ? inp.value.trim() : '';
+      if (!v) { FX.play('warn'); toast('Вставь ключ в поле', false); return; }
+      setApiKey(v);
+      FX.play('add');
+      toast('Ключ сохранён на этом устройстве', false);
+      render();
+    },
+    clearApiKey: function () {
+      setApiKey('');
+      toast('Ключ удалён', false);
+      render();
+    },
+    openProfile: function () { ui.sheet = { type: 'profile' }; render(); },
+    saveProfile: function () {
+      var r = readProfile(), err = document.getElementById('form-err');
+      if (r.err) { FX.play('warn'); err.textContent = r.err; return; }
+      state.profile = r.p; ui.sheet = null; save(); render(); FX.play('add'); toast('Данные сохранены', false);
+    },
+    openLogout: function () { ui.sheet = { type: 'logout' }; render(); },
+    doLogout: function () {
+      NP.resetState(); ui = { sheet: null, enter: true, pop: null, ringPct: 0, nextPct: 0, exportDays: 30, importData: null };
+      save(); NP.syncFlush(); render(); window.scrollTo(0, 0);
+    },
+    openReset: function () { ui.sheet = { type: 'reset' }; render(); },
+    doReset: function () {
+      mutate(function () { state.tasks = buildPlan([], false); state.fatigue = null; state.tomorrow = { buffer: false, removed: [] }; }, null);
+      ui.sheet = null; render(); toast('День начат заново', true);
+    },
+
+    toggleSound: function () {
+      state.settings.sound = state.settings.sound === false;
+      FX.setEnabled(state.settings.sound);
+      save(); render();
+      if (state.settings.sound) FX.play('add');
+    },
+    expDays: function (d) { ui.exportDays = +d.d; render(); },
+    doExport: function () {
+      downloadExport();
+      FX.play('add');
+      toast('Файл скачивается. Ищи его в папке «Загрузки».', false);
+    },
+    pickFile: function () { document.getElementById('import-file').click(); },
+    doImport: function () {
+      if (!ui.importData) return;
+      NP.applyImport(ui.importData.data);
+      ui.importData = null; ui.sheet = null; ui.enter = true;
+      render(); window.scrollTo(0, 0);
+      FX.play('cheer'); FX.haptic(20);
+      toast('Данные загружены. С возвращением, ' + state.profile.name + '!', false);
+    },
+
+    openGuide: function () { ui.sheet = { type: 'guide', step: 0 }; render(); },
+    guideNext: function () { ui.sheet.step = Math.min(GUIDE.length - 1, ui.sheet.step + 1); FX.play('tap'); render(); },
+    guidePrev: function () { ui.sheet.step = Math.max(0, ui.sheet.step - 1); FX.play('tap'); render(); },
+    guideSkip: function () {
+      var finished = ui.sheet && ui.sheet.step === GUIDE.length - 1;
+      state.guideSeen = true; save();
+      ui.sheet = null; render();
+      FX.play(finished ? 'cheer' : 'tap');
+    },
+    credit: function () {
+      FX.play('cheer'); FX.haptic(20);
+      toast('Сделано вместе с Claude. Хорошего дня!', false);
+    }
+  };
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act, fn = A[act];
+    if (!fn) return;
+    if (act === 'scrim' && e.target !== el) return;
+    var snd = Object.prototype.hasOwnProperty.call(SOUND, act) ? SOUND[act] : 'tap';
+    if (snd) FX.play(snd);
+    fn(el.dataset, el, e);
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'import-file') { handleFile(e.target); return; }
+    var k = e.target && e.target.dataset && e.target.dataset.set;
+    if (!k) return;
+    var v = e.target.value;
+    if (k === 'wake') { if (!v) return; state.settings.wake = toMin(v); }
+    if (k === 'sleep') state.settings.sleep = parseFloat(v);
+    if (k === 'travel') state.settings.travel = parseInt(v, 10);
+    if (k === 'schoolStart' || k === 'schoolEnd') {
+      if (!v) return;
+      var ns = k === 'schoolStart' ? toMin(v) : state.settings.schoolStart;
+      var ne = k === 'schoolEnd' ? toMin(v) : state.settings.schoolEnd;
+      if (ne <= ns) { toast('Конец уроков должен быть позже начала.', false); render(); return; }
+      state.settings.schoolStart = ns; state.settings.schoolEnd = ne;
+      state.tasks.forEach(function (t) { if (t.cat === 'school' && t.status !== 'done') { t.start = ns; t.end = ne; } });
+    }
+    if (k === 'aiProvider') {
+      state.settings.aiProvider = ['groq', 'openai', 'deepseek', 'gemini'].indexOf(v) >= 0 ? v : 'none';
+    }
+    if (k === 'aiModel') state.settings.aiModel = v;
+    save(); render();
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'ai-text') { ai.draft = e.target.value; autosize(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.sheet) { ui.sheet = null; render(); return; }
+    var t = e.target;
+    if (e.key === 'Enter' && t && t.id === 'ai-text' && !e.shiftKey) { e.preventDefault(); A.aiGo(); return; }
+    if (e.key === 'Enter' && t && t.type === 'text') {
+      if (ui.sheet) {
+        if (ui.sheet.type === 'add') A.addSave(); else if (ui.sheet.type === 'custom') A.customSave(); else if (ui.sheet.type === 'profile') A.saveProfile();
+      } else if (!state.profile) {
+        A.register();
+      }
+    }
+  });
+
+  /* связка с ядром: оно просит перерисовать экран через эти функции */
+  NP.hooks.render = render;
+  NP.hooks.syncStatus = function () {
+    if (ui.sheet && ui.sheet.type === 'settings' && state.profile) renderSheet();
+  };
+
+  document.getElementById('brand-mark').innerHTML = I('clock');
+  document.getElementById('fab').innerHTML = I('plus') + 'Задача';
+  render();
+  /* Claude, если доступен; без него приложение работает на локальном разборе */
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('sample').then(function (fn) {
+      ai.checked = true;
+      if (typeof fn === 'function' && typeof fn.json === 'function') {
+        ai.sample = fn;
+        ai.ready = true;
+      }
+      if (state.profile && !ai.typing()) render();
+    }).catch(function () {
+      ai.checked = true;
+      if (state.profile && !ai.typing()) render();
+    });
+  } else {
+    ai.checked = true;
+  }
+  NP.syncInit();
+  setInterval(function () {
+    var before = state.date;
+    rollover();
+    if (!state.profile) return;
+    if (state.date !== before || (!ui.sheet && !ai.typing())) renderMain();
+  }, 30000);
+})();
+
+</script>
+<script>
+(function () {
+'use strict';
+var panel=document.getElementById('music-panel'), toggle=document.getElementById('music-toggle'), files=document.getElementById('music-files'), audio=document.getElementById('music-audio'), title=document.getElementById('music-title'), prev=document.getElementById('music-prev'), next=document.getElementById('music-next');
+var list=[], index=0, url=null;
+toggle.addEventListener('click',function(){panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));});
+function load(i, autoplay){
+ if(!list.length)return;
+ index=(i+list.length)%list.length;
+ audio.pause(); if(url)URL.revokeObjectURL(url);
+ url=URL.createObjectURL(list[index]);audio.src=url;title.textContent=(index+1)+' / '+list.length+' — '+list[index].name;
+ if(autoplay)audio.play().catch(function(){title.textContent=list[index].name+' — нажмите Play';});
+}
+files.addEventListener('change',function(){if(!files.files.length)return;list=Array.from(files.files);prev.disabled=next.disabled=list.length<2;load(0,false);});
+prev.addEventListener('click',function(){load(index-1,true);});
+next.addEventListener('click',function(){load(index+1,true);});
+audio.addEventListener('ended',function(){if(index+1<list.length)load(index+1,true);});
+audio.addEventListener('error',function(){title.textContent='Не удалось воспроизвести этот файл';});
+})();
+</script>
+
+</body></html>
