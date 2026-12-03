@@ -41,6 +41,16 @@
 
   /* variant: один из вариантов выше; cls: дополнительные классы (например, 'running' или 'hop') */
   NP.mascot = function (variant, cls) {
+    var palette={pixel:['#18A77B','#08684D'],orbit:['#438BFF','#1E40AF'],spark:['#F5A524','#A65A04'],wave:['#8767E8','#5141AC'],nova:['#E0AF46','#92621B']};
+    if(Object.prototype.hasOwnProperty.call(palette,variant)){
+      var c=palette[variant],decor='';
+      if(variant==='pixel')decor=r(1,-1,11,1,c[1])+r(5,4,3,1,'#FFFFFF');
+      if(variant==='orbit')decor='<ellipse cx="6.5" cy="3" rx="6.3" ry="3.2" transform="rotate(-25 6.5 3)" fill="none" stroke="#B5D8FF" stroke-width=".6"/>';
+      if(variant==='spark')decor='<path d="M7 -4 L4 0 H7 L6 2 L10 -2 H7 Z" fill="#FDE047"/>';
+      if(variant==='wave')decor='<path d="M2 0 Q4 -3 6 -1 T11 -2" fill="none" stroke="#C4B5FD" stroke-width="1.4"/>';
+      if(variant==='nova')decor='<path d="M2 0 L1 -3 L4 -2 L6 -4 L8 -2 L11 -3 L10 0 Z" fill="#FDE047"/>';
+      return '<svg class="mascot'+(cls?' '+cls:'')+'" viewBox="0 -4 13 12" aria-hidden="true" focusable="false">'+base(EYES_OPEN).replaceAll(BODY,c[0]).replaceAll(SHADE,c[1])+decor+'</svg>';
+    }
     var v = EXTRA[variant] ? variant : 'classic';
     var eyes = v === 'sleepy' ? EYES_CLOSED : EYES_OPEN;
     return '<svg class="mascot' + (cls ? ' ' + cls : '') + '" viewBox="0 -4 13 12" aria-hidden="true" focusable="false">' +
