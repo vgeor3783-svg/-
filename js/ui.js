@@ -389,9 +389,11 @@
     } else if (sh.type === 'done' && t) {
       var d = dur(t);
       var opts = [0, 10, 20, 30].filter(function (x) { return x === 0 || x <= d - 10; });
-      body = '<h2>Задача выполнена?</h2><p class="sub">«' + esc(t.title) + '». Закончил вовремя или раньше?</p>' +
+      body = '<h2>Задача выполнена?</h2><p class="sub">«' + esc(t.title) + '». Закончил вовремя, раньше или позже?</p>' +
         opts.map(function (x) {
           return '<button type="button" class="opt" data-act="finish" data-id="' + esc(t.id) + '" data-freed="' + x + '">' + I(x ? 'clock' : 'check') + (x ? 'Закончил на ' + x + ' минут раньше' : 'Закончил вовремя') + '</button>';
+        }).join('') + [10, 20, 30].map(function (m) {
+          return '<button type="button" class="opt" data-act="finishLate" data-id="' + esc(t.id) + '" data-m="' + m + '">' + I('clock') + 'Закончил на ' + m + ' минут позже</button>';
         }).join('') + closeBtn();
     } else if (sh.type === 'freed') {
       var next = sorted(state.tasks).filter(function (x) { return x.status !== 'done' && x.start >= sh.slotEnd; })[0];
@@ -572,6 +574,22 @@
         var all = state.tasks.length && state.tasks.every(function (t) { return t.status === 'done'; });
         if (all) setTimeout(function () { FX.play('cheer'); }, 450);
       }
+    },
+    finishLate: function (d) {
+      var m = Number(d.m), t = findTask(d.id);
+      if (!t || t.status === 'done' || [10, 20, 30].indexOf(m) < 0) return;
+      var after = planShift(state.tasks, d.id, m);
+      if (after.some(function (x) { return x.end > 2880; })) { toast('Слишком большой сдвиг расписания', false); return; }
+      var warning = pastBed(after);
+      if (!window.confirm('Завершить задачу на ' + m + ' мин позже и сдвинуть пересекающиеся задачи?' + (warning ? '\nВнимание: план выходит за время отбоя.' : ''))) return;
+      ui.pop = d.id; ui.sheet = null;
+      mutate(function () {
+        state.tasks = after;
+        var finished = findTask(d.id);
+        if (finished) finished.status = 'done';
+      }, null);
+      FX.play('done'); FX.haptic(18);
+      toast('Задача выполнена на ' + m + ' мин позже', true);
     },
     freedRest: function () {
       var sh = ui.sheet;
