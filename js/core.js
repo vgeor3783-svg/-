@@ -316,7 +316,7 @@
       base.date = /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) ? s.date : base.date;
       base.tasks = s.tasks.map(cleanTask).filter(Boolean);
       base.history = cleanHistory(s.history);
-      base.presets = cleanPresets(s.presets); base.presetWeek = cleanPresetWeek(s.presetWeek,base.presets); base.routineRanges=cleanRoutineRanges(s.routineRanges,base.presets); base.streakRecord=Math.floor(clamp(s.streakRecord,0,100000,0)); base.mascotChoice=['classic','pixel','orbit','spark','wave','nova'].indexOf(s.mascotChoice)>=0?s.mascotChoice:'classic';
+      base.presets = cleanPresets(s.presets); base.presetWeek = cleanPresetWeek(s.presetWeek,base.presets); base.routineRanges=cleanRoutineRanges(s.routineRanges,base.presets); base.streakRecord=Math.floor(clamp(s.streakRecord,0,100000,0)); base.mascotChoice=['classic','pixel','gpt','orbit','spark','wave','qwen','nova'].indexOf(s.mascotChoice)>=0?s.mascotChoice:'classic';
       base.guideSeen = !!s.guideSeen;
       base.timetable = cleanTimetable(s.timetable);
       base.exams = cleanExams(s.exams);
@@ -567,7 +567,7 @@
     return m ? ((+m[1] || 0) * 7 * 1440 + (+m[2] || 0) * 1440 + (+m[3] || 0) * 60 + (+m[4] || 0)) : null;
   }
   function dayOnly(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
-  function daysBetween(a, b) { return Math.round((dayOnly(b) - dayOnly(a)) / 864e5); }
+  function daysBetween(a, b) { return Math.round((dayOnly(typeof b==='string'?dateFromKey(b):b) - dayOnly(typeof a==='string'?dateFromKey(a):a)) / 864e5); }
   var ICS_WD = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
   function icsOccurs(ev, day) {
     var s = ev.start, diff = daysBetween(s, day);
