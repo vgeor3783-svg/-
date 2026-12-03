@@ -28,6 +28,11 @@
     '<label><input id="legal-accept" type="checkbox"> '+esc(extra('Принимаю условия лицензии','I accept the license','Acepto la licencia'))+'</label><p><label><input id="privacy-read" type="checkbox"> '+esc(extra('Ознакомился с политикой','I have read the privacy notice','He leído el aviso de privacidad'))+'</label></p><p id="legal-error" class="err"></p><button type="button" class="btn btn-primary btn-block" data-act="acceptLegal">'+esc(extra('Продолжить','Continue','Continuar'))+'</button></div></div>';
   }
   function legalText(){return '<p>'+esc(extra('Тестовый планировщик предоставляется бесплатно для личного использования. Проверяйте расписание и результаты ИИ. Не распространяйте код без разрешения, кроме предусмотренных законом и сторонними лицензиями случаев. Обязательные права пользователя сохраняются.','Free test planner for personal use. Verify schedules and AI output. Do not redistribute code without permission except as allowed by law or third-party licenses. Mandatory user rights remain intact.','Planificador de prueba gratuito para uso personal. Verifica horarios y resultados de IA. No redistribuyas código sin permiso salvo lo permitido por ley o licencias de terceros. Se mantienen los derechos obligatorios.'))+'</p><p>'+esc(extra('Профиль, задачи и расписание хранятся на устройстве; фото — в IndexedDB. QR и экспорт могут содержать личные данные. Внешние сервисы получают запросы, фото или сетевые метаданные при использовании. Не вводите реальные персональные данные. Реквизиты правообладателя и политика для публичного выпуска ещё не утверждены.','Profile, tasks and schedule are stored locally; photos in IndexedDB. QR and exports may contain personal data. External services receive requests, photos or network metadata when used. Do not enter real personal data. Publisher details and public release policy are not finalized.','Perfil, tareas y horario se guardan localmente; fotos en IndexedDB. QR y exportaciones pueden incluir datos personales. Servicios externos reciben solicitudes, fotos o metadatos de red al usarlos. No introduzcas datos personales reales. Los datos del editor y la política pública aún no están aprobados.'))+'</p>';}
+  var reportText='',reportBusy=false,reportDays=7,proposal=null;
+  function presetsBuilt(){var school=NP.TEMPLATE[0],base=NP.TEMPLATE.map(function(x){return Object.assign({},x,{status:'pending',shiftedBy:0});});function make(id,title,tasks){return {id:id,name:title,tasks:tasks};}return [make('study',extra('Учебный день','Study day','Día de estudio'),base),make('exam',extra('Подготовка к экзаменам','Exam preparation','Preparación de exámenes'),base.map(function(x){return Object.assign({},x,{title:x.cat==='exam'?extra('Подготовка к экзаменам','Exam preparation','Preparación de exámenes'):x.title});})),make('rest',extra('Выходной','Day off','Día libre'),[{id:'r1',title:extra('Отдых','Rest','Descanso'),cat:'rest',start:600,end:720},{id:'r2',title:extra('Личное время','Personal time','Tiempo personal'),cat:'other',start:900,end:1020}])];}
+  function presetList(){return presetsBuilt().concat(state.presets||[]);}
+  function activityBlock(){var x=NP.streak(),by={};x.rows.forEach(function(h){by[h.date]=h;});var cells='';for(var i=83;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=NP.dayKey(d),h=by[k],n=h&&h.done?Math.min(4,h.done):0;cells+='<span title="'+esc(k+': '+(h?h.done:0))+'" style="aspect-ratio:1;border-radius:3px;background:'+['var(--line, #8883)','#b7e4c7','#74c69d','#40916c','#166534'][n]+'"></span>';}return '<section class="glass" style="padding:14px;margin:12px 0"><b>🔥 '+x.current+' · '+esc(extra('дней подряд','day streak','días seguidos'))+'</b><p class="note">'+esc(extra('Рекорд','Record','Récord'))+': '+x.best+'</p><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-template-columns:repeat(12,1fr);gap:4px">'+cells+'</div><div class="actions" style="margin-top:10px"><button class="btn btn-ghost" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost" data-act="openReports">'+esc(extra('Отчёты','Reports','Informes'))+'</button></div></section>';}
+  function presetProposal(){var rows=NP.reportRows(30),groups={};rows.forEach(function(h){(h.details||[]).forEach(function(t){if(!t.done||t.cat==='school')return;var k=t.cat+'|'+t.title,g=groups[k]||(groups[k]={n:0,sum:0});var delta=(t.end-t.start)-(t.originalEnd-t.originalStart);g.n++;g.sum+=delta;});});return groups;}
   var alarmDraft=null;
   function alarmDays(){return NP.DAYS_ORDER.filter(function(d){var day=new Date(2024,0,7+d);return state.timetable.on?!!NP.schoolFor(day):d>=1&&d<=5;});}
   function alarmPlan(){
@@ -489,6 +494,7 @@
         (song && NP.musicEmbed(song) ? '<button type="button" class="btn btn-ghost" data-act="playMusic" data-cat="' + esc(tk.cat) + '" aria-label="' + esc(t('music.aria.play', { svc: NP.musicService(song) })) + '">' + I('music') + te(player.url === song ? 'music.playing' : 'music.btn') + '</button>'
           : song ? '<a class="btn btn-ghost" href="' + esc(song) + '" target="_blank" rel="noopener noreferrer" data-act="music" aria-label="' + esc(t('music.aria', { svc: NP.musicService(song) })) + '">' + I('music') + te('music.btn') + '</a>' : '') + '</div>';
     }
+    if(!isDone&&!tk.actualStart)actions+='<button class="btn btn-ghost btn-block" data-act="trackStart" data-id="'+esc(tk.id)+'">'+esc(extra('Начать задачу','Start task','Iniciar tarea'))+'</button>';
     if(!isDone&&tk.cat==='exam')actions+='<button type="button" class="btn btn-ghost btn-block" data-act="extraExam" data-id="'+esc(tk.id)+'">'+esc(extra('Пробный экзамен','Mock exam','Simulacro'))+'</button>';
     /* уроки дня из расписания: список предметов под названием школы */
     var lessons = '';
@@ -843,6 +849,16 @@
       }
       body += '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:16px">' + te('common.done') + '</button>';
       body+='<label class="btn btn-ghost btn-block" style="margin-top:8px">'+esc(extra('Распознать фото расписания','Read timetable photo','Leer foto del horario'))+'<input type="file" id="extra-photo" accept="image/jpeg,image/png,image/webp" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>';
+    } else if(sh.type==='presets'){
+      body='<h2>'+esc(extra('Пресеты','Presets','Plantillas'))+'</h2><p class="sub">'+esc(extra('Выбери шаблон и дни недели. Текущий день меняется только после подтверждения.','Choose a template and weekdays. Today changes only after confirmation.','Elige plantilla y días. Hoy solo cambia tras confirmar.'))+'</p><div class="field"><input id="preset-name" class="input" maxlength="60" placeholder="'+esc(extra('Имя своего пресета','Custom preset name','Nombre de plantilla'))+'"><button class="btn btn-ghost" data-act="savePreset">'+esc(extra('Сохранить сегодняшний план','Save today as preset','Guardar plan de hoy'))+'</button></div>'+presetList().map(function(p){return '<div class="row"><div class="row-label">'+esc(p.name)+'</div><button class="btn btn-ghost" data-act="selectPreset" data-id="'+esc(p.id)+'">'+esc(extra('Выбрать','Select','Elegir'))+'</button></div>';}).join('')+'<button class="btn btn-ghost btn-block" data-act="clearWeek">'+esc(extra('Сбросить шаблоны недели','Reset weekly templates','Restablecer plantillas'))+'</button>'+closeBtn();
+    } else if(sh.type==='presetAssign'){
+      var pp=presetList().find(function(p){return p.id===sh.id;});
+      if(pp)body='<h2>'+esc(pp.name)+'</h2>'+NP.DAYS_ORDER.map(function(d){return '<label style="display:block;padding:8px"><input type="checkbox" data-preset-day value="'+d+'" '+(state.presetWeek[d]===pp.id?'checked':'')+'> '+esc(NP.weekdayLong(d))+'</label>';}).join('')+'<button class="btn btn-primary btn-block" data-act="assignPreset" data-id="'+esc(pp.id)+'">'+esc(extra('Назначить на неделю','Assign weekdays','Asignar días'))+'</button><button class="btn btn-ghost btn-block" data-act="applyPresetToday" data-id="'+esc(pp.id)+'">'+esc(extra('Применить сегодня','Apply today','Aplicar hoy'))+'</button><button class="btn btn-ghost btn-block" data-act="adaptPreset" data-id="'+esc(pp.id)+'">'+esc(extra('Предложить улучшения','Suggest improvements','Sugerir mejoras'))+'</button>'+closeBtn();
+    } else if(sh.type==='presetProposal'&&proposal){
+      body='<h2>'+esc(extra('Предложения по времени','Time suggestions','Sugerencias de tiempo'))+'</h2>'+proposal.changes.map(function(c,i){return '<label style="display:block;padding:8px"><input type="checkbox" data-adapt value="'+i+'" checked> '+esc(c.title)+' · '+c.old+' → '+c.next+' min</label>';}).join('')+'<button class="btn btn-primary btn-block" data-act="acceptProposal">'+esc(extra('Сохранить выбранное как новый пресет','Save selected as new preset','Guardar selección como plantilla nueva'))+'</button>'+closeBtn();
+    } else if(sh.type==='reports'){
+      var rows=NP.reportRows(reportDays),done=rows.reduce(function(a,h){return a+h.done;},0),total=rows.reduce(function(a,h){return a+h.total;},0);
+      body='<h2>'+esc(extra('Отчёты','Reports','Informes'))+'</h2><div class="actions">'+[1,7,30].map(function(n){return '<button class="btn '+(n===reportDays?'btn-primary':'btn-ghost')+'" data-act="reportPeriod" data-n="'+n+'">'+esc(n===1?extra('День','Day','Día'):n===7?extra('Неделя','Week','Semana'):extra('Месяц','Month','Mes'))+'</button>';}).join('')+'</div><p><b>'+done+'/'+total+' · '+(total?Math.round(done/total*100):0)+'%</b></p>'+rows.map(function(h){return '<details style="padding:6px 0"><summary>'+esc(h.date)+' · '+h.done+'/'+h.total+'</summary>'+((h.details||[]).map(function(t){var delta=(t.end-t.start)-(t.originalEnd-t.originalStart),actual=t.actualStart&&t.actualEnd?Math.round((t.actualEnd-t.actualStart)/60000):null;return '<p>'+esc(t.title)+' · '+(t.done?'✓':'○')+' · '+fmt(t.originalStart)+'–'+fmt(t.originalEnd)+' → '+fmt(t.start)+'–'+fmt(t.end)+(actual===null?'':' · '+actual+' min')+'</p>';}).join('')||'<p>—</p>')+'</details>';}).join('')+'<button class="btn btn-primary btn-block" data-act="requestReport" '+(reportBusy?'disabled':'')+'>'+esc(reportBusy?extra('Анализ…','Analyzing…','Analizando…'):extra('Запросить анализ ИИ','Request AI analysis','Pedir análisis IA'))+'</button><p style="white-space:pre-wrap">'+esc(reportText)+'</p>'+closeBtn();
     } else if(sh.type==='alarm'&&alarmDraft){
       body='<h2>'+esc(extra('Будильник Android','Android alarm','Alarma Android'))+'</h2><p class="sub">'+esc(extra('Создайте будильник в приложении «Часы». Проверьте время, дни и звук перед сохранением. Старые будильники не изменяются.','Create an alarm in the Clock app. Verify time, days and sound before saving. Existing alarms are not changed.','Crea una alarma en Reloj. Verifica hora, días y sonido antes de guardar. Las alarmas existentes no se modifican.'))+'</p>'+
       '<div class="field"><label for="alarm-time">'+esc(extra('Время подъёма','Wake time','Hora de despertar'))+'</label><input class="input" type="time" id="alarm-time" value="'+fmt(alarmDraft.time)+'"></div>'+
@@ -1003,7 +1019,7 @@
     }
     main.className = ui.enter ? 'enter' : '';
     if(!legalAccepted){who.hidden=true;document.getElementById('fab').hidden=true;main.innerHTML=legalPanel();return;}
-    main.innerHTML = reg ? viewRegister() : viewHome();
+    main.innerHTML = reg ? viewRegister() : viewHome()+activityBlock();
     ui.enter = false;
     ui.pop = null;
     autosize();
@@ -1227,6 +1243,18 @@
     openAlarm:function(){alarmDraft={time:state.settings.wake,days:alarmDays()};ui.sheet={type:'alarm'};render();},
     alarmCalc:function(){var m=alarmPlan(),err=document.getElementById('alarm-error');if(m===null){err.textContent=extra('Выбери учебные дни и время сборов от 0 до 180 минут','Choose study days and 0–180 minutes to get ready','Elige días de estudio y 0–180 minutos de preparación');return;}err.textContent='';document.getElementById('alarm-time').value=fmt(m);},
     setAlarm:function(){var input=document.getElementById('alarm-time').value;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(input)){document.getElementById('alarm-error').textContent=extra('Укажи время','Enter a time','Indica una hora');return;}var days=Array.from(document.querySelectorAll('[data-alarm-day]:checked')).map(function(e){return +e.value+1;});var a=document.createElement('a');a.href='np-reminder://alarm?hour='+Number(input.split(':')[0])+'&minute='+Number(input.split(':')[1])+'&days='+days.join(',');document.body.appendChild(a);a.click();a.remove();},
+    openPresets:function(){ui.sheet={type:'presets'};render();},
+    savePreset:function(){var name=document.getElementById('preset-name').value.trim();if(!name||state.presets.length>=20)return;state.presets.push({id:NP.newId('p'),name:name,tasks:state.tasks.slice(0,30).map(function(t){return {id:t.id,title:t.id==='t1'?extra('Уроки','Classes','Clases'):taskTitle(t),cat:t.cat,start:t.start,end:t.end,status:'pending',shiftedBy:0};})});save();render();},
+    selectPreset:function(d){ui.sheet={type:'presetAssign',id:d.id};render();},
+    assignPreset:function(d){var pp=presetList().find(function(p){return p.id===d.id;});if(!pp)return;if(!state.presets.some(function(p){return p.id===pp.id;})){if(state.presets.length>=20)return;state.presets.push(pp);}for(var i=0;i<7;i++)if(state.presetWeek[i]===pp.id)delete state.presetWeek[i];document.querySelectorAll('[data-preset-day]:checked').forEach(function(e){state.presetWeek[+e.value]=pp.id;});save();ui.sheet=null;render();},
+    clearWeek:function(){if(confirm(extra('Сбросить назначения недели?','Reset weekly assignments?','¿Restablecer asignaciones?'))){state.presetWeek={};save();render();}},
+    applyPresetToday:function(d){var pp=presetList().find(function(p){return p.id===d.id;});if(!pp||!confirm(extra('Заменить незавершённые задачи сегодняшнего дня?','Replace unfinished tasks today?','¿Reemplazar tareas pendientes de hoy?')))return;mutate(function(){var done=state.tasks.filter(function(t){return t.status==='done';});state.tasks=done.concat(NP.presetTasks(pp,new Date()).filter(function(t){return !done.some(function(x){return x.title===t.title&&x.cat===t.cat;});}));},null);ui.sheet=null;render();},
+    adaptPreset:function(d){var pp=presetList().find(function(p){return p.id===d.id;});if(!pp)return;var g=presetProposal(),changes=[];pp.tasks.forEach(function(t,i){var x=g[t.cat+'|'+taskTitle(t)];if(x&&x.n>=2){var old=t.end-t.start,next=Math.max(10,Math.min(240,old+Math.round(x.sum/x.n/5)*5));if(next!==old)changes.push({i:i,title:taskTitle(t),old:old,next:next});}});if(!changes.length){toast(extra('Пока недостаточно подробных данных','Not enough detailed history yet','Aún faltan datos'),false);return;}proposal={preset:pp,changes:changes};ui.sheet={type:'presetProposal'};render();},
+    acceptProposal:function(){if(!proposal||state.presets.length>=20)return;var p=JSON.parse(JSON.stringify(proposal.preset)),chosen=Array.from(document.querySelectorAll('[data-adapt]:checked')).map(function(e){return proposal.changes[+e.value];});chosen.forEach(function(c){p.tasks[c.i].end=p.tasks[c.i].start+c.next;});p.tasks.sort(function(a,b){return a.start-b.start;});for(var i=1;i<p.tasks.length;i++){var d=p.tasks[i-1].end-p.tasks[i].start;if(d>0){p.tasks[i].start+=d;p.tasks[i].end+=d;}}if(p.tasks.some(function(t){return t.end>1440;})){toast(extra('План выходит за сутки','Plan exceeds one day','El plan supera un día'),false);return;}p.id=NP.newId('p');p.name=(p.name+' · '+extra('адаптация','adapted','adaptada')).slice(0,60);state.presets.push(p);save();proposal=null;ui.sheet={type:'presets'};render();},
+    openReports:function(){reportText='';ui.sheet={type:'reports'};render();},
+    reportPeriod:function(d){if(reportBusy)return;reportDays=[1,7,30].indexOf(+d.n)>=0?+d.n:7;reportText='';render();},
+    requestReport:function(){if(reportBusy)return;if(!allowExternal()||!getApiKey()){reportText=extra('Подключи внешний ИИ в настройках (18+)','Enable external AI in settings (18+)','Activa IA externa (18+)');render();return;}if(!confirm(extra('Передать историю задач выбранному ИИ?','Send task history to selected AI?','¿Enviar historial a la IA?')))return;reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=s;}).catch(function(){reportText=extra('Не удалось получить отчёт','Report failed','Error de informe');}).then(function(){reportBusy=false;render();});},
+    trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();save();render();}},
     openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
     closeSheet: function () { ui.sheet = null; render(); },
     scrim: function (d, el, e) { if (e.target === el) { ui.sheet = null; render(); } },
@@ -1238,7 +1266,7 @@
       ui.pop = d.id; ui.sheet = null;
       mutate(function () {
         var tk = findTask(d.id); if (!tk) return;
-        tk.status = 'done';
+        if(tk.originalStart==null)tk.originalStart=tk.start;if(tk.originalEnd==null)tk.originalEnd=tk.end;tk.actualEnd=Date.now();tk.status = 'done';
         if (freed > 0) { slot = { slotEnd: tk.end, slotStart: tk.end - freed }; tk.end -= freed; }
       }, null);
       FX.haptic(18);
@@ -1257,7 +1285,7 @@
       var lang=NP.i18n.lang, msg=lang==='es'?'¿Finalizar y ajustar el horario?':lang==='en'?'Finish and adjust the schedule?':'Завершить задачу и сдвинуть расписание?';
       if(!window.confirm(msg+(pastBed(after)?' ⚠':'')))return;
       ui.pop=d.id;ui.sheet=null;
-      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task)task.status='done';},null);
+      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task){task.status='done';task.actualEnd=Date.now();}},null);
       FX.play('done');FX.haptic(18);toast(t('toast.taskdone'),true);
     },
     freedRest: function () {
@@ -1290,7 +1318,7 @@
       ui.sheet = null; render(); toast(t('toast.shifted'), true);
     },
 
-    undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) tk.status = 'pending'; }, null); },
+    undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.actualEnd=null;} }, null); },
     undo: undo,
     del: function (d) {
       var title = '';
