@@ -16,7 +16,7 @@
     "unit.min": "{n} мин", "unit.h": "{n} ч",
 
     "cat.school": "Школа", "cat.homework": "Домашнее задание", "cat.rest": "Отдых", "cat.exam": "Экзамены", "cat.other": "Другое",
-    "tpl.t1": "Уроки в школе", "tpl.t2": "Домашнее задание по алгебре", "tpl.t3": "Прогулка", "tpl.t4": "Подготовка к экзаменам",
+    "tpl.t1": "Уроки", "tpl.t2": "Домашнее задание", "tpl.t3": "Прогулка", "tpl.t4": "Подготовка к экзаменам",
 
     "hi.night": "Доброй ночи, {name}", "hi.morning": "Доброе утро, {name}", "hi.day": "Добрый день, {name}", "hi.evening": "Добрый вечер, {name}",
     "chip.bed": "Отбой в {time}", "chip.leave": "Выйти в {time}", "chip.shifted": "Сдвинуто: {n}",
@@ -206,7 +206,7 @@
     "unit.min": "{n} min", "unit.h": "{n} h",
 
     "cat.school": "School", "cat.homework": "Homework", "cat.rest": "Rest", "cat.exam": "Exams", "cat.other": "Other",
-    "tpl.t1": "School lessons", "tpl.t2": "Algebra homework", "tpl.t3": "Walk", "tpl.t4": "Exam prep",
+    "tpl.t1": "School lessons", "tpl.t2": "Homework", "tpl.t3": "Walk", "tpl.t4": "Exam prep",
 
     "hi.night": "Good night, {name}", "hi.morning": "Good morning, {name}", "hi.day": "Good afternoon, {name}", "hi.evening": "Good evening, {name}",
     "chip.bed": "Bedtime {time}", "chip.leave": "Leave at {time}", "chip.shifted": "Shifted: {n}",
@@ -396,7 +396,7 @@
     "unit.min": "{n} min", "unit.h": "{n} h",
 
     "cat.school": "Escuela", "cat.homework": "Deberes", "cat.rest": "Descanso", "cat.exam": "Exámenes", "cat.other": "Otro",
-    "tpl.t1": "Clases en la escuela", "tpl.t2": "Deberes de álgebra", "tpl.t3": "Paseo", "tpl.t4": "Preparación de exámenes",
+    "tpl.t1": "Clases en la escuela", "tpl.t2": "Deberes", "tpl.t3": "Paseo", "tpl.t4": "Preparación de exámenes",
 
     "hi.night": "Buenas noches, {name}", "hi.morning": "Buenos días, {name}", "hi.day": "Buenas tardes, {name}", "hi.evening": "Buenas noches, {name}",
     "chip.bed": "A dormir a las {time}", "chip.leave": "Salir a las {time}", "chip.shifted": "Movidas: {n}",
