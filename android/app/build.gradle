@@ -1,0 +1,6 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'ru.neopozdai.test'
+ compileSdk 35
+ defaultConfig { applicationId 'ru.neopozdai.test'; minSdk 23; targetSdk 34; versionCode 2; versionName '1.2-full-test' }
+}
