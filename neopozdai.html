@@ -30,8 +30,20 @@
         <div class="brand-tag">Твой план. Твой ритм.</div>
       </div>
     </div>
+    <button type="button" id="music-toggle" class="who" aria-label="Музыкальный плеер" aria-expanded="false">♫</button>
     <button type="button" class="who" id="who" data-act="openSettings" aria-label="Настройки и профиль" hidden></button>
   </header>
+  <section id="music-panel" class="glass" hidden style="padding:16px;margin:12px 0;border-radius:18px">
+    <h2 style="font-size:1.1rem">Музыка</h2>
+    <label for="music-files">Выбрать музыку с устройства</label>
+    <input id="music-files" type="file" accept="audio/*" multiple style="display:block;width:100%;margin:10px 0">
+    <p id="music-title" aria-live="polite">Нет треков</p>
+    <audio id="music-audio" controls preload="metadata" style="width:100%"></audio>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button type="button" class="btn btn-ghost" id="music-prev" disabled>Предыдущий</button>
+      <button type="button" class="btn btn-ghost" id="music-next" disabled>Следующий</button>
+    </div>
+  </section>
   <main id="main"></main>
 </div>
 <button type="button" class="fab" id="fab" data-act="openAdd" aria-label="Добавить задачу" hidden></button>
@@ -42,5 +54,6 @@
 <script src="js/core.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/music.js"></script>
 
 </body></html>
