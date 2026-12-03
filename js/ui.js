@@ -14,6 +14,18 @@
 
   var ui = { sheet: null, enter: true, pop: null, ringPct: 0, nextPct: 0, exportDays: 30, importData: null };
   var toastTimer = null;
+  var examKey = 'neopozdai-exam-v1', exam = null;
+  try { exam = JSON.parse(localStorage.getItem(examKey) || 'null'); } catch (_) {}
+  function persistExam() { try { if (exam) localStorage.setItem(examKey, JSON.stringify(exam)); else localStorage.removeItem(examKey); } catch (_) {} }
+  function remainingExam() { return exam ? Math.max(0, Math.ceil(exam.endAt ? (exam.endAt - Date.now()) / 1000 : exam.remaining)) : 0; }
+  function examClock() { var n = remainingExam(); return String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n % 60).padStart(2,'0'); }
+  function examTick() {
+    if (exam && (exam.date !== state.date || !findTask(exam.id) || findTask(exam.id).status === 'done')) { exam = null; persistExam(); }
+    var el = document.getElementById('exam-clock');
+    if (el) el.textContent = examClock();
+    if (exam && exam.endAt && remainingExam() === 0) { exam.endAt = 0; exam.remaining = 0; persistExam(); FX.play('warn'); toast('Время экзамена истекло', false); if (ui.sheet && ui.sheet.type === 'exam') renderSheet(); }
+  }
+  setInterval(examTick, 250);
   var RING = 263.9; /* длина окружности кольца прогресса */
 
   var FACES = ['😊', '🙂', '😐', '😕', '😫'];
@@ -156,6 +168,7 @@
       actions = '<div class="actions"><button type="button" class="btn btn-primary" data-act="openDone" data-id="' + esc(t.id) + '">' + I('check') + 'Готово</button>' +
         (t.cat !== 'school' ? '<button type="button" class="btn btn-warn" data-act="openMore" data-id="' + esc(t.id) + '">Нужно больше времени</button>' : '') + '</div>';
     }
+    if (!isDone && t.cat === 'exam') actions += '<button type="button" class="btn btn-primary btn-block" style="margin-top:8px" data-act="openExam" data-id="' + esc(t.id) + '">' + I('clock') + (exam && exam.id === t.id ? 'Продолжить экзамен' : 'Режим экзамена') + '</button>';
     return '<div class="slot"><div class="slot-time">' + fmt(t.start) + '<span>' + fmt(t.end) + '</span></div>' +
       '<article class="task glass cat-' + esc(t.cat) + (isDone ? ' done' : '') + (current ? ' current' : '') + (ui.pop === t.id ? ' pop' : '') + '">' +
       '<div class="task-top"><span class="cat-ic" aria-hidden="true">' + (CAT_EMOJI[t.cat] || CAT_EMOJI.other) + '</span><div class="task-title">' + esc(t.title) + '</div>' + right + '</div>' +
@@ -386,6 +399,17 @@
       body = '<h2>Загрузить данные?</h2><p class="sub">Профиль «' + esc(inf.name) + '» (@' + esc(inf.nick) + '). Дней в истории: ' + inf.days + (inf.date ? '. Файл от ' + esc(inf.date) : '') + '.</p>' +
         (state.profile ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>Профиль, настройки и сегодняшний план на этом устройстве будут заменены данными из файла. История дней объединится.</div></div>' : '') +
         '<button type="button" class="btn btn-primary btn-block" data-act="doImport" style="margin-bottom:8px">Да, загрузить</button>' + closeBtn();
+    } else if (sh.type === 'exam' && t) {
+      var active = exam && exam.id === t.id;
+      body = '<h2>Режим экзамена</h2><p class="sub">' + esc(t.title) + '</p>';
+      if (!active) {
+        body += '<div class="field"><label for="exam-minutes">Продолжительность (минуты)</label><input class="input" id="exam-minutes" type="number" min="1" max="300" value="' + Math.max(1,Math.min(300,dur(t))) + '"></div><div class="err" id="exam-error"></div><button type="button" class="btn btn-primary btn-block" data-act="startExam" data-id="' + esc(t.id) + '">Начать экзамен</button>';
+      } else {
+        body += '<div style="text-align:center;padding:24px 0"><div class="sub">Осталось времени</div><div id="exam-clock" role="timer" style="font-size:clamp(42px,12vw,72px);font-weight:700;font-variant-numeric:tabular-nums">' + examClock() + '</div></div>' +
+          (remainingExam() > 0 ? '<button type="button" class="btn btn-ghost btn-block" data-act="pauseExam">' + (exam.endAt ? 'Пауза' : 'Продолжить') + '</button>' : '<p class="sub">Время вышло. Заверши экзамен.</p>') +
+          '<button type="button" class="btn btn-primary btn-block" style="margin-top:8px" data-act="finishExam" data-id="' + esc(t.id) + '">Завершить экзамен</button><button type="button" class="btn btn-ghost btn-block" data-act="cancelExam">Сбросить таймер</button>';
+      }
+      body += closeBtn();
     } else if (sh.type === 'done' && t) {
       var d = dur(t);
       var opts = [0, 10, 20, 30].filter(function (x) { return x === 0 || x <= d - 10; });
@@ -557,6 +581,11 @@
     closeSheet: function () { ui.sheet = null; render(); },
     scrim: function (d, el, e) { if (e.target === el) { ui.sheet = null; render(); } },
 
+    openExam: function (d) { examTick(); var t = findTask(d.id); if (!t || t.cat !== 'exam' || t.status === 'done') return; if (exam && exam.id !== d.id) { toast('Сначала заверши текущий экзамен', false); return; } ui.sheet = {type:'exam',id:d.id}; render(); },
+    startExam: function (d) { var t = findTask(d.id), m = Number(document.getElementById('exam-minutes').value); if (exam || !t || t.cat !== 'exam' || t.status === 'done') return; if (!Number.isInteger(m) || m < 1 || m > 300) { document.getElementById('exam-error').textContent = 'Укажи от 1 до 300 минут'; return; } exam = {id:d.id,date:state.date,remaining:m*60,endAt:Date.now()+m*60000}; persistExam(); renderSheet(); },
+    pauseExam: function () { if (!exam || !remainingExam()) return; if (exam.endAt) { exam.remaining = remainingExam(); exam.endAt = 0; } else { exam.endAt = Date.now()+exam.remaining*1000; } persistExam(); renderSheet(); },
+    cancelExam: function () { if (!exam || !window.confirm('Сбросить таймер экзамена?')) return; exam = null; persistExam(); renderSheet(); },
+    finishExam: function (d) { if (!exam || exam.id !== d.id) return; ui.sheet = {type:'done',id:d.id}; render(); },
     openDone: function (d) { ui.sheet = { type: 'done', id: d.id }; render(); },
     finish: function (d) {
       var freed = +d.freed, slot = null;
@@ -565,6 +594,7 @@
       mutate(function () {
         var t = findTask(d.id); if (!t) return;
         t.status = 'done';
+        if (exam && exam.id === t.id) { exam = null; persistExam(); }
         if (freed > 0) { slot = { slotEnd: t.end, slotStart: t.end - freed }; t.end -= freed; }
       }, null);
       FX.haptic(18);
@@ -587,6 +617,7 @@
         state.tasks = after;
         var finished = findTask(d.id);
         if (finished) finished.status = 'done';
+        if (exam && exam.id === d.id) { exam = null; persistExam(); }
       }, null);
       FX.play('done'); FX.haptic(18);
       toast('Задача выполнена на ' + m + ' мин позже', true);
