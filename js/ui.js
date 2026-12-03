@@ -826,6 +826,9 @@
       body = '<h2>' + te('done.title') + '</h2><p class="sub">' + te('done.sub', { title: taskTitle(tk) }) + '</p>' +
         opts.map(function (x) {
           return '<button type="button" class="opt" data-act="finish" data-id="' + esc(tk.id) + '" data-freed="' + x + '">' + I(x ? 'clock' : 'check') + (x ? te('done.early', { n: x }) : te('done.ontime')) + '</button>';
+        }).join('') + [10,20,30].map(function(m){
+          var lang=NP.i18n.lang, label=lang==='es'?'Terminé '+m+' min tarde':lang==='en'?'Finished '+m+' min late':'Закончил на '+m+' мин позже';
+          return '<button type="button" class="opt" data-act="finishLate" data-id="'+esc(tk.id)+'" data-m="'+m+'">'+I('clock')+esc(label)+'</button>';
         }).join('') + closeBtn();
     } else if (sh.type === 'freed') {
       var next = sorted(state.tasks).filter(function (x) { return x.status !== 'done' && x.start >= sh.slotEnd; })[0];
@@ -1163,6 +1166,17 @@
         var all = state.tasks.length && state.tasks.every(function (x) { return x.status === 'done'; });
         if (all) setTimeout(function () { FX.play('cheer'); }, 450);
       }
+    },
+    finishLate: function(d) {
+      var m=Number(d.m), tk=findTask(d.id);
+      if(!tk||tk.status==='done'||[10,20,30].indexOf(m)<0)return;
+      var after=planShift(state.tasks,d.id,m);
+      if(after.some(function(x){return x.end>2880;})){toast(t('err.time'),false);return;}
+      var lang=NP.i18n.lang, msg=lang==='es'?'¿Finalizar y ajustar el horario?':lang==='en'?'Finish and adjust the schedule?':'Завершить задачу и сдвинуть расписание?';
+      if(!window.confirm(msg+(pastBed(after)?' ⚠':'')))return;
+      ui.pop=d.id;ui.sheet=null;
+      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task)task.status='done';},null);
+      FX.play('done');FX.haptic(18);toast(t('toast.taskdone'),true);
     },
     freedRest: function () {
       var sh = ui.sheet;
