@@ -40,20 +40,23 @@
   NP.mascotVariants = ['classic', 'glasses', 'cap', 'sleepy', 'party'];
 
   /* variant: один из вариантов выше; cls: дополнительные классы (например, 'running' или 'hop') */
-  NP.mascot = function (variant, cls) {
-    var palette={pixel:['#18A77B','#08684D'],orbit:['#438BFF','#1E40AF'],spark:['#F5A524','#A65A04'],wave:['#8767E8','#5141AC'],nova:['#E0AF46','#92621B']};
-    if(Object.prototype.hasOwnProperty.call(palette,variant)){
-      var c=palette[variant],decor='';
-      if(variant==='pixel')decor=r(1,-1,11,1,c[1])+r(5,4,3,1,'#FFFFFF');
-      if(variant==='orbit')decor='<ellipse cx="6.5" cy="3" rx="6.3" ry="3.2" transform="rotate(-25 6.5 3)" fill="none" stroke="#B5D8FF" stroke-width=".6"/>';
-      if(variant==='spark')decor='<path d="M7 -4 L4 0 H7 L6 2 L10 -2 H7 Z" fill="#FDE047"/>';
-      if(variant==='wave')decor='<path d="M2 0 Q4 -3 6 -1 T11 -2" fill="none" stroke="#C4B5FD" stroke-width="1.4"/>';
-      if(variant==='nova')decor='<path d="M2 0 L1 -3 L4 -2 L6 -4 L8 -2 L11 -3 L10 0 Z" fill="#FDE047"/>';
-      return '<svg class="mascot'+(cls?' '+cls:'')+'" viewBox="0 -4 13 12" aria-hidden="true" focusable="false">'+base(EYES_OPEN).replaceAll(BODY,c[0]).replaceAll(SHADE,c[1])+decor+'</svg>';
-    }
-    var v = EXTRA[variant] ? variant : 'classic';
-    var eyes = v === 'sleepy' ? EYES_CLOSED : EYES_OPEN;
-    return '<svg class="mascot' + (cls ? ' ' + cls : '') + '" viewBox="0 -4 13 12" aria-hidden="true" focusable="false">' +
-      base(eyes) + EXTRA[v]() + '</svg>';
+  var styles={
+    classic:['#FFB77A','#C65A38','sun'],pixel:['#6EE7B7','#087B63','code'],gpt:['#DDFBF3','#149B88','loops'],orbit:['#DCE2FF','#6568DE','star'],spark:['#808898','#202633','slash'],wave:['#85CAFF','#245CCB','whale'],qwen:['#E1C6FF','#7742D4','hex'],nova:['#FFEB9A','#C98213','crown']
+  };
+  NP.mascot=function(variant,cls,preview){
+    var mood=variant,selected=NP.state&&NP.state.mascotChoice;
+    var id=preview?variant:(selected|| (styles[variant]?variant:'classic'));
+    if(!styles[id])id='classic';
+    var c=styles[id],tag=c[2],mark='',eyes=mood==='sleepy'?'<path d="M35 49h9m12 0h9" stroke="#B9FFF3" stroke-width="3" stroke-linecap="round"/>':'<rect x="35" y="43" width="7" height="12" rx="3.5" fill="#B9FFF3"/><rect x="58" y="43" width="7" height="12" rx="3.5" fill="#B9FFF3"/>';
+    if(tag==='sun'){for(var a=0;a<8;a++)mark+='<rect x="47" y="2" width="6" height="12" rx="3" fill="'+c[0]+'" transform="rotate('+(a*45)+' 50 23)"/>';}
+    if(tag==='code')mark='<path d="M43 12l-7 6 7 6m14-12 7 6-7 6m-4-14-6 16" stroke="#123C35" fill="none" stroke-width="2.5" stroke-linecap="round"/>';
+    if(tag==='loops'){for(var a=0;a<6;a++)mark+='<ellipse cx="50" cy="11" rx="4" ry="8" transform="rotate('+(a*60)+' 50 18)" fill="none" stroke="#087C68" stroke-width="1.6"/>';}
+    if(tag==='star')mark='<path d="M50 3Q54 14 66 18Q54 22 50 33Q46 22 34 18Q46 14 50 3" fill="#8175FF" stroke="#fff" stroke-width="1"/>';
+    if(tag==='slash')mark='<circle cx="50" cy="17" r="10" fill="#171A24"/><path d="M42 25l16-16" stroke="#F4F6FF" stroke-width="3" stroke-linecap="round"/>';
+    if(tag==='whale')mark='<path d="M26 20Q26 3 47 4Q62 4 68 17Q76 8 84 10Q83 24 68 24Q45 34 26 20" fill="#62B8FF" stroke="#ECF8FF" stroke-width="1.3"/><circle cx="39" cy="13" r="2" fill="#16356E"/>';
+    if(tag==='hex')mark='<path d="M50 4l12 7v14l-12 7-12-7V11z M50 4v14l12 7M50 18l-12 7" fill="#9766FF" stroke="#F6E8FF" stroke-width="2"/>';
+    if(tag==='crown')mark='<path d="M32 23l-4-17 15 8 7-12 7 12 15-8-4 17z" fill="#FFD35A" stroke="#FFF1B1" stroke-width="2"/>';
+    var hat=mood==='party'?'<path d="M72 15l8-13 7 17z" fill="#FCA5D8"/>':mood==='cap'?'<path d="M25 20l25-9 25 9-25 9z" fill="#252C42"/>':'';
+    return '<svg class="mascot mascot-modern'+(cls?' '+cls:'')+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><ellipse cx="50" cy="91" rx="29" ry="5" fill="#000" opacity=".16"/><rect x="32" y="76" width="14" height="14" rx="6" fill="'+c[1]+'"/><rect x="54" y="76" width="14" height="14" rx="6" fill="'+c[1]+'"/><rect x="27" y="63" width="46" height="20" rx="10" fill="'+c[1]+'"/><rect x="13" y="39" width="12" height="28" rx="6" fill="'+c[1]+'"/><rect x="75" y="39" width="12" height="28" rx="6" fill="'+c[1]+'"/><rect x="20" y="20" width="60" height="51" rx="22" fill="'+c[0]+'" stroke="'+c[1]+'" stroke-width="2"/><path d="M27 36Q30 24 44 24" fill="none" stroke="#fff" opacity=".7" stroke-width="4" stroke-linecap="round"/><rect x="27" y="35" width="46" height="30" rx="13" fill="#111D2B"/>'+eyes+'<path d="M46 56q4 5 8 0" fill="none" stroke="#B9FFF3" stroke-width="2" stroke-linecap="round"/>'+mark+hat+'</svg>';
   };
 })(window);
