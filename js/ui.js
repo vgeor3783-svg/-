@@ -28,6 +28,16 @@
     '<label><input id="legal-accept" type="checkbox"> '+esc(extra('Принимаю условия лицензии','I accept the license','Acepto la licencia'))+'</label><p><label><input id="privacy-read" type="checkbox"> '+esc(extra('Ознакомился с политикой','I have read the privacy notice','He leído el aviso de privacidad'))+'</label></p><p id="legal-error" class="err"></p><button type="button" class="btn btn-primary btn-block" data-act="acceptLegal">'+esc(extra('Продолжить','Continue','Continuar'))+'</button></div></div>';
   }
   function legalText(){return '<p>'+esc(extra('Тестовый планировщик предоставляется бесплатно для личного использования. Проверяйте расписание и результаты ИИ. Не распространяйте код без разрешения, кроме предусмотренных законом и сторонними лицензиями случаев. Обязательные права пользователя сохраняются.','Free test planner for personal use. Verify schedules and AI output. Do not redistribute code without permission except as allowed by law or third-party licenses. Mandatory user rights remain intact.','Planificador de prueba gratuito para uso personal. Verifica horarios y resultados de IA. No redistribuyas código sin permiso salvo lo permitido por ley o licencias de terceros. Se mantienen los derechos obligatorios.'))+'</p><p>'+esc(extra('Профиль, задачи и расписание хранятся на устройстве; фото — в IndexedDB. QR и экспорт могут содержать личные данные. Внешние сервисы получают запросы, фото или сетевые метаданные при использовании. Не вводите реальные персональные данные. Реквизиты правообладателя и политика для публичного выпуска ещё не утверждены.','Profile, tasks and schedule are stored locally; photos in IndexedDB. QR and exports may contain personal data. External services receive requests, photos or network metadata when used. Do not enter real personal data. Publisher details and public release policy are not finalized.','Perfil, tareas y horario se guardan localmente; fotos en IndexedDB. QR y exportaciones pueden incluir datos personales. Servicios externos reciben solicitudes, fotos o metadatos de red al usarlos. No introduzcas datos personales reales. Los datos del editor y la política pública aún no están aprobados.'))+'</p>';}
+  var alarmDraft=null;
+  function alarmDays(){return NP.DAYS_ORDER.filter(function(d){var day=new Date(2024,0,7+d);return state.timetable.on?!!NP.schoolFor(day):d>=1&&d<=5;});}
+  function alarmPlan(){
+    var days=Array.from(document.querySelectorAll('[data-alarm-day]:checked')).map(function(e){return +e.value;});
+    var prep=Number(document.getElementById('alarm-prep').value);
+    if(!days.length||!Number.isFinite(prep)||prep<0||prep>180)return null;
+    var starts=days.map(function(d){var sf=NP.schoolFor(new Date(2024,0,7+d));return sf?sf.start:null;}).filter(function(x){return x!==null;});
+    if(!starts.length)return null;
+    return Math.max(0,Math.min.apply(null,starts)-state.settings.travel-prep);
+  }
   var examSession=null;
   function examRemaining(){return examSession?Math.max(0,Math.ceil((examSession.end?examSession.end-Date.now():examSession.left)/1000)):0;}
   function examDraw(){var e=document.getElementById('extra-exam-clock');if(e){var n=examRemaining();e.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}if(examSession&&examSession.end&&examRemaining()===0){examSession.end=0;examSession.left=0;FX.play('warn');toast(extra('Время вышло','Time is up','Se acabó el tiempo'),false);}}
@@ -690,6 +700,7 @@
     h += '<div class="set-group"><div class="set-title">' + te('set.mode') + '</div><div class="set-card">' +
       '<div class="row"><span class="row-ic">' + I('sun') + '</span><label class="row-label" for="set-wake">' + te('set.wake') + '<small>' + te('set.wake.sub') + '</small></label><input class="input" id="set-wake" type="time" data-set="wake" value="' + fmt(s.wake) + '"></div>' +
       '<div class="row"><span class="row-ic">' + I('bed') + '</span><label class="row-label" for="set-sleep">' + te('set.sleep') + sleepHint() + '</label><select class="input" id="set-sleep" data-set="sleep">' + sleepOpts + '</select></div>' +
+      (window.NPAndroidNative?'<div class="row"><div class="row-label">'+esc(extra('Системный будильник','System alarm','Alarma del sistema'))+'</div><button type="button" class="btn btn-ghost" data-act="openAlarm">'+esc(extra('Настроить','Set up','Configurar'))+'</button></div>':'') +
       '<div class="row"><span class="row-ic">' + I('next') + '</span><label class="row-label" for="set-travel">' + te('set.travel') + '</label><select class="input" id="set-travel" data-set="travel">' + travelOpts + '</select></div>' +
       '<div class="row"><span class="row-ic">' + I('moon') + '</span><div class="row-label">' + te('set.bed') + '<small>' + te('set.bed.sub', { time: fmt(bed - 30) }) + '</small></div><b class="row-val">' + fmt(bed) + '</b></div></div></div>';
 
@@ -832,6 +843,14 @@
       }
       body += '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:16px">' + te('common.done') + '</button>';
       body+='<label class="btn btn-ghost btn-block" style="margin-top:8px">'+esc(extra('Распознать фото расписания','Read timetable photo','Leer foto del horario'))+'<input type="file" id="extra-photo" accept="image/jpeg,image/png,image/webp" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden"></label>';
+    } else if(sh.type==='alarm'&&alarmDraft){
+      body='<h2>'+esc(extra('Будильник Android','Android alarm','Alarma Android'))+'</h2><p class="sub">'+esc(extra('Создайте будильник в приложении «Часы». Проверьте время, дни и звук перед сохранением. Старые будильники не изменяются.','Create an alarm in the Clock app. Verify time, days and sound before saving. Existing alarms are not changed.','Crea una alarma en Reloj. Verifica hora, días y sonido antes de guardar. Las alarmas existentes no se modifican.'))+'</p>'+
+      '<div class="field"><label for="alarm-time">'+esc(extra('Время подъёма','Wake time','Hora de despertar'))+'</label><input class="input" type="time" id="alarm-time" value="'+fmt(alarmDraft.time)+'"></div>'+
+      '<div class="set-card pad">'+NP.DAYS_ORDER.map(function(d){return '<label style="display:flex;gap:12px;padding:6px"><input type="checkbox" data-alarm-day value="'+d+'" '+(alarmDraft.days.indexOf(d)>=0?'checked':'')+'>'+esc(NP.weekdayLong(d))+'</label>';}).join('')+'</div>'+
+      '<p class="note">'+esc(extra('Без выбранных дней — разовый будильник.','No days selected — one-time alarm.','Sin días seleccionados: alarma única.'))+'</p>'+
+      '<div class="field"><label for="alarm-prep">'+esc(extra('Минут на сборы','Minutes to get ready','Minutos para prepararse'))+'</label><input class="input" type="number" id="alarm-prep" min="0" max="180" value="40"></div>'+
+      '<button type="button" class="btn btn-ghost btn-block" data-act="alarmCalc">'+esc(extra('Рассчитать по расписанию','Calculate from schedule','Calcular según horario'))+'</button><p id="alarm-error" class="err"></p>'+
+      '<button type="button" class="btn btn-primary btn-block" data-act="setAlarm">'+esc(extra('Открыть системный будильник','Open system alarm','Abrir alarma del sistema'))+'</button>'+closeBtn();
     } else if(sh.type==='legal'){body='<h2>'+esc(extra('Условия и конфиденциальность','Terms and privacy','Condiciones y privacidad'))+'</h2>'+legalText()+closeBtn();
     } else if(sh.type==='photoPreview'&&photoPreview){
       body='<h2>'+esc(extra('Проверь расписание','Review timetable','Revisa el horario'))+'</h2>'+photoPreview.map(function(d){return '<p><b>'+esc(NP.weekdayLong(d.day))+'</b> '+fmt(d.start)+'–'+fmt(d.end)+'<br>'+esc(d.subjects.join(', '))+'</p>';}).join('')+'<button type="button" class="btn btn-primary btn-block" data-act="applyPhoto">'+esc(extra('Применить распознанные дни','Apply recognized days','Aplicar días reconocidos'))+'</button>'+closeBtn();
@@ -1205,6 +1224,9 @@
     extraExamStart:function(d){var m=Number(document.getElementById('extra-exam-min').value);if(!Number.isInteger(m)||m<1||m>300)return;examSession={id:d.id,end:Date.now()+m*60000,left:m*60000};renderSheet();examDraw();},
     extraExamPause:function(){if(!examSession||!examRemaining())return;if(examSession.end){examSession.left=Math.max(0,examSession.end-Date.now());examSession.end=0;}else examSession.end=Date.now()+examSession.left;examDraw();},
     extraExamFinish:function(d){examSession=null;ui.sheet={type:'done',id:d.id};render();},
+    openAlarm:function(){alarmDraft={time:state.settings.wake,days:alarmDays()};ui.sheet={type:'alarm'};render();},
+    alarmCalc:function(){var m=alarmPlan(),err=document.getElementById('alarm-error');if(m===null){err.textContent=extra('Выбери учебные дни и время сборов от 0 до 180 минут','Choose study days and 0–180 minutes to get ready','Elige días de estudio y 0–180 minutos de preparación');return;}err.textContent='';document.getElementById('alarm-time').value=fmt(m);},
+    setAlarm:function(){var input=document.getElementById('alarm-time').value;if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(input)){document.getElementById('alarm-error').textContent=extra('Укажи время','Enter a time','Indica una hora');return;}var days=Array.from(document.querySelectorAll('[data-alarm-day]:checked')).map(function(e){return +e.value+1;});var a=document.createElement('a');a.href='np-reminder://alarm?hour='+Number(input.split(':')[0])+'&minute='+Number(input.split(':')[1])+'&days='+days.join(',');document.body.appendChild(a);a.click();a.remove();},
     openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
     closeSheet: function () { ui.sheet = null; render(); },
     scrim: function (d, el, e) { if (e.target === el) { ui.sheet = null; render(); } },
