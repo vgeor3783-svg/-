@@ -35,13 +35,29 @@
     var s = typeof state !== 'undefined' && state && state.settings;
     return { start: s && s.schoolStart != null ? s.schoolStart : TEMPLATE[0].start, end: s && s.schoolEnd != null ? s.schoolEnd : TEMPLATE[0].end };
   }
+  function cleanTimetable(v) {
+    if (!v || typeof v !== 'object') return null;
+    var out = {};
+    Object.keys(v).forEach(function(k) {
+      if (!/^[0-6]$/.test(k) || !Array.isArray(v[k])) return;
+      out[k] = v[k].slice(0,24).map(function(t,i){return cleanTask({id:'study_'+k+'_'+i,title:t.title,start:t.start,end:t.end,cat:'school',status:'pending'});}).filter(function(t){return t && t.end <= 1440;}).sort(byStart);
+    });
+    return Object.keys(out).length ? out : null;
+  }
   function buildPlan(removed, buffer) {
     var sch = schoolTimes();
     var t = TEMPLATE.filter(function (x) { return removed.indexOf(x.id) < 0; })
       .map(function (x) {
         var school = x.cat === 'school';
-        return { id: x.id, title: x.title, start: school ? sch.start : x.start, end: school ? sch.end : x.end, cat: x.cat, status: 'pending', shiftedBy: 0 };
+        return { id: x.id, title: school && typeof state !== 'undefined' && state && state.settings ? ({school:'Уроки в школе',college:'Пары в колледже',university:'Пары в университете'}[state.settings.education] || x.title) : x.title, start: school ? sch.start : x.start, end: school ? sch.end : x.end, cat: x.cat, status: 'pending', shiftedBy: 0 };
       });
+    var tt = typeof state !== 'undefined' && state && state.settings && state.settings.timetable;
+    var day = new Date().getDay();
+    if (tt && Object.prototype.hasOwnProperty.call(tt,day)) {
+      t = t.filter(function(x){return x.cat !== 'school';}).concat(clone(tt[day]));
+      var edge = tt[day].reduce(function(m,x){return Math.max(m,x.end);},0);
+      t.filter(function(x){return x.cat !== 'school';}).sort(byStart).forEach(function(x){if(x.start<edge){var d=edge-x.start;x.start+=d;x.end+=d;}edge=x.end;});
+    }
     t.sort(byStart);
     if (buffer) {
       for (var i = 0; i < t.length; i++) {
@@ -89,7 +105,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [],
       guideSeen: false,
-      settings: { wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true }
+      settings: { education: 'school', timetable: null, wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -133,6 +149,8 @@
       base.fatigue = typeof s.fatigue === 'number' ? s.fatigue : null;
       if (s.tomorrow) base.tomorrow = { buffer: !!s.tomorrow.buffer, removed: Array.isArray(s.tomorrow.removed) ? s.tomorrow.removed : [] };
       if (s.settings) base.settings = {
+        education: ['school','college','university'].indexOf(s.settings.education) >= 0 ? s.settings.education : 'school',
+        timetable: cleanTimetable(s.settings.timetable),
         wake: clamp(s.settings.wake, 0, 1439, 420),
         sleep: clamp(s.settings.sleep, 6, 12, 8),
         travel: clamp(s.settings.travel, 0, 180, 20),
@@ -637,7 +655,7 @@
       if (/экзамен|контрол|егэ|огэ|зачёт|зачет/.test(t)) { cat = 'exam'; dur = 50; }
       else if (/прогул|спорт|тренир|отдых|поиграть|ютуб|сериал|фильм|почитать|книг|гулят/.test(t)) { cat = 'rest'; dur = 40; }
       else if (/алгебр|геометр|физик|хими|биолог|истори|матем|информат|домашн|урок|параграф|школ/.test(t)) { cat = 'homework'; dur = 45; }
-      if (/школ/.test(t)) { cat = 'school'; dur = 6 * 60; }
+      if (/школ|колледж|университет|\bпары\b/.test(t)) { cat = 'school'; dur = 6 * 60; }
 
       events.push({
         start: null,
@@ -667,7 +685,7 @@
     // ---------- assign categories & clean titles ----------
     function guessCat(title) {
       var t = title.toLowerCase();
-      if (/школ/.test(t)) return 'school';
+      if (/школ|колледж|университет|\bпары\b/.test(t)) return 'school';
       if (/экзамен|контрол|егэ|огэ|зачёт|зачет|тест/.test(t)) return 'exam';
       if (/прогул|спорт|тренир|отдых|поиграть|ютуб|сериал|фильм|почитать|книг|гулят|работ/.test(t)) return 'rest';
       if (/алгебр|геометр|физик|хими|биолог|истори|матем|информат|домашн|урок|параграф/.test(t)) return 'homework';
