@@ -9,7 +9,25 @@
 
   var WINDOW = 15;           /* уведомление не опаздывает дольше 15 минут, старое не показываем */
   var FIRED_KEY = 'neopozdai-fired';
-  var swReg = null;
+  var swReg = null, nativePermission='default', nativeResolve=null, nativeLast='';
+  function nativeSend(action,data){var a=document.createElement('a');a.href='np-reminder://'+action+(data?'?data='+encodeURIComponent(data):'');document.body.appendChild(a);a.click();a.remove();}
+  global.NPAndroidPermission=function(p){nativePermission=p;nativeLast='';if(nativeResolve){var resolve=nativeResolve;nativeResolve=null;resolve(p);}else{nativeSync();if(NP.hooks.syncStatus)NP.hooks.syncStatus();}};
+  function nativeSync(){
+    if(!global.NPAndroidNative)return;
+    var s=NP.state, st=s.settings, out=[],today=new Date(),now=Date.now();
+    if(s.profile&&st.notify&&nativePermission==='granted'){
+      function add(date,r){var at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),0,Math.max(0,Math.min(1439,r.at))).getTime();if(at<=now)return;var k=NP.dayKey(date)+'|'+r.id,id=0;for(var i=0;i<k.length;i++)id=(Math.imul(id,31)+k.charCodeAt(i))|0;out.push({id:(id>>>1)||1,at:at,title:r.title,body:r.body});}
+      R.list().forEach(function(r){add(today,r);});
+      var t=NP.i18n.t,fmt=NP.fmt;
+      for(var d=1;d<=7;d++){var day=new Date(today);day.setDate(day.getDate()+d);var school=NP.schoolFor(day),bed=NP.bedtime();
+        add(day,{id:'wake',at:st.wake,title:t('rem.wake.title'),body:t('rem.wake.body')+(school?t('rem.wake.leave',{time:fmt(school.start-st.travel)}):t('rem.wake.plan'))});
+        if(school){var leave=school.start-st.travel;add(day,{id:'leave:'+leave,at:leave-10,title:t('rem.leave.title'),body:t('rem.leave.body',{time:fmt(leave)})});}
+        if(bed>=1080){add(day,{id:'evening',at:bed-30,title:t('rem.evening.title'),body:t('rem.evening.body',{bed:fmt(bed)})});add(day,{id:'bed',at:bed,title:t('rem.bed.title'),body:t('rem.bed.body')});}
+      }
+    }
+    var json=JSON.stringify(out.slice(0,300));if(json!==nativeLast){nativeLast=json;nativeSend('schedule',json);}
+  }
+  R.nativeSync=nativeSync;
 
   /* ---------- что напоминать сегодня ---------- */
   R.list = function () {
@@ -37,14 +55,15 @@
   };
 
   /* ---------- уведомления браузера ---------- */
-  R.supported = function () { return typeof global.Notification === 'function'; };
-  R.permission = function () { return R.supported() ? global.Notification.permission : 'unsupported'; };
+  R.supported = function () { return !!global.NPAndroidNative || typeof global.Notification === 'function'; };
+  R.permission = function () { return global.NPAndroidNative?nativePermission:(R.supported() ? global.Notification.permission : 'unsupported'); };
   R.status = function () {
     var perm = R.permission();
     return { supported: perm !== 'unsupported', permission: perm, on: !!NP.state.settings.notify && perm === 'granted' };
   };
   /* вызывать прямо из обработчика нажатия: браузер спрашивает разрешение только после действия пользователя */
   R.request = function () {
+    if(global.NPAndroidNative)return new Promise(function(resolve){nativeResolve=resolve;nativeSend('request');});
     return new Promise(function (resolve) {
       try {
         var p = global.Notification.requestPermission(resolve);
@@ -72,7 +91,7 @@
   }
   /* разовое сообщение от других частей приложения (например, таймера фокуса) */
   R.say = function (id, title, body) { deliver({ id: id, title: title, body: body }); };
-  R.test = function () { deliver({ id: 'test', title: 'НеОпоздай', body: NP.i18n.t('rem.test.body') }, true); };
+  R.test = function () { if(global.NPAndroidNative){nativeSend('test');return;} deliver({ id: 'test', title: 'НеОпоздай', body: NP.i18n.t('rem.test.body') }, true); };
 
   function firedLoad() {
     var today = NP.dayKey(new Date());
@@ -83,6 +102,7 @@
     return { date: today, ids: {} };
   }
   function tick() {
+    if(global.NPAndroidNative){nativeSync();return;}
     var st = NP.state;
     if (!st.profile || !st.settings.notify || R.permission() !== 'granted') return;
     var now = NP.nowMin(), f = firedLoad(), changed = false;
