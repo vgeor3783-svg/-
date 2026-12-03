@@ -26,6 +26,19 @@ public class MainActivity extends Activity {
      if("permission".equals(action)){reportPermission();}
      else if("request".equals(action)){if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){getPreferences(0).edit().putBoolean("asked",true).apply();requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},124);}else reportPermission();}
      else if("schedule".equals(action)){String data=u.getQueryParameter("data");if(data!=null&&data.length()<150000)ReminderReceiver.replace(MainActivity.this,data);}
+     else if("alarm".equals(action)&&r.hasGesture()){
+      try{
+       int hour=Integer.parseInt(u.getQueryParameter("hour")),minute=Integer.parseInt(u.getQueryParameter("minute"));
+       if(hour<0||hour>23||minute<0||minute>59)return true;
+       java.util.ArrayList<Integer> days=new java.util.ArrayList<>();
+       String raw=u.getQueryParameter("days");
+       if(raw!=null&&!raw.isEmpty())for(String d:raw.split(",")){int day=Integer.parseInt(d);if(day<1||day>7)return true;if(!days.contains(day))days.add(day);}
+       Intent alarm=new Intent(android.provider.AlarmClock.ACTION_SET_ALARM);
+       alarm.putExtra(android.provider.AlarmClock.EXTRA_HOUR,hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES,minute).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE,"НеОпоздай").putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI,false);
+       if(!days.isEmpty())alarm.putIntegerArrayListExtra(android.provider.AlarmClock.EXTRA_DAYS,days);
+       startActivity(alarm);
+      }catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"Не удалось открыть системный будильник",android.widget.Toast.LENGTH_LONG).show();}
+     }
      else if("test".equals(action)){ReminderReceiver.show(MainActivity.this,999999,"НеОпоздай","Уведомления работают");}
      return true;
     } if ("file".equals(u.getScheme()) && u.toString().startsWith("file:///android_asset/")) return false;
