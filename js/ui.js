@@ -1050,6 +1050,7 @@
     }
     main.className = ui.enter ? 'enter' : '';
     if(!legalAccepted){who.hidden=true;document.getElementById('fab').hidden=true;main.innerHTML=legalPanel();return;}
+    document.body.classList.toggle('beta-navigation',!reg&&legalAccepted);
     main.innerHTML = reg ? viewRegister() : (ui.fullOverview ? viewHome()+activityBlock()+betaInsightsCard() : viewHome(ui.page||'home'))+betaNav();
     ui.enter = false;
     ui.pop = null;
@@ -1073,7 +1074,7 @@
       sh.querySelectorAll('.beta-fold').forEach(function(x,i){if(folds[i]){x.classList.add('beta-open');x.querySelector('.beta-fold-toggle').setAttribute('aria-expanded','true');}});
       sh.scrollTop = top;
     }
-    document.getElementById('fab').hidden = !state.profile || !!ui.sheet;
+    document.getElementById('fab').hidden = !legalAccepted || !state.profile || !!ui.sheet || (!ui.fullOverview && ['ai','stats'].indexOf(ui.page)>=0);
     if (sh && !same) {
       /* новая шторка: фокус внутрь (в поле ввода или на саму шторку), чтобы клавиатура работала с ней */
       var f = /^(add|custom|profile)$/.test(ui.sheet.type) ? host.querySelector('input[type="text"]') : null;
