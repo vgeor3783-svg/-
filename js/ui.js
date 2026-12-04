@@ -132,15 +132,21 @@
   function contrast(a, b) { return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
   /* цвет текста на кнопках: белый или тёмный, смотря что читается лучше на обоих концах градиента кнопки
      (для светлых оттенков вроде жёлтого или оранжевого выйдет тёмный) */
+  var hueFrame = 0;
+  function finishHuePreview() {
+    if (hueFrame) { cancelAnimationFrame(hueFrame); hueFrame = 0; }
+    document.documentElement.classList.remove('hue-preview');
+  }
   function applyTheme() {
     var h = state.settings.hue, root = document.documentElement;
-    root.style.setProperty('--h', h);
+    if (root.style.getPropertyValue('--h') !== String(h)) root.style.setProperty('--h', h);
     /* стиль из двух цветов: всё берётся из style.css, цвет текста на кнопках задан там же */
     var th = NP.THEMES.indexOf(state.settings.theme) >= 0 ? state.settings.theme : null;
-    if (th) root.setAttribute('data-theme', th); else root.removeAttribute('data-theme');
+    if (th && root.getAttribute('data-theme') !== th) root.setAttribute('data-theme', th); else if (!th && root.hasAttribute('data-theme')) root.removeAttribute('data-theme');
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
       if (!m.dataset.orig) m.dataset.orig = m.content;
-      m.content = th ? THEME_SW[th][0] : m.dataset.orig;
+      var next = th ? THEME_SW[th][0] : m.dataset.orig;
+      if (m.content !== next) m.content = next;
     });
     if (th) { root.style.removeProperty('--on-accent'); return; }
     var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -1774,7 +1780,7 @@
     if (k === 'wake') { if (!v) return; state.settings.wake = toMin(v); }
     if (k === 'sleep') state.settings.sleep = parseFloat(v);
     if (k === 'travel') state.settings.travel = parseInt(v, 10);
-    if (k === 'hue') { state.settings.hue = parseInt(v, 10) || 0; state.settings.theme = null; }
+    if (k === 'hue') { finishHuePreview(); state.settings.hue = parseInt(v, 10) || 0; state.settings.theme = null; applyTheme(); save(); document.querySelectorAll('.sw[data-act]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.act === 'setHue' && Math.abs(state.settings.hue - Number(b.dataset.h)) <= 2)); }); return; }
     if (k === 'schoolStart' || k === 'schoolEnd') {
       if (!v) return;
       var ns = k === 'schoolStart' ? toMin(v) : state.settings.schoolStart;
@@ -1793,7 +1799,11 @@
     if (!e.target) return;
     if (e.target.id === 'ai-text') { ai.draft = e.target.value; autosize(); }
     /* ползунок цвета: оттенок меняется сразу, пока двигаешь, сохраняется когда отпустишь */
-    if (e.target.id === 'hue-range') { state.settings.hue = parseInt(e.target.value, 10) || 0; state.settings.theme = null; applyTheme(); }
+    if (e.target.id === 'hue-range') {
+      state.settings.hue = parseInt(e.target.value, 10) || 0; state.settings.theme = null;
+      document.documentElement.classList.add('hue-preview');
+      if (!hueFrame) hueFrame = requestAnimationFrame(function () { hueFrame = 0; applyTheme(); });
+    }
   });
   document.addEventListener('keydown', function (e) {
     if (NP.tour.active()) return;
