@@ -459,8 +459,10 @@
     }).join('') + '</div>';
   }
 
+  window.addEventListener('np-qwen-status',function(e){var el=document.getElementById('qwen-status'),p=e.detail;if(el&&p.phase==='loading'&&p.progress!=null)el.textContent=(p.file||'')+' '+Math.round(p.progress)+'%';});
   function aiCard() {
     var modeNote=NP.aiProvider&&NP.aiProvider.available()?extra('Qwen · локально','Qwen · on-device','Qwen · local'):extra('Локальный движок пока недоступен','Local engine unavailable','Motor local no disponible');
+    var qwenControls=NP.qwenWeb&&!NP.qwenWeb.ready()?'<button type="button" class="btn btn-ghost btn-block" data-act="qwenLoad" '+(NP.qwenWeb.supported()&&!ui.qwenLoading?'':'disabled')+'>'+esc(ui.qwenLoading?extra('Загрузка Qwen…','Loading Qwen…','Cargando Qwen…'):extra('Установить Qwen3 0.6B','Install Qwen3 0.6B','Instalar Qwen3 0.6B'))+'</button><p class="fine" id="qwen-status" role="status">'+esc(NP.qwenWeb.supported()?extra('Первичная загрузка модели: требуется интернет и несколько сотен МБ.','Initial model download needs internet and several hundred MB.','La descarga inicial requiere internet y varios cientos de MB.'):extra('Требуется браузер с WebGPU и защищённый контекст.','A WebGPU browser and secure context are required.','Se requiere WebGPU y un contexto seguro.'))+'</p>':'';
     return '<section class="composer glass" data-tour="ai"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + esc('Neopozdai AI · Qwen') + '</h2>' +
       '<p class="lead">' + te('ai.lead') + '</p></div></div>' +
       '<div class="bubble"><label class="sr" for="ai-text">' + te('ai.label') + '</label>' +
@@ -468,7 +470,7 @@
       '<button type="button" class="send" data-act="aiGo" aria-label="' + esc(t('ai.send')) + '"' + (ai.busy ? ' disabled' : '') + '>' + I('send') + '</button></div>' +
       (ai.msg ? '<div class="err" role="status" style="margin-top:8px">' + esc(ai.msg) + '</div>' : '') +
       (ai.busy ? '<div class="busy-row"><span>' + te('ai.working') + ' <span class="dots"><i></i><i></i><i></i></span></span><button type="button" class="btn btn-ghost" data-act="aiStop">' + te('ai.stop') + '</button></div>' : '') +
-      '<p class="fine">' + esc(modeNote) + '</p></section>';
+      '<p class="fine">' + esc(modeNote) + '</p>'+qwenControls+'</section>';
   }
 
   function taskCard(tk, now, first) {
@@ -1387,6 +1389,7 @@
     },
     restoreAll: function () { mutate(function () { state.tomorrow.removed = []; }, t('toast.restored')); },
 
+    qwenLoad:function(){if(!NP.qwenWeb||ui.qwenLoading)return;ui.qwenLoading=true;render();NP.qwenWeb.load().then(function(){ai.msg='';}).catch(function(e){ai.msg=extra('Ошибка загрузки: ','Download error: ','Error de descarga: ')+String(e.message||e);}).finally(function(){ui.qwenLoading=false;render();});},
     aiGo: function () {
       var ta=document.getElementById('ai-text');if(ta)ai.draft=ta.value;
       var text=ai.draft.trim();if(ai.busy)return;
