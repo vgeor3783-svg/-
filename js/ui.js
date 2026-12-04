@@ -460,11 +460,14 @@
   }
 
   window.addEventListener('np-qwen-status',function(e){var el=document.getElementById('qwen-status'),p=e.detail;if(el&&p.phase==='loading'&&p.progress!=null)el.textContent=(p.file||'')+' '+Math.round(p.progress)+'%';});
+  var betaChat=[], betaChatMode=false;
+  function betaInsightsCard(){if(!NP.aiInsights)return '';var risks=NP.aiInsights.risks(),suggestions=NP.aiInsights.suggestions();return '<section class="card glass pad"><h2>'+esc(extra('Персональные рекомендации','Personal suggestions','Sugerencias personales'))+'</h2><p>'+esc(extra('Просрочено','Overdue','Atrasadas'))+': '+risks.overdue+'</p>'+(risks.upcomingOverlap?'<p>'+esc(extra('Есть пересечения задач','Tasks overlap','Hay tareas superpuestas'))+'</p>':'')+(risks.afterBed?'<p>'+esc(extra('План выходит за время сна','Plan exceeds bedtime','El plan supera la hora de dormir'))+'</p>':'')+suggestions.map(function(x){return '<p>'+te('cat.'+x.category)+': '+x.planned+' → '+x.suggested+' min ('+x.samples+' '+esc(extra('измерений','measurements','mediciones'))+')</p>';}).join('')+(!suggestions.length?'<p class="note">'+esc(extra('Нужны дополнительные измерения времени.','More timing measurements are needed.','Se necesitan más mediciones.'))+'</p>':'')+'</section>';}
   function aiCard() {
     var modeNote=NP.aiProvider&&NP.aiProvider.available()?extra('Qwen · локально','Qwen · on-device','Qwen · local'):extra('Локальный движок пока недоступен','Local engine unavailable','Motor local no disponible');
     var qwenControls=NP.qwenWeb&&!NP.qwenWeb.ready()?'<button type="button" class="btn btn-ghost btn-block" data-act="qwenLoad" '+(NP.qwenWeb.supported()&&!ui.qwenLoading?'':'disabled')+'>'+esc(ui.qwenLoading?extra('Загрузка Qwen…','Loading Qwen…','Cargando Qwen…'):extra('Установить Qwen3 0.6B','Install Qwen3 0.6B','Instalar Qwen3 0.6B'))+'</button><p class="fine" id="qwen-status" role="status">'+esc(NP.qwenWeb.supported()?extra('Первичная загрузка модели: требуется интернет и несколько сотен МБ.','Initial model download needs internet and several hundred MB.','La descarga inicial requiere internet y varios cientos de MB.'):extra('Требуется браузер с WebGPU и защищённый контекст.','A WebGPU browser and secure context are required.','Se requiere WebGPU y un contexto seguro.'))+'</p>':'';
     return '<section class="composer glass" data-tour="ai"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + esc('Neopozdai AI · Qwen') + '</h2>' +
       '<p class="lead">' + te('ai.lead') + '</p></div></div>' +
+      '<div class="seg"><button data-act="aiMode" data-mode="plan" aria-pressed="'+(!betaChatMode)+'">'+esc(extra('План','Plan','Plan'))+'</button><button data-act="aiMode" data-mode="chat" aria-pressed="'+betaChatMode+'">'+esc(extra('Диалог','Chat','Chat'))+'</button></div>'+ (betaChatMode?'<div style="max-height:300px;overflow:auto;white-space:pre-wrap">'+betaChat.map(function(x){return '<p><b>'+esc(x.role==='user'?extra('Ты','You','Tú'):'Qwen')+'</b> '+esc(x.text)+'</p>';}).join('')+'</div><button class="btn btn-ghost" data-act="aiClearChat">'+esc(extra('Очистить диалог','Clear chat','Borrar chat'))+'</button>':'')+
       '<div class="bubble"><label class="sr" for="ai-text">' + te('ai.label') + '</label>' +
       '<textarea id="ai-text" rows="2" maxlength="600" placeholder="' + esc(t('ai.ph')) + '"' + (ai.busy ? ' disabled' : '') + '>' + esc(ai.draft) + '</textarea>' +
       '<button type="button" class="send" data-act="aiGo" aria-label="' + esc(t('ai.send')) + '"' + (ai.busy ? ' disabled' : '') + '>' + I('send') + '</button></div>' +
@@ -1038,7 +1041,7 @@
     }
     main.className = ui.enter ? 'enter' : '';
     if(!legalAccepted){who.hidden=true;document.getElementById('fab').hidden=true;main.innerHTML=legalPanel();return;}
-    main.innerHTML = reg ? viewRegister() : viewHome()+activityBlock();
+    main.innerHTML = reg ? viewRegister() : viewHome()+activityBlock()+betaInsightsCard();
     ui.enter = false;
     ui.pop = null;
     autosize();
@@ -1282,7 +1285,7 @@
     acceptProposal:function(){if(!proposal||state.presets.length>=20)return;var p=JSON.parse(JSON.stringify(proposal.preset)),chosen=Array.from(document.querySelectorAll('[data-adapt]:checked')).map(function(e){return proposal.changes[+e.value];});chosen.forEach(function(c){p.tasks[c.i].end=p.tasks[c.i].start+c.next;});p.tasks.sort(function(a,b){return a.start-b.start;});for(var i=1;i<p.tasks.length;i++){var d=p.tasks[i-1].end-p.tasks[i].start;if(d>0){p.tasks[i].start+=d;p.tasks[i].end+=d;}}if(p.tasks.some(function(t){return t.end>1440;})){toast(extra('План выходит за сутки','Plan exceeds one day','El plan supera un día'),false);return;}p.id=NP.newId('p');p.name=(p.name+' · '+extra('адаптация','adapted','adaptada')).slice(0,60);state.presets.push(p);save();proposal=null;ui.sheet={type:'presets'};render();},
     openReports:function(){reportText='';ui.sheet={type:'reports'};render();},
     reportPeriod:function(d){if(reportBusy)return;reportDays=['month','year'].indexOf(d.n)>=0?d.n:[1,7,30].indexOf(+d.n)>=0?+d.n:7;reportText='';render();},
-    requestReport:function(){if(reportBusy)return;if(!allowExternal()||!getApiKey()){reportText=extra('Подключи внешний ИИ в настройках (18+)','Enable external AI in settings (18+)','Activa IA externa (18+)');render();return;}if(!confirm(extra('Передать историю задач выбранному ИИ?','Send task history to selected AI?','¿Enviar historial a la IA?')))return;reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=s;}).catch(function(){reportText=extra('Не удалось получить отчёт','Report failed','Error de informe');}).then(function(){reportBusy=false;render();});},
+    requestReport:function(){if(reportBusy)return;if(!NP.aiProvider.available()){reportText=extra('Сначала установи Qwen на главном экране','Install Qwen on the home screen first','Instala Qwen primero');render();return;}reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=String(s).slice(0,8000);}).catch(function(){reportText=extra('Не удалось получить локальный отчёт','Local report failed','Error de informe local');}).finally(function(){reportBusy=false;render();});},
     trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();save();render();}},
     betaProgress:function(d){ui.sheet={type:'betaProgress',id:d.id};renderSheet();},
     betaProgressSave:function(){var tk=findTask(ui.sheet.id);if(!tk)return;NP.takeSnapshot();var v=Number(document.getElementById('beta-percent').value);if(!Number.isFinite(v))return;(tk.stages||[]).forEach(function(z,i){var c=document.querySelector('[data-beta-stage="'+i+'"]');if(c)z.done=c.checked;});var total=(tk.stages||[]).reduce(function(a,z){return a+z.minutes;},0);tk.progress=total?Math.round(100*tk.stages.reduce(function(a,z){return a+(z.done?z.minutes:0);},0)/total):Math.max(0,Math.min(100,v));tk.pauseReason=document.getElementById('beta-reason').value.trim();if(tk.progress===100){tk.status='done';tk.actualEnd=Date.now();}ui.sheet=null;save();render();},
@@ -1390,12 +1393,15 @@
     restoreAll: function () { mutate(function () { state.tomorrow.removed = []; }, t('toast.restored')); },
 
     qwenLoad:function(){if(!NP.qwenWeb||ui.qwenLoading)return;ui.qwenLoading=true;render();NP.qwenWeb.load().then(function(){ai.msg='';}).catch(function(e){ai.msg=extra('Ошибка загрузки: ','Download error: ','Error de descarga: ')+String(e.message||e);}).finally(function(){ui.qwenLoading=false;render();});},
+    aiMode:function(d){if(ai.busy)return;betaChatMode=d.mode==='chat';ai.msg='';render();},
+    aiClearChat:function(){if(ai.busy)return;betaChat=[];render();},
     aiGo: function () {
       var ta=document.getElementById('ai-text');if(ta)ai.draft=ta.value;
       var text=ai.draft.trim();if(ai.busy)return;
       if(!text){ai.msg=t('ai.err.empty');render();return;}
       if(!NP.aiProvider||!NP.aiProvider.available()){ai.msg=extra('Локальная Qwen пока не установлена или движок недоступен.','Local Qwen is not installed or its engine is unavailable.','Qwen local no está instalado o el motor no está disponible.');render();return;}
       var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;ai.msg='';render();
+      if(betaChatMode){var previous=betaChat.slice(-6);betaChat.push({role:'user',text:text});betaChat=betaChat.slice(-12);ai.draft='';render();NP.aiInsights.chat(text,previous,{signal:ctl.signal}).then(function(answer){if(ctl.signal.aborted||ai.ctl!==ctl)return;betaChat.push({role:'assistant',text:String(answer).slice(0,3000)});betaChat=betaChat.slice(-12);ai.busy=false;render();}).catch(function(){if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;ai.msg=t('ai.err.generic');render();});return;}
       NP.aiProvider.plan(text,{signal:ctl.signal}).then(function(res){
         if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;
         if(!res.tasks.length){ai.msg=res.note||t('ai.err.noplan');render();return;}
