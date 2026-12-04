@@ -10,7 +10,7 @@
   var D = {};
 
   D.ru = {
-    "app.tag": "Твой план. Твой ритм.",
+    "app.tag": "Время не выбирают. Выбирают, как им распорядиться.",
     "lang.name": "русский",
     "common.cancel": "Отмена", "common.save": "Сохранить", "common.done": "Готово",
     "unit.min": "{n} мин", "unit.h": "{n} ч",
@@ -200,7 +200,7 @@
   };
 
   D.en = {
-    "app.tag": "Your plan. Your rhythm.",
+    "app.tag": "We can't choose our time, but we can choose how we use it.",
     "lang.name": "English",
     "common.cancel": "Cancel", "common.save": "Save", "common.done": "Done",
     "unit.min": "{n} min", "unit.h": "{n} h",
@@ -390,7 +390,7 @@
   };
 
   D.es = {
-    "app.tag": "Tu plan. Tu ritmo.",
+    "app.tag": "No elegimos el tiempo, sino cómo aprovecharlo.",
     "lang.name": "español",
     "common.cancel": "Cancelar", "common.save": "Guardar", "common.done": "Listo",
     "unit.min": "{n} min", "unit.h": "{n} h",
