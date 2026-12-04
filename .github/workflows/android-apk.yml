@@ -67,4 +67,4 @@ jobs:
           test -s "$APK"
           cp "$APK" Neopozdai-2.0.1-beta.apk
           TAG="2.0.1-beta-${GITHUB_RUN_ID}"
-          gh release create "$TAG" Neopozdai-2.0-beta.apk --target "$GITHUB_SHA" --title "Neopozdai 2.0.1 Beta" --notes "Debug APK for testing. Local Qwen compatibility is not verified on Android." --prerelease
+          gh release create "$TAG" Neopozdai-2.0.1-beta.apk --target "$GITHUB_SHA" --title "Neopozdai 2.0.1 Beta" --notes "Debug APK for testing. Local Qwen compatibility is not verified on Android." --prerelease
