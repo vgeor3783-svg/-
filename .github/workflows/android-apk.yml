@@ -4,7 +4,7 @@ on:
     branches: [neopozdai-full-update, neopozdai-2.0-beta]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -37,3 +37,15 @@ jobs:
         with:
           name: Neopozdai-${{ github.ref_name }}-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish beta APK to private repository release
+        if: github.ref_name == 'neopozdai-2.0-beta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          cp "$APK" Neopozdai-2.0-beta.apk
+          TAG="2.0-beta-${GITHUB_RUN_ID}"
+          gh release create "$TAG" Neopozdai-2.0-beta.apk --target "$GITHUB_SHA" --title "Neopozdai 2.0 Beta" --notes "Debug APK for testing. Local Qwen compatibility is not verified on Android." --prerelease
