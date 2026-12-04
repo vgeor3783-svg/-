@@ -550,3 +550,8 @@ body.has-player .focus { bottom: calc(var(--player-h, 0px) + 18px + env(safe-are
 .beta-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .beta-shortcuts{display:grid;gap:8px;margin:12px 0}
 @media(prefers-reduced-motion:reduce){.beta-nav button{transition:none}}
+
+/* Keep the add-task button above navigation and floating player controls. */
+body.beta-navigation .fab{bottom:calc(88px + var(--player-h,0px) + var(--focus-h,0px) + env(safe-area-inset-bottom,0px));}
+body.beta-navigation .beta-nav{bottom:calc(8px + var(--player-h,0px) + var(--focus-h,0px) + env(safe-area-inset-bottom,0px));margin-bottom:150px;}
+.fab[hidden]{display:none!important}
