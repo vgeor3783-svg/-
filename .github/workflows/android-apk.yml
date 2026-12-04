@@ -47,7 +47,7 @@ jobs:
           mkdir -p android/app/src/main/assets
           cp neopozdai.html android/app/src/main/assets/
           cp -r js css android/app/src/main/assets/
-          gradle -p android assembleDebug
+          gradle -p android -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' --max-workers=2 assembleDebug
           if [ "$GITHUB_REF_NAME" = "neopozdai-2.0-beta" ]; then
             unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -E "assets/qwen3.gguf|lib/arm64-v8a/libnpqwen.so"
             test "$(stat -c%s android/app/build/outputs/apk/debug/app-debug.apk)" -gt 300000000
