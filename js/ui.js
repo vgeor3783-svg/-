@@ -789,7 +789,7 @@
       '<button type="button" class="btn btn-ghost btn-block" data-act="openReset">' + te('btn.reset') + '</button>' +
       '<button type="button" class="btn btn-danger btn-block" data-act="openLogout">' + te('btn.delete') + '</button></div></div>' +
       '<button type="button" class="btn btn-primary btn-block" data-act="closeSheet" style="margin-top:16px">' + te('common.done') + '</button>';
-    return h;
+    return h.replace(/<div class="set-group"><div class="set-title">(.*?)<\/div>/g, function(_,title){return '<div class="set-group beta-fold"><button type="button" class="set-title beta-fold-toggle" aria-expanded="false" data-act="betaFold">'+title+' <span aria-hidden="true">⌄</span></button>';});
   }
 
   function sheetHtml() {
@@ -1051,6 +1051,7 @@
     var host = document.getElementById('sheet');
     var old = host.querySelector('.sheet');
     var top = old ? old.scrollTop : 0;
+    var folds=old?Array.from(old.querySelectorAll('.beta-fold')).map(function(x){return x.classList.contains('beta-open');}):[];
     var type = ui.sheet ? ui.sheet.type : '';
     var same = host.dataset.type === type && !!old;
     host.innerHTML = sheetHtml();
@@ -1060,6 +1061,7 @@
       /* та же шторка перерисована (например, сменили настройку): без повторной анимации появления */
       sh.style.animation = 'none';
       host.querySelector('.scrim').style.animation = 'none';
+      sh.querySelectorAll('.beta-fold').forEach(function(x,i){if(folds[i]){x.classList.add('beta-open');x.querySelector('.beta-fold-toggle').setAttribute('aria-expanded','true');}});
       sh.scrollTop = top;
     }
     document.getElementById('fab').hidden = !state.profile || !!ui.sheet;
@@ -1287,6 +1289,7 @@
     trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();save();render();}},
     betaProgress:function(d){ui.sheet={type:'betaProgress',id:d.id};renderSheet();},
     betaProgressSave:function(){var tk=findTask(ui.sheet.id);if(!tk)return;NP.takeSnapshot();var v=Number(document.getElementById('beta-percent').value);if(!Number.isFinite(v))return;(tk.stages||[]).forEach(function(z,i){var c=document.querySelector('[data-beta-stage="'+i+'"]');if(c)z.done=c.checked;});var total=(tk.stages||[]).reduce(function(a,z){return a+z.minutes;},0);tk.progress=total?Math.round(100*tk.stages.reduce(function(a,z){return a+(z.done?z.minutes:0);},0)/total):Math.max(0,Math.min(100,v));tk.pauseReason=document.getElementById('beta-reason').value.trim();if(tk.progress===100){tk.status='done';tk.actualEnd=Date.now();}ui.sheet=null;save();render();},
+    betaFold:function(d,el){var group=el.parentElement;var open=group.classList.toggle('beta-open');el.setAttribute('aria-expanded',String(open));},
     openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
     closeSheet: function () { ui.sheet = null; render(); },
     scrim: function (d, el, e) { if (e.target === el) { ui.sheet = null; render(); } },
