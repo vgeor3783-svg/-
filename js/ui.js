@@ -460,13 +460,8 @@
   }
 
   function aiCard() {
-    var prov = state.settings.aiProvider || 'none';
-    var modeNote;
-    if (ai.ready) modeNote = t('ai.mode.claude');
-    else if (prov !== 'none' && getApiKey()) modeNote = t('ai.mode.own', { prov: NP.providerName(prov) });
-    else if (prov !== 'none') modeNote = t('ai.mode.nokey');
-    else modeNote = t('ai.mode.local');
-    return '<section class="composer glass" data-tour="ai"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + te(ai.ready ? 'ai.title.claude' : 'ai.title.local') + '</h2>' +
+    var modeNote=NP.aiProvider&&NP.aiProvider.available()?extra('Qwen · локально','Qwen · on-device','Qwen · local'):extra('Локальный движок пока недоступен','Local engine unavailable','Motor local no disponible');
+    return '<section class="composer glass" data-tour="ai"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + esc('Neopozdai AI · Qwen') + '</h2>' +
       '<p class="lead">' + te('ai.lead') + '</p></div></div>' +
       '<div class="bubble"><label class="sr" for="ai-text">' + te('ai.label') + '</label>' +
       '<textarea id="ai-text" rows="2" maxlength="600" placeholder="' + esc(t('ai.ph')) + '"' + (ai.busy ? ' disabled' : '') + '>' + esc(ai.draft) + '</textarea>' +
@@ -1393,81 +1388,18 @@
     restoreAll: function () { mutate(function () { state.tomorrow.removed = []; }, t('toast.restored')); },
 
     aiGo: function () {
-      var ta = document.getElementById('ai-text');
-      if (ta) ai.draft = ta.value;
-      var text = ai.draft.trim();
-      if (ai.busy) return;
-      if (!text) { FX.play('warn'); ai.msg = t('ai.err.empty'); render(); return; }
-      if(!allowExternal()){var local=localPlan(text);if(local&&local.tasks&&local.tasks.length){ai.result=local;ui.sheet={type:'aiPlan'};render();}else{ai.msg=t('ai.err.noplan');render();}return;}
-      FX.play('tap');
-      ai.busy = true; ai.msg = ''; render();
-
-      function showRes(res) {
-        ai.busy = false;
-        if (!res || !res.tasks || !res.tasks.length) {
-          FX.play('warn');
-          ai.msg = (res && res.note) || t('ai.err.noplan');
-          render();
-          return;
-        }
-        ai.result = res;
-        ui.sheet = { type: 'aiPlan' };
-        FX.play('open');
-        render();
-      }
-      function showErr(msg) {
-        ai.busy = false;
-        FX.play('warn');
-        ai.msg = msg || t('ai.err.generic');
-        render();
-      }
-      /* локальный разбор понимает только русский текст */
-      function useLocal() {
-        if (NP.i18n.lang !== 'ru') { showErr(t('ai.err.localonly')); return; }
-        try {
-          showRes(localPlan(text));
-        } catch (e) {
-          showErr(t('ai.err.catch'));
-        }
-      }
-      function ownFailed(e2) {
-        var m = aiErrText(e2);
-        if (NP.i18n.lang === 'ru') { showErr(t('ai.err.fallback', { msg: m })); setTimeout(useLocal, 400); }
-        else showErr(t('ai.err.unavail', { msg: m }));
-      }
-
-      /* 1) Claude, если доступен */
-      if (ai.ready && ai.sample) {
-        ai.ctl = new AbortController();
-        ai.sample.json(aiPrompt(text), { signal: ai.ctl.signal, cache: false }).then(function (data) {
-          showRes(aiClean(data));
-        }).catch(function (e) {
-          var err = aiError(e);
-          if (err) { showErr(err); return; }
-          if ((state.settings.aiProvider || 'none') !== 'none' && getApiKey()) {
-            apiPlan(text).then(showRes).catch(ownFailed);
-          } else {
-            useLocal();
-          }
-        });
-        return;
-      }
-
-      /* 2) свой API-ключ */
-      if ((state.settings.aiProvider || 'none') !== 'none' && getApiKey()) {
-        apiPlan(text).then(showRes).catch(function (e) {
-          var m = e && e.message;
-          if (m === 'no_api') { useLocal(); return; }
-          if (m === 'bad_json') { showErr(t('ai.err.badjson')); return; }
-          ownFailed(e);
-        });
-        return;
-      }
-
-      /* 3) локальный разбор */
-      setTimeout(useLocal, 40);
+      var ta=document.getElementById('ai-text');if(ta)ai.draft=ta.value;
+      var text=ai.draft.trim();if(ai.busy)return;
+      if(!text){ai.msg=t('ai.err.empty');render();return;}
+      if(!NP.aiProvider||!NP.aiProvider.available()){ai.msg=extra('Локальная Qwen пока не установлена или движок недоступен.','Local Qwen is not installed or its engine is unavailable.','Qwen local no está instalado o el motor no está disponible.');render();return;}
+      var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;ai.msg='';render();
+      NP.aiProvider.plan(text,{signal:ctl.signal}).then(function(res){
+        if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;
+        if(!res.tasks.length){ai.msg=res.note||t('ai.err.noplan');render();return;}
+        ai.result=res;ui.sheet={type:'aiPlan'};render();
+      }).catch(function(){if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;ai.msg=t('ai.err.generic');render();});
     },
-    aiStop: function () { if (ai.ctl) ai.ctl.abort(); ai.busy = false; render(); },
+    aiStop:function(){if(ai.ctl)ai.ctl.abort();ai.busy=false;render();},
     aiApply: function (d) {
       var res = ai.result; if (!res) return;
       mutate(function () {
