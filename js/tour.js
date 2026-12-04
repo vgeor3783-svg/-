@@ -19,6 +19,17 @@
     { id: 'bye', target: null, variant: 'classic', family: true }
   ];
 
+  var BASE=STEPS.slice(), beforeStep=null;
+  var NEW=[
+    {id:'nav',target:'beta-nav',page:'home',variant:'classic',title:['Навигация','Navigation','Navegación'],text:['Главная показывает прогресс. План, ИИ и статистика теперь имеют отдельные экраны.','Home shows your progress. Plan, AI and statistics have separate screens.','Inicio muestra tu progreso. Plan, IA y estadísticas tienen pantallas propias.']},
+    {id:'stages',target:'beta-stages',page:'plan',variant:'cap',title:['Этапы и прогресс','Stages and progress','Etapas y progreso'],text:['При создании задачи можно указать свою категорию и этапы. В карточке отмечай выполненные этапы или процент готовности.','Add a custom category and stages when creating a task. Mark completed stages or record progress in the task card.','Añade una categoría y etapas al crear una tarea. Marca etapas o registra el progreso en la tarjeta.']},
+    {id:'qwen',target:'ai',page:'ai',variant:'party',title:['Локальная Qwen','Local Qwen','Qwen local'],text:['Установи модель в совместимом браузере с WebGPU. После загрузки доступны план и диалог. Проверь предложенное расписание перед применением.','Install the model in a compatible WebGPU browser. After loading, use planning or chat. Review proposed schedules before applying.','Instala el modelo en un navegador compatible con WebGPU. Tras la carga, usa el plan o chat. Revisa los horarios propuestos antes de aplicarlos.']},
+    {id:'insights',target:'beta-insights',page:'ai',variant:'glasses',title:['Рекомендации','Suggestions','Sugerencias'],text:['Начинай и завершай задачи, чтобы появились измерения длительности. Рекомендации используют накопленные данные, а не угадывают причины.','Start and finish tasks to collect duration measurements. Suggestions use recorded data rather than guessing causes.','Inicia y termina tareas para medir su duración. Las sugerencias usan datos registrados, no causas inventadas.']},
+    {id:'stats',target:'beta-activity',page:'stats',variant:'glasses',title:['Статистика','Statistics','Estadísticas'],text:['Здесь доступны история, отчёты и награды за серии. Для анализа Qwen сначала загрузи модель.','Find history, reports and streak rewards here. Load Qwen before requesting AI analysis.','Aquí están el historial, informes y recompensas. Carga Qwen antes de pedir análisis.']},
+    {id:'folds',target:'settings',page:'home',variant:'classic',title:['Настройки','Settings','Ajustes'],text:['Открой профиль или настройки в навигации. Разделы раскрываются по нажатию. Цвет, язык и темы остались прежними.','Open your profile or Settings in navigation. Expand sections by tapping. Colors, language and themes are preserved.','Abre el perfil o Ajustes en la navegación. Pulsa para desplegar secciones. Se conservan colores, idioma y temas.']}
+  ];
+  function languageIndex(){return NP.i18n.lang==='en'?1:NP.i18n.lang==='es'?2:0;}
+  function catalog(){return NEW.map(function(s){return {id:s.id,title:s.title[languageIndex()]};});}
   var root, spot, card, claude, family, titleEl, textEl, dotsEl, backBtn, nextBtn, xBtn;
   var step = 0, onDone = null, runTimer = null, lastLeft = null, prevOverflow = '', active = false;
 
@@ -108,8 +119,9 @@
   function go(i, first) {
     step = clamp(i, 0, STEPS.length - 1);
     var s = STEPS[step], last = step === STEPS.length - 1;
-    titleEl.textContent = t('tour.' + s.id + '.title');
-    textEl.textContent = t('tour.' + s.id + '.text');
+    if(beforeStep)beforeStep(s);
+    titleEl.textContent = s.title?s.title[languageIndex()]:t('tour.' + s.id + '.title');
+    textEl.textContent = s.text?s.text[languageIndex()]:t('tour.' + s.id + '.text');
     dotsEl.innerHTML = STEPS.map(function (_, k) { return '<i class="' + (k === step ? 'on' : '') + '"></i>'; }).join('');
     backBtn.textContent = t('tour.back'); backBtn.hidden = step === 0;
     nextBtn.textContent = last ? t('tour.finish') : t('tour.next');
@@ -179,14 +191,19 @@
     window.removeEventListener('resize', onResize);
     root.remove();
     document.body.style.overflow = prevOverflow;
-    var cb = onDone; onDone = null;
+    var cb = onDone; onDone = null; beforeStep=null;
     if (cb) cb(!!finished);
   }
 
   NP.tour = {
     active: function () { return active; },
+    catalog: catalog,
     start: function (opts) {
       if (active) return;
+      opts=opts||{};
+      STEPS=opts.chapter?NEW.filter(function(x){return x.id===opts.chapter;}):opts.updated?NEW.slice():BASE.slice(0,-1).concat(NEW,BASE.slice(-1));
+      if(!STEPS.length)return;
+      beforeStep=opts.beforeStep||null;
       active = true; lastLeft = null;
       onDone = opts && opts.onDone;
       prevOverflow = document.body.style.overflow;
