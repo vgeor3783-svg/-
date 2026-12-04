@@ -51,6 +51,14 @@
         out.push({ id: 'task:' + x.id + ':' + x.start, at: Math.max(0, x.start - 5), title: NP.taskTitle(x), body: t('rem.task.body', { time: fmt(x.start) }) });
       });
     }
+    /* One proactive risk reminder per day, only during waking hours. */
+    if(st.notifyTasks!==false && st.smartNotify!==false && NP.aiInsights){
+      var risk=NP.aiInsights.risks(),at=Math.max(st.wake+30,Math.min(18*60,bed>=1080?bed-60:18*60));
+      if(at>=st.wake&&at<22*60&&(risk.upcomingOverlap||risk.afterBed||risk.overdue>=2)){
+        var lang=NP.i18n.lang,body=lang==='en'?'Review overdue tasks, overlaps and bedtime before continuing.':lang==='es'?'Revisa las tareas atrasadas, los cruces y la hora de dormir.':'Проверь просроченные дела, пересечения и время отбоя.';
+        out.push({id:'smart-risk',at:at,title:'НеОпоздай · AI',body:body});
+      }
+    }
     return out.map(function (r) { r.at = Math.max(0, Math.min(1439, r.at)); return r; });
   };
 
