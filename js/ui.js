@@ -32,7 +32,7 @@
   var rewardMascots=[{id:'classic',n:0,name:'Claude'},{id:'pixel',n:3,name:'Codex'},{id:'gpt',n:7,name:'ChatGPT'},{id:'orbit',n:14,name:'Gemini'},{id:'spark',n:21,name:'Grok'},{id:'wave',n:30,name:'DeepSeek'},{id:'qwen',n:60,name:'Qwen'},{id:'nova',n:100,name:'Legendary'}];
   function presetsBuilt(){var school=NP.TEMPLATE[0],base=NP.TEMPLATE.map(function(x){return Object.assign({},x,{status:'pending',shiftedBy:0});});function make(id,title,tasks){return {id:id,name:title,tasks:tasks};}return [make('study',extra('Учебный день','Study day','Día de estudio'),base),make('exam',extra('Подготовка к экзаменам','Exam preparation','Preparación de exámenes'),base.map(function(x){return Object.assign({},x,{title:x.cat==='exam'?extra('Подготовка к экзаменам','Exam preparation','Preparación de exámenes'):x.title});})),make('rest',extra('Выходной','Day off','Día libre'),[{id:'r1',title:extra('Отдых','Rest','Descanso'),cat:'rest',start:600,end:720},{id:'r2',title:extra('Личное время','Personal time','Tiempo personal'),cat:'other',start:900,end:1020}])];}
   function presetList(){return presetsBuilt().filter(function(p){return !state.presets.some(function(q){return q.id===p.id;});}).concat(state.presets||[]);}
-  function activityBlock(){var x=NP.streak(),by={};x.rows.forEach(function(h){by[h.date]=h;});var cells='';for(var i=83;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=NP.dayKey(d),h=by[k],n=h&&h.done?Math.min(4,h.done):0;cells+='<span title="'+esc(k+': '+(h?h.done:0))+'" style="aspect-ratio:1;border-radius:3px;background:'+['var(--line, #8883)','#b7e4c7','#74c69d','#40916c','#166534'][n]+'"></span>';}return '<section class="glass" style="padding:14px;margin:12px 0"><b>🔥 '+x.current+' · '+esc(extra('дней подряд','day streak','días seguidos'))+'</b><p class="note">'+esc(extra('Рекорд','Record','Récord'))+': '+x.best+'</p><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-template-columns:repeat(12,1fr);gap:4px">'+cells+'</div><div class="actions" style="margin-top:10px"><button class="btn btn-ghost" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost" data-act="openReports">'+esc(extra('Отчёты','Reports','Informes'))+'</button><button class="btn btn-ghost" data-act="openRewards">'+esc(extra('Маскоты','Mascots','Mascotas'))+'</button><button class="btn btn-ghost" data-act="openRoutine">'+esc(extra('Календарь','Calendar','Calendario'))+'</button></div></section>';}
+  function activityBlock(){var x=NP.streak(),by={};x.rows.forEach(function(h){by[h.date]=h;});var cells='';for(var i=83;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);var k=NP.dayKey(d),h=by[k],n=h&&h.done?Math.min(4,h.done):0;cells+='<span title="'+esc(k+': '+(h?h.done:0))+'" style="aspect-ratio:1;border-radius:3px;background:'+['var(--line, #8883)','#b7e4c7','#74c69d','#40916c','#166534'][n]+'"></span>';}return '<section class="glass" data-tour="beta-activity" style="padding:14px;margin:12px 0"><b>🔥 '+x.current+' · '+esc(extra('дней подряд','day streak','días seguidos'))+'</b><p class="note">'+esc(extra('Рекорд','Record','Récord'))+': '+x.best+'</p><div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-template-columns:repeat(12,1fr);gap:4px">'+cells+'</div><div class="actions" style="margin-top:10px"><button class="btn btn-ghost" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost" data-act="openReports">'+esc(extra('Отчёты','Reports','Informes'))+'</button><button class="btn btn-ghost" data-act="openRewards">'+esc(extra('Маскоты','Mascots','Mascotas'))+'</button><button class="btn btn-ghost" data-act="openRoutine">'+esc(extra('Календарь','Calendar','Calendario'))+'</button></div></section>';}
   function presetProposal(){var rows=NP.reportRows(30),groups={};rows.forEach(function(h){(h.details||[]).forEach(function(t){if(!t.done||t.cat==='school')return;var k=t.cat+'|'+t.title,g=groups[k]||(groups[k]={n:0,sum:0});var delta=(t.end-t.start)-(t.originalEnd-t.originalStart);g.n++;g.sum+=delta;});});return groups;}
   var alarmDraft=null;
   function alarmDays(){return NP.DAYS_ORDER.filter(function(d){var day=new Date(2024,0,7+d);return state.timetable.on?!!NP.schoolFor(day):d>=1&&d<=5;});}
@@ -461,7 +461,7 @@
 
   window.addEventListener('np-qwen-status',function(e){var el=document.getElementById('qwen-status'),p=e.detail;if(el&&p.phase==='loading'&&p.progress!=null)el.textContent=(p.file||'')+' '+Math.round(p.progress)+'%';});
   var betaChat=[], betaChatMode=false;
-  function betaInsightsCard(){if(!NP.aiInsights)return '';var risks=NP.aiInsights.risks(),suggestions=NP.aiInsights.suggestions();return '<section class="card glass pad"><h2>'+esc(extra('Персональные рекомендации','Personal suggestions','Sugerencias personales'))+'</h2><p>'+esc(extra('Просрочено','Overdue','Atrasadas'))+': '+risks.overdue+'</p>'+(risks.upcomingOverlap?'<p>'+esc(extra('Есть пересечения задач','Tasks overlap','Hay tareas superpuestas'))+'</p>':'')+(risks.afterBed?'<p>'+esc(extra('План выходит за время сна','Plan exceeds bedtime','El plan supera la hora de dormir'))+'</p>':'')+suggestions.map(function(x){return '<p>'+te('cat.'+x.category)+': '+x.planned+' → '+x.suggested+' min ('+x.samples+' '+esc(extra('измерений','measurements','mediciones'))+')</p>';}).join('')+(!suggestions.length?'<p class="note">'+esc(extra('Нужны дополнительные измерения времени.','More timing measurements are needed.','Se necesitan más mediciones.'))+'</p>':'')+'</section>';}
+  function betaInsightsCard(){if(!NP.aiInsights)return '';var risks=NP.aiInsights.risks(),suggestions=NP.aiInsights.suggestions();return '<section class="card glass pad" data-tour="beta-insights"><h2>'+esc(extra('Персональные рекомендации','Personal suggestions','Sugerencias personales'))+'</h2><p>'+esc(extra('Просрочено','Overdue','Atrasadas'))+': '+risks.overdue+'</p>'+(risks.upcomingOverlap?'<p>'+esc(extra('Есть пересечения задач','Tasks overlap','Hay tareas superpuestas'))+'</p>':'')+(risks.afterBed?'<p>'+esc(extra('План выходит за время сна','Plan exceeds bedtime','El plan supera la hora de dormir'))+'</p>':'')+suggestions.map(function(x){return '<p>'+te('cat.'+x.category)+': '+x.planned+' → '+x.suggested+' min ('+x.samples+' '+esc(extra('измерений','measurements','mediciones'))+')</p>';}).join('')+(!suggestions.length?'<p class="note">'+esc(extra('Нужны дополнительные измерения времени.','More timing measurements are needed.','Se necesitan más mediciones.'))+'</p>':'')+'</section>';}
   function aiCard() {
     var modeNote=NP.aiProvider&&NP.aiProvider.available()?extra('Qwen · локально','Qwen · on-device','Qwen · local'):extra('Локальный движок пока недоступен','Local engine unavailable','Motor local no disponible');
     var qwenControls=NP.qwenWeb&&!NP.qwenWeb.ready()?'<button type="button" class="btn btn-ghost btn-block" data-act="qwenLoad" '+(NP.qwenWeb.supported()&&!ui.qwenLoading?'':'disabled')+'>'+esc(ui.qwenLoading?extra('Загрузка Qwen…','Loading Qwen…','Cargando Qwen…'):extra('Установить Qwen3 0.6B','Install Qwen3 0.6B','Instalar Qwen3 0.6B'))+'</button><p class="fine" id="qwen-status" role="status">'+esc(NP.qwenWeb.supported()?extra('Первичная загрузка модели: требуется интернет и несколько сотен МБ.','Initial model download needs internet and several hundred MB.','La descarga inicial requiere internet y varios cientos de MB.'):extra('Требуется браузер с WebGPU и защищённый контекст.','A WebGPU browser and secure context are required.','Se requiere WebGPU y un contexto seguro.'))+'</p>':'';
@@ -510,7 +510,7 @@
       if (sf && sf.subjects.length) lessons = '<small class="task-sub">' + esc(sf.subjects.join(' · ')) + '</small>';
     }
     if(tk.category) chips += '<span class="chip">'+esc(tk.category)+'</span>';
-    if(!isDone) actions += '<button type="button" class="btn btn-ghost btn-block" data-act="betaProgress" data-id="'+esc(tk.id)+'">'+esc(extra('Прогресс и этапы','Progress and stages','Progreso y etapas'))+' · '+Math.round(tk.progress||0)+'%</button>';
+    if(!isDone) actions += '<button type="button" class="btn btn-ghost btn-block" data-tour="beta-stages" data-act="betaProgress" data-id="'+esc(tk.id)+'">'+esc(extra('Прогресс и этапы','Progress and stages','Progreso y etapas'))+' · '+Math.round(tk.progress||0)+'%</button>';
     var thumbs = imgs.length ? '<div class="thumbs">' + imgs.map(function (i) {
       return '<button type="button" class="thumb" data-act="openImg" data-ref="task" data-id="' + esc(tk.id) + '" data-img="' + esc(i) + '" aria-label="' + esc(t('img.open')) + '"><img data-img-src="' + esc(i) + '" alt=""></button>';
     }).join('') + '</div>' : '';
@@ -965,6 +965,8 @@
         }).join('') + '</div>' +
         (warn ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>' + te('confirm.warn', { title: taskTitle(warn), end: fmt(warn.end), bed: fmt(bedtime()) }) + '</div></div>' : '') +
         '<button type="button" class="btn btn-primary btn-block" data-act="confirmShift" data-id="' + esc(tk.id) + '" data-m="' + sh.m + '" style="margin-bottom:8px">' + te('confirm.yes') + '</button>' + closeBtn();
+    } else if(sh.type==='betaGuide'){
+      body='<h2>'+esc(extra('Обучение','Guide','Guía'))+'</h2><button class="btn btn-primary btn-block" data-act="betaGuideStart">'+esc(extra('Полное обучение','Full guide','Guía completa'))+'</button><button class="btn btn-ghost btn-block" data-act="betaGuideStart" data-mode="updated">'+esc(extra('Что нового в 2.0','What is new in 2.0','Novedades de 2.0'))+'</button>'+NP.tour.catalog().map(function(x){return '<button class="btn btn-ghost btn-block" data-act="betaGuideStart" data-chapter="'+esc(x.id)+'">'+esc(x.title)+'</button>';}).join('')+closeBtn();
     } else if (sh.type === 'betaProgress') {
       var pt=findTask(sh.id); if(!pt)return '';
       body='<h2>'+esc(taskTitle(pt))+'</h2>'+ (pt.stages||[]).map(function(z,i){return '<label class="row"><input type="checkbox" data-beta-stage="'+i+'" '+(z.done?'checked':'')+'><span class="row-label">'+esc(z.title)+'</span><small>'+z.minutes+' min</small></label>';}).join('')+
@@ -1024,7 +1026,7 @@
     fab.setAttribute('aria-label', t('fab.aria'));
     document.getElementById('who').setAttribute('aria-label', t('set.title'));
   }
-  function betaNav(){var items=[['home','clock',extra('Главная','Home','Inicio')],['plan','plan',extra('План','Plan','Plan')],['ai','spark','ИИ',''],['stats','target',extra('Статистика','Stats','Estadísticas')]];return '<nav class="beta-nav glass" aria-label="'+esc(extra('Разделы','Sections','Secciones'))+'">'+items.map(function(x){return '<button type="button" data-act="betaPage" data-page="'+x[0]+'" aria-current="'+((ui.page||'home')===x[0]?'page':'false')+'">'+I(x[1])+'<span>'+esc(x[0]==='ai'?extra('ИИ','AI','IA'):x[2])+'</span></button>';}).join('')+'<button type="button" data-act="openSettings">'+I('palette')+'<span>'+esc(extra('Настройки','Settings','Ajustes'))+'</span></button></nav>';}
+  function betaNav(){var items=[['home','clock',extra('Главная','Home','Inicio')],['plan','plan',extra('План','Plan','Plan')],['ai','spark','ИИ',''],['stats','target',extra('Статистика','Stats','Estadísticas')]];return '<nav class="beta-nav glass" data-tour="beta-nav" aria-label="'+esc(extra('Разделы','Sections','Secciones'))+'">'+items.map(function(x){return '<button type="button" data-act="betaPage" data-page="'+x[0]+'" aria-current="'+((ui.page||'home')===x[0]?'page':'false')+'">'+I(x[1])+'<span>'+esc(x[0]==='ai'?extra('ИИ','AI','IA'):x[2])+'</span></button>';}).join('')+'<button type="button" data-act="openSettings">'+I('palette')+'<span>'+esc(extra('Настройки','Settings','Ajustes'))+'</span></button></nav>';}
   function betaHomeLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-primary btn-block" data-act="betaPage" data-page="plan">'+esc(extra('План на сегодня','Today’s plan','Plan de hoy'))+'</button><button class="btn btn-ghost btn-block" data-act="betaPage" data-page="ai">'+esc(extra('Спросить Qwen','Ask Qwen','Preguntar a Qwen'))+'</button><button class="btn btn-ghost btn-block" data-act="openCalendar">'+esc(extra('Напоминания и календарь','Reminders and calendar','Recordatorios y calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="betaOverview">'+esc(extra('Полный обзор дня','Full day overview','Vista completa del día'))+'</button></div>';}
   function betaPlanLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost btn-block" data-act="openRoutine">'+esc(extra('Календарь','Calendar','Calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="openTimetable">'+esc(extra('Расписание занятий','Class timetable','Horario de clases'))+'</button></div>';}
   function renderMain() {
@@ -1083,19 +1085,21 @@
   function render() { renderMain(); renderSheet(); }
 
   /* ---------- гид: Claude показывает приложение ---------- */
-  function startTour() {
-    if (!state.profile || NP.tour.active()) return;
-    ui.sheet = null; ui.fullOverview=true; render();
-    window.scrollTo(0, 0);
-    setTimeout(function () {
-      NP.tour.start({
-        onDone: function (finished) {
-          state.guideSeen = true; save();
-          window.scrollTo(0, 0);
-          FX.play(finished ? 'cheer' : 'tap');
-        }
-      });
-    }, 450);
+  function startTour(opts) {
+    if (!state.profile || NP.tour.active() || ui.tourStarting) return;
+    opts=opts||{};ui.tourStarting=true;
+    ui.sheet=null;ui.fullOverview=!opts.chapter&&!opts.updated;render();
+    window.scrollTo(0,0);
+    setTimeout(function(){
+      ui.tourStarting=false;if(!state.profile)return;
+      NP.tour.start({chapter:opts.chapter,updated:opts.updated,beforeStep:function(step){
+        if(step.page){ui.page=step.page;ui.fullOverview=false;}else ui.fullOverview=true;
+        renderMain();
+      },onDone:function(finished){
+        state.guideSeen=true;save();ui.page='home';ui.fullOverview=false;render();
+        window.scrollTo(0,0);FX.play(finished?'cheer':'tap');
+      }});
+    },250);
   }
 
   /* ---------- картинки: показ и загрузка ---------- */
@@ -1690,7 +1694,8 @@
       render(); toast(t('toast.img.deleted'), false);
     },
 
-    openGuide: function () { startTour(); },
+    openGuide: function () { ui.sheet={type:'betaGuide'};renderSheet(); },
+    betaGuideStart:function(d){startTour(d.chapter?{chapter:d.chapter}:d.mode==='updated'?{updated:true}:{});},
     credit: function () {
       FX.play('cheer'); FX.haptic(20);
       toast(t('toast.credit'), false);
