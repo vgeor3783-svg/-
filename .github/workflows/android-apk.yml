@@ -1,7 +1,7 @@
 name: Full Android APK
 on:
   push:
-    branches: [neopozdai-full-update]
+    branches: [neopozdai-full-update, neopozdai-2.0-beta]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,5 +35,5 @@ jobs:
           gradle -p android assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Neopozdai-full-test-apk
+          name: Neopozdai-${{ github.ref_name }}-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
