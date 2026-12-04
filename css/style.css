@@ -531,3 +531,8 @@ body.has-player .focus { bottom: calc(var(--player-h, 0px) + 18px + env(safe-are
   .hero h1 { font-size: 19px; }
   .face { width: 48px; height: 48px; }
 }
+
+/* 2.0 beta: avoid expensive animated recoloring during live hue preview. */
+.hue-preview .bg i { transition: none !important; animation-play-state: paused; }
+.hue-preview .sheet, .hue-preview .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hue-preview .sw, .hue-preview .btn, .hue-preview .seg button { transition: none !important; }
