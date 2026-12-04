@@ -509,6 +509,8 @@
       var sf = NP.schoolFor(new Date());
       if (sf && sf.subjects.length) lessons = '<small class="task-sub">' + esc(sf.subjects.join(' · ')) + '</small>';
     }
+    if(tk.category) chips += '<span class="chip">'+esc(tk.category)+'</span>';
+    if(!isDone) actions += '<button type="button" class="btn btn-ghost btn-block" data-act="betaProgress" data-id="'+esc(tk.id)+'">'+esc(extra('Прогресс и этапы','Progress and stages','Progreso y etapas'))+' · '+Math.round(tk.progress||0)+'%</button>';
     var thumbs = imgs.length ? '<div class="thumbs">' + imgs.map(function (i) {
       return '<button type="button" class="thumb" data-act="openImg" data-ref="task" data-id="' + esc(tk.id) + '" data-img="' + esc(i) + '" aria-label="' + esc(t('img.open')) + '"><img data-img-src="' + esc(i) + '" alt=""></button>';
     }).join('') + '</div>' : '';
@@ -959,6 +961,10 @@
         }).join('') + '</div>' +
         (warn ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>' + te('confirm.warn', { title: taskTitle(warn), end: fmt(warn.end), bed: fmt(bedtime()) }) + '</div></div>' : '') +
         '<button type="button" class="btn btn-primary btn-block" data-act="confirmShift" data-id="' + esc(tk.id) + '" data-m="' + sh.m + '" style="margin-bottom:8px">' + te('confirm.yes') + '</button>' + closeBtn();
+    } else if (sh.type === 'betaProgress') {
+      var pt=findTask(sh.id); if(!pt)return '';
+      body='<h2>'+esc(taskTitle(pt))+'</h2>'+ (pt.stages||[]).map(function(z,i){return '<label class="row"><input type="checkbox" data-beta-stage="'+i+'" '+(z.done?'checked':'')+'><span class="row-label">'+esc(z.title)+'</span><small>'+z.minutes+' min</small></label>';}).join('')+
+      '<div class="field"><label for="beta-percent">'+esc(extra('Выполнено, %','Completed, %','Completado, %'))+'</label><input id="beta-percent" class="input" type="number" min="0" max="100" value="'+(pt.progress||0)+'"></div><div class="field"><label for="beta-reason">'+esc(extra('Причина паузы (необязательно)','Pause reason (optional)','Motivo de pausa (opcional)'))+'</label><input id="beta-reason" class="input" maxlength="200" value="'+esc(pt.pauseReason||'')+'"></div><button class="btn btn-primary btn-block" data-act="betaProgressSave">'+te('common.save')+'</button>'+closeBtn();
     } else if (sh.type === 'add') {
       body = '<h2>' + te('add.title') + '</h2><p class="sub">' + te('add.sub') + '</p>' +
         '<div class="field"><label for="add-title">' + te('field.title') + '</label><input class="input" id="add-title" type="text" maxlength="60" autocomplete="off" placeholder="' + esc(t('add.ph')) + '"></div>' +
@@ -966,6 +972,7 @@
         '<div class="field"><label for="add-end">' + te('add.end') + '</label><input class="input" id="add-end" type="time" value="' + fmt(Math.min(1439, (sh.start || 0) + 45)) + '"></div></div>' +
         '<div class="field"><label for="add-cat">' + te('add.type') + '</label><select class="input" id="add-cat">' +
         ['homework', 'exam', 'rest', 'other'].map(function (k) { return '<option value="' + k + '">' + te('cat.' + k) + '</option>'; }).join('') + '</select></div>' +
+        '<details class="set-card" style="padding:12px;margin:12px 0"><summary>'+esc(extra('Дополнительные параметры','Additional options','Opciones adicionales'))+'</summary><div class="field"><label for="add-category">'+esc(extra('Своя категория','Custom category','Categoría propia'))+'</label><input id="add-category" class="input" maxlength="60"></div><div class="field"><label for="add-stages">'+esc(extra('Этапы: каждый с новой строки, через | минуты','Stages: one per line, | minutes','Etapas: una por línea, | minutos'))+'</label><textarea id="add-stages" class="input" rows="4" placeholder="Теория | 15"></textarea></div></details>' +
         '<div class="err" id="sheet-err"></div><button type="button" class="btn btn-primary btn-block" data-act="addSave" style="margin-bottom:8px">' + te('add.save') + '</button>' + closeBtn();
     } else if (sh.type === 'remove') {
       var avail = TEMPLATE.filter(function (x) { return x.cat !== 'school' && state.tomorrow.removed.indexOf(x.id) < 0; });
@@ -1278,6 +1285,8 @@
     reportPeriod:function(d){if(reportBusy)return;reportDays=['month','year'].indexOf(d.n)>=0?d.n:[1,7,30].indexOf(+d.n)>=0?+d.n:7;reportText='';render();},
     requestReport:function(){if(reportBusy)return;if(!allowExternal()||!getApiKey()){reportText=extra('Подключи внешний ИИ в настройках (18+)','Enable external AI in settings (18+)','Activa IA externa (18+)');render();return;}if(!confirm(extra('Передать историю задач выбранному ИИ?','Send task history to selected AI?','¿Enviar historial a la IA?')))return;reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=s;}).catch(function(){reportText=extra('Не удалось получить отчёт','Report failed','Error de informe');}).then(function(){reportBusy=false;render();});},
     trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();save();render();}},
+    betaProgress:function(d){ui.sheet={type:'betaProgress',id:d.id};renderSheet();},
+    betaProgressSave:function(){var tk=findTask(ui.sheet.id);if(!tk)return;NP.takeSnapshot();var v=Number(document.getElementById('beta-percent').value);if(!Number.isFinite(v))return;(tk.stages||[]).forEach(function(z,i){var c=document.querySelector('[data-beta-stage="'+i+'"]');if(c)z.done=c.checked;});var total=(tk.stages||[]).reduce(function(a,z){return a+z.minutes;},0);tk.progress=total?Math.round(100*tk.stages.reduce(function(a,z){return a+(z.done?z.minutes:0);},0)/total):Math.max(0,Math.min(100,v));tk.pauseReason=document.getElementById('beta-reason').value.trim();if(tk.progress===100){tk.status='done';tk.actualEnd=Date.now();}ui.sheet=null;save();render();},
     openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
     closeSheet: function () { ui.sheet = null; render(); },
     scrim: function (d, el, e) { if (e.target === el) { ui.sheet = null; render(); } },
@@ -1289,7 +1298,7 @@
       ui.pop = d.id; ui.sheet = null;
       mutate(function () {
         var tk = findTask(d.id); if (!tk) return;
-        if(tk.originalStart==null)tk.originalStart=tk.start;if(tk.originalEnd==null)tk.originalEnd=tk.end;tk.actualEnd=Date.now();tk.status = 'done';
+        if(tk.originalStart==null)tk.originalStart=tk.start;if(tk.originalEnd==null)tk.originalEnd=tk.end;tk.actualEnd=Date.now();tk.status = 'done';tk.progress=100;(tk.stages||[]).forEach(function(z){z.done=true;});
         if (freed > 0) { slot = { slotEnd: tk.end, slotStart: tk.end - freed }; tk.end -= freed; }
       }, null);
       FX.haptic(18);
@@ -1308,7 +1317,7 @@
       var lang=NP.i18n.lang, msg=lang==='es'?'¿Finalizar y ajustar el horario?':lang==='en'?'Finish and adjust the schedule?':'Завершить задачу и сдвинуть расписание?';
       if(!window.confirm(msg+(pastBed(after)?' ⚠':'')))return;
       ui.pop=d.id;ui.sheet=null;
-      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task){task.status='done';task.actualEnd=Date.now();}},null);
+      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task){task.status='done';task.progress=100;(task.stages||[]).forEach(function(z){z.done=true;});task.actualEnd=Date.now();}},null);
       FX.play('done');FX.haptic(18);toast(t('toast.taskdone'),true);
     },
     freedRest: function () {
@@ -1341,7 +1350,7 @@
       ui.sheet = null; render(); toast(t('toast.shifted'), true);
     },
 
-    undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.actualEnd=null;} }, null); },
+    undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.progress=0;(tk.stages||[]).forEach(function(z){z.done=false;});tk.actualEnd=null;} }, null); },
     undo: undo,
     del: function (d) {
       var title = '';
@@ -1363,8 +1372,10 @@
       if (!s || !e) { FX.play('warn'); err.textContent = t('err.addtime'); return; }
       if (toMin(e) <= toMin(s)) { FX.play('warn'); err.textContent = t('err.addorder'); return; }
       var cat = document.getElementById('add-cat').value;
+      var category=document.getElementById('add-category').value.trim().slice(0,60);
+      var stages=document.getElementById('add-stages').value.split(/\n/).slice(0,40).map(function(line){var a=line.split('|');return {title:a[0].trim().slice(0,100),minutes:Math.max(1,Math.min(1440,Number(a[1])||15)),done:false};}).filter(function(x){return x.title;});
       FX.play('add');
-      mutate(function () { state.tasks.push({ id: 'u' + Date.now(), title: title, start: toMin(s), end: toMin(e), cat: cat, status: 'pending', shiftedBy: 0 }); }, null);
+      mutate(function () { state.tasks.push({ id: 'u' + Date.now(), title: title, start: toMin(s), end: toMin(e), cat: cat, category:category, stages:stages, progress:0, status: 'pending', shiftedBy: 0 }); }, null);
       ui.sheet = null; render(); toast(t('toast.added', { title: title }), true);
     },
 
