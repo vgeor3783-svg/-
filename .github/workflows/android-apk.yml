@@ -40,7 +40,7 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/src/main/assets
           cp "$RUNNER_TEMP/llama-build/bin/llama-cli" android/app/src/main/jniLibs/arm64-v8a/libnpqwen.so
           cp "$RUNNER_TEMP/llama/LICENSE" android/app/src/main/assets/llama-license.txt
-          curl --fail --location --retry 3 'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf' -o android/app/src/main/assets/qwen3.gguf
+          curl --fail --location --retry 3 'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf' -o android/app/src/main/assets/qwen3.gguf
           curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/LICENSE' -o android/app/src/main/assets/qwen-license.txt
           python3 -c "from pathlib import Path; p=Path('android/app/src/main/assets/qwen3.gguf'); assert p.stat().st_size>300000000; assert p.open('rb').read(4)==b'GGUF'"
       - run: |
