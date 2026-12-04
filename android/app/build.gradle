@@ -2,5 +2,5 @@ plugins { id 'com.android.application' }
 android {
  namespace 'ru.neopozdai.test'
  compileSdk 35
- defaultConfig { applicationId 'ru.neopozdai.test'; minSdk 23; targetSdk 34; versionCode 3; versionName '1.3-full-test' }
+ defaultConfig { applicationId 'ru.neopozdai.test'; minSdk 23; targetSdk 34; versionCode 4; versionName '2.0-beta' }
 }
