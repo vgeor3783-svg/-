@@ -24,7 +24,7 @@ NP.aiProvider.registerLocal({
   var signal=options&&options.signal;
   try{
    if(signal&&signal.aborted)throw Error('aborted');
-   var input=[{role:'system',content:'Return only a valid JSON object. No reasoning or markdown. /no_think'},{role:'user',content:String(prompt).slice(0,12000)+'\n/no_think'}];
+   var input=[{role:'system',content:options&&options.format==='json'?'Return only a valid JSON object. No reasoning or markdown. /no_think':'You are a concise time-management assistant. Answer in the requested language, without hidden reasoning. /no_think'},{role:'user',content:String(prompt).slice(0,12000)+'\n/no_think'}];
    var lib=await import(runtime);
    var stop=new lib.InterruptableStoppingCriteria();
    var cancel=function(){stop.interrupt();};
