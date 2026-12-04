@@ -2,5 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'ru.neopozdai.test'
  compileSdk 35
- defaultConfig { applicationId 'ru.neopozdai.test'; minSdk 23; targetSdk 34; versionCode 4; versionName '2.0-beta' }
+ defaultConfig { applicationId 'ru.neopozdai.test'; minSdk 23; targetSdk 34; versionCode 5; versionName '2.0.1-beta' }
+ androidResources { noCompress += ['gguf'] }
+ packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['**/libnpqwen.so'] } }
 }
