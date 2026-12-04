@@ -536,3 +536,8 @@ body.has-player .focus { bottom: calc(var(--player-h, 0px) + 18px + env(safe-are
 .hue-preview .bg i { transition: none !important; animation-play-state: paused; }
 .hue-preview .sheet, .hue-preview .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .hue-preview .sw, .hue-preview .btn, .hue-preview .seg button { transition: none !important; }
+
+/* Beta settings: keep existing cards and palette. */
+.beta-fold:not(.beta-open)>:not(.beta-fold-toggle){display:none!important}
+.beta-fold-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:var(--glass-strong);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;font:inherit;font-weight:600;min-height:44px}
+.beta-fold-toggle span{transition:transform .2s}.beta-open>.beta-fold-toggle span{transform:rotate(180deg)}
