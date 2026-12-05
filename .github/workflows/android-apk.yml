@@ -1,7 +1,7 @@
 name: Full Android APK
 on:
   push:
-    branches: [neopozdai-full-update, neopozdai-2.0-beta]
+    branches: [neopozdai-full-update]
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,30 +28,11 @@ jobs:
           gradle-version: '8.9'
       - run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Build native ARM64 Qwen and bundle weights
-        if: github.ref_name == 'neopozdai-2.0-beta'
-        run: |
-          set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'
-          NDK="$ANDROID_HOME/ndk/27.2.12479018"
-          git clone --depth 1 --branch b6000 https://github.com/ggml-org/llama.cpp.git "$RUNNER_TEMP/llama"
-          cmake -S "$RUNNER_TEMP/llama" -B "$RUNNER_TEMP/llama-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DANDROID_STL=c++_static -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF
-          cmake --build "$RUNNER_TEMP/llama-build" --target llama-cli -j 4
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/src/main/assets
-          cp "$RUNNER_TEMP/llama-build/bin/llama-cli" android/app/src/main/jniLibs/arm64-v8a/libnpqwen.so
-          cp "$RUNNER_TEMP/llama/LICENSE" android/app/src/main/assets/llama-license.txt
-          curl --fail --location --retry 3 'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf' -o android/app/src/main/assets/qwen3.gguf
-          curl --fail --location --retry 3 'https://huggingface.co/Qwen/Qwen3-0.6B/resolve/main/LICENSE' -o android/app/src/main/assets/qwen-license.txt
-          python3 -c "from pathlib import Path; p=Path('android/app/src/main/assets/qwen3.gguf'); assert p.stat().st_size>300000000; assert p.open('rb').read(4)==b'GGUF'"
       - run: |
           mkdir -p android/app/src/main/assets
           cp neopozdai.html android/app/src/main/assets/
           cp -r js css android/app/src/main/assets/
           gradle -p android -Dorg.gradle.jvmargs='-Xmx4g -Dfile.encoding=UTF-8' --max-workers=2 assembleDebug
-          if [ "$GITHUB_REF_NAME" = "neopozdai-2.0-beta" ]; then
-            unzip -l android/app/build/outputs/apk/debug/app-debug.apk | grep -E "assets/qwen3.gguf|lib/arm64-v8a/libnpqwen.so"
-            test "$(stat -c%s android/app/build/outputs/apk/debug/app-debug.apk)" -gt 300000000
-          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Neopozdai-${{ github.ref_name }}-apk
@@ -65,6 +46,6 @@ jobs:
           set -euo pipefail
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          cp "$APK" Neopozdai-2.0.1-beta.apk
-          TAG="2.0.1-beta-${GITHUB_RUN_ID}"
-          gh release create "$TAG" Neopozdai-2.0.1-beta.apk --target "$GITHUB_SHA" --title "Neopozdai 2.0.1 Beta" --notes "Debug APK for testing. Local Qwen compatibility is not verified on Android." --prerelease
+          cp "$APK" Neopozdai-2.0.2-beta.apk
+          TAG="2.0.2-beta-${GITHUB_RUN_ID}"
+          gh release create "$TAG" Neopozdai-2.0.2-beta.apk --target "$GITHUB_SHA" --title "Neopozdai 2.0.2 Beta" --notes "Debug APK for testing. Gemma LiteRT-LM compatibility is not verified on Android." --prerelease
