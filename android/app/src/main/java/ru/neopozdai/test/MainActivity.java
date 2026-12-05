@@ -9,6 +9,7 @@ public class MainActivity extends Activity {
  private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
  @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
  @Override protected void onResume(){super.onResume();if(web!=null)reportPermission();}
+ private void reportGemmaStatus(String phase,String message){runOnUiThread(()->{if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPGemmaStatus&&window.NPGemmaStatus("+org.json.JSONObject.quote(phase)+","+org.json.JSONObject.quote(message)+")",null);});}
  private LocalGemma qwen;
  private WebView web; private ValueCallback<Uri[]> pending;
  @Override public void onCreate(Bundle state) {
@@ -24,10 +25,13 @@ public class MainActivity extends Activity {
     Uri u=r.getUrl();
     if("np-qwen".equals(u.getScheme())){
      if(!r.isForMainFrame()||!"file:///android_asset/neopozdai.html".equals(v.getUrl()))return true;
+     if("download".equals(u.getHost())&&r.hasGesture()){qwen.downloadModel((phase,message)->reportGemmaStatus(phase,message));return true;}
      if("import".equals(u.getHost())&&r.hasGesture()){Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");startActivityForResult(pick,125);return true;}
      String id=u.getQueryParameter("id");if(id==null||!id.matches("[a-zA-Z0-9_-]{1,64}"))return true;
      if("cancel".equals(u.getHost()))qwen.cancel(id);
      else if("generate".equals(u.getHost()))qwen.generate(id,u.getQueryParameter("prompt"),"json".equals(u.getQueryParameter("format")),(key,answer,error)->runOnUiThread(()->{
+      if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPGemmaChunk&&window.NPGemmaChunk("+org.json.JSONObject.quote(key)+","+org.json.JSONObject.quote(answer==null?"":answer)+")",null);
+     }),(key,answer,error)->runOnUiThread(()->{
       if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPAndroidQwenReply&&window.NPAndroidQwenReply("+org.json.JSONObject.quote(key)+","+org.json.JSONObject.quote(answer==null?"":answer)+","+org.json.JSONObject.quote(error==null?"":error)+")",null);
      }));
      return true;
