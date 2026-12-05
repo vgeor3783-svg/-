@@ -9,32 +9,24 @@ public class MainActivity extends Activity {
  private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
  @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
  @Override protected void onResume(){super.onResume();if(web!=null)reportPermission();}
- private void reportGemmaStatus(String phase,String message){runOnUiThread(()->{if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPGemmaStatus&&window.NPGemmaStatus("+org.json.JSONObject.quote(phase)+","+org.json.JSONObject.quote(message)+")",null);});}
- private LocalGemma qwen;
  private WebView web; private ValueCallback<Uri[]> pending;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
-  qwen=new LocalGemma(this);
   web=new WebView(this); setContentView(web);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false); s.setAllowContentAccess(true);
   s.setMediaPlaybackRequiresUserGesture(true);
   web.setWebViewClient(new WebViewClient(){
-   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidQwenReady&&window.NPAndroidQwenReady("+qwen.installed()+");window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
     Uri u=r.getUrl();
-    if("np-qwen".equals(u.getScheme())){
-     if(!r.isForMainFrame()||!"file:///android_asset/neopozdai.html".equals(v.getUrl()))return true;
-     if("download".equals(u.getHost())&&r.hasGesture()){qwen.downloadModel((phase,message)->reportGemmaStatus(phase,message));return true;}
-     if("import".equals(u.getHost())&&r.hasGesture()){Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");startActivityForResult(pick,125);return true;}
-     String id=u.getQueryParameter("id");if(id==null||!id.matches("[a-zA-Z0-9_-]{1,64}"))return true;
-     if("cancel".equals(u.getHost()))qwen.cancel(id);
-     else if("generate".equals(u.getHost()))qwen.generate(id,u.getQueryParameter("prompt"),"json".equals(u.getQueryParameter("format")),(key,answer,error)->runOnUiThread(()->{
-      if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPGemmaChunk&&window.NPGemmaChunk("+org.json.JSONObject.quote(key)+","+org.json.JSONObject.quote(answer==null?"":answer)+")",null);
-     }),(key,answer,error)->runOnUiThread(()->{
-      if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPAndroidQwenReply&&window.NPAndroidQwenReply("+org.json.JSONObject.quote(key)+","+org.json.JSONObject.quote(answer==null?"":answer)+","+org.json.JSONObject.quote(error==null?"":error)+")",null);
-     }));
-     return true;
+    if("np-clean-models".equals(u.getScheme())){
+     if(r.isForMainFrame()&&"file:///android_asset/neopozdai.html".equals(v.getUrl())&&r.hasGesture()){
+      new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Удалить старые модели?").setMessage("Удаляются только файлы Qwen и Gemma из памяти НеОпоздай. Задачи и профиль сохраняются.").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(dialog,which)->{
+       boolean ok=true;for(String name:new String[]{"gemma-4-E2B-it.litertlm","gemma-import.partial","gemma-download.partial","qwen3-0.6b-q4km.gguf","qwen3.partial"}){java.io.File f=new java.io.File(getFilesDir(),name);if(f.exists()&&!f.delete())ok=false;}
+       android.widget.Toast.makeText(MainActivity.this,ok?"Старые модели удалены":"Не все файлы удалось удалить",android.widget.Toast.LENGTH_LONG).show();
+      }).show();
+     }return true;
     }
     if("np-reminder".equals(u.getScheme())){
      if(!r.isForMainFrame()||!"file:///android_asset/neopozdai.html".equals(v.getUrl()))return true;
@@ -72,9 +64,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
-  if(request==125&&result==RESULT_OK&&data!=null&&data.getData()!=null){qwen.importModel(data.getData(),(phase,message)->runOnUiThread(()->{if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPGemmaStatus&&window.NPGemmaStatus("+org.json.JSONObject.quote(phase)+","+org.json.JSONObject.quote(message)+")",null);}));}
   if(request==123&&pending!=null){pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));pending=null;}
  }
- @Override protected void onDestroy(){if(qwen!=null)qwen.close();super.onDestroy();}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
