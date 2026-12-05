@@ -9,21 +9,22 @@ public class MainActivity extends Activity {
  private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
  @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
  @Override protected void onResume(){super.onResume();if(web!=null)reportPermission();}
- private LocalQwen qwen;
+ private LocalGemma qwen;
  private WebView web; private ValueCallback<Uri[]> pending;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
-  qwen=new LocalQwen(this);
+  qwen=new LocalGemma(this);
   web=new WebView(this); setContentView(web);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false); s.setAllowContentAccess(true);
   s.setMediaPlaybackRequiresUserGesture(true);
   web.setWebViewClient(new WebViewClient(){
-   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidQwenReady&&window.NPAndroidQwenReady();window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidQwenReady&&window.NPAndroidQwenReady("+qwen.installed()+");window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
     Uri u=r.getUrl();
     if("np-qwen".equals(u.getScheme())){
      if(!r.isForMainFrame()||!"file:///android_asset/neopozdai.html".equals(v.getUrl()))return true;
+     if("import".equals(u.getHost())&&r.hasGesture()){Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("*/*");startActivityForResult(pick,125);return true;}
      String id=u.getQueryParameter("id");if(id==null||!id.matches("[a-zA-Z0-9_-]{1,64}"))return true;
      if("cancel".equals(u.getHost()))qwen.cancel(id);
      else if("generate".equals(u.getHost()))qwen.generate(id,u.getQueryParameter("prompt"),"json".equals(u.getQueryParameter("format")),(key,answer,error)->runOnUiThread(()->{
@@ -67,6 +68,7 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==125&&result==RESULT_OK&&data!=null&&data.getData()!=null){qwen.importModel(data.getData(),(phase,message)->runOnUiThread(()->{if(web!=null&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.NPGemmaStatus&&window.NPGemmaStatus("+org.json.JSONObject.quote(phase)+","+org.json.JSONObject.quote(message)+")",null);}));}
   if(request==123&&pending!=null){pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));pending=null;}
  }
  @Override protected void onDestroy(){if(qwen!=null)qwen.close();super.onDestroy();}
