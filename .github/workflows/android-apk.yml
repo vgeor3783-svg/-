@@ -1,7 +1,7 @@
 name: Full Android APK
 on:
   push:
-    branches: [neopozdai-full-update]
+    branches: [neopozdai-full-update, neopozdai-2.0-beta]
   workflow_dispatch:
 permissions:
   contents: write
