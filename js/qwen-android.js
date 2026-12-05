@@ -1,12 +1,13 @@
 (function(global){
 'use strict';
-var NP=global.NP,requests=new Map(),seq=0;
+var NP=global.NP,requests=new Map(),seq=0,installed=false;
+global.NPGemmaStatus=function(phase,message){if(phase==='installed')installed=true;global.dispatchEvent(new CustomEvent('np-gemma-status',{detail:{phase:phase,message:message}}));};
 function send(action,id,prompt,format){var a=document.createElement('a');a.href='np-qwen://'+action+'?id='+encodeURIComponent(id)+(prompt!=null?'&prompt='+encodeURIComponent(prompt)+'&format='+encodeURIComponent(format||'text'):'');document.body.appendChild(a);a.click();a.remove();}
 global.NPAndroidQwenReply=function(id,answer,error){var r=requests.get(id);if(!r)return;requests.delete(id);clearTimeout(r.timer);r.cleanup();if(error)r.reject(Error(error));else r.resolve(answer);};
-global.NPAndroidQwenReady=function(){
- NP.qwenWeb={ready:function(){return true;},supported:function(){return true;},load:function(){return Promise.resolve();},model:'Qwen3-0.6B GGUF Q4_K_M'};
- NP.aiProvider.model={id:'Qwen3-0.6B',format:'GGUF',quantization:'Q4_K_M'};
- NP.aiProvider.registerLocal({available:function(){return true;},generate:function(prompt,options){
+global.NPAndroidQwenReady=function(ready){installed=!!ready;
+ NP.qwenWeb={ready:function(){return installed;},supported:function(){return true;},load:function(){send('import','model');return Promise.resolve();},model:'Gemma 4 E2B IT'};
+ NP.aiProvider.model={id:'Gemma 4 E2B IT',format:'LiteRT-LM'};
+ NP.aiProvider.registerLocal({available:function(){return installed;},generate:function(prompt,options){
   return new Promise(function(resolve,reject){
    var id='q'+Date.now()+'_'+(++seq),signal=options&&options.signal;
    if(signal&&signal.aborted){reject(Error('aborted'));return;}
