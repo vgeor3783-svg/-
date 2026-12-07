@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
+const NP={state:{tasks:[{title:'Школа',start:600,end:660,status:'pending'}]}, nowMin:()=>540,bedtime:()=>1200,toMin:s=>{const [a,b]=s.split(':').map(Number);return a*60+b},fmt:n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),sorted:a=>a.slice().sort((x,y)=>x.start-y.start),weekStats:()=>[{known:true,done:2,total:4}],aiPrompt:s=>s};
+const window={NP};vm.runInNewContext(fs.readFileSync('js/qwen.js','utf8'),{window,setTimeout,clearTimeout});
+const q=NP.qwen;
+assert.equal(q.available(),false);
+assert.match(q.readOnly('Когда я свободен?'),/09:00–10:00, 11:00–20:00/);
+assert.match(q.readOnly('Проанализируй неделю'),/2 из 4/);
+assert.throws(()=>q.validate({tasks:[{title:'Физика',start:'10:10',end:'10:30',cat:'homework'}]},true),/conflict/);
+assert.throws(()=>q.validate({tasks:[{title:'Физика',start:'11:99',end:'13:00',cat:'homework'}]},true),/invalid time/);
+assert.equal(q.validate({tasks:[{title:'Физика',start:'11:00',end:'12:00',cat:'homework'}]},true).tasks[0].start,660);
+window.NPQwen={generate:(id)=>window.__npQwenResult(id,JSON.stringify({tasks:[{title:'Математика',start:'12:00',end:'12:30',cat:'homework'}]}),''),cancel:()=>{}};
+q.plan('Математика на 30 минут').then(r=>{assert.equal(r.tasks[0].start,720);console.log('Qwen adapter tests passed (mock bridge, no actual inference)');}).catch(e=>{console.error(e);process.exitCode=1;});

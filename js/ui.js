@@ -125,11 +125,12 @@
   function aiCard() {
     var prov = state.settings.aiProvider || 'none';
     var modeNote;
-    if (ai.ready) modeNote = 'Работает через Claude: понимает сложные формулировки.';
+    if (NP.qwen && NP.qwen.available()) modeNote = 'Qwen3 на устройстве. Интернет и ключ не нужны. При ошибке — локальный алгоритм.';
+    else if (ai.ready) modeNote = 'Работает через Claude: понимает сложные формулировки.';
     else if (prov !== 'none' && getApiKey()) modeNote = 'Свой ИИ: ' + prov + '. Ключ хранится на этом устройстве.';
     else if (prov !== 'none') modeNote = 'Сервис ИИ выбран, но ключ не сохранён: Настройки → Свой ИИ.';
     else modeNote = 'Локальный режим. Умный ИИ: Claude или свой API-ключ в настройках.';
-    return '<section class="composer glass"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + (ai.ready ? 'Спроси Claude' : 'Составь день словами') + '</h2>' +
+    return '<section class="composer glass"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + (NP.qwen && NP.qwen.available() ? 'Локальный помощник Qwen' : ai.ready ? 'Спроси Claude' : 'Составь день словами') + '</h2>' +
       '<p class="lead">Напиши дела своими словами, план сложится сам.</p></div></div>' +
       '<div class="bubble"><label class="sr" for="ai-text">Что ты хочешь сделать сегодня</label>' +
       '<textarea id="ai-text" rows="2" maxlength="600" placeholder="Например: школа с 8:40 до 15:25, потом физика и прогулка"' + (ai.busy ? ' disabled' : '') + '>' + esc(ai.draft) + '</textarea>' +
@@ -442,7 +443,7 @@
         (confAdd ? '<div class="banner" style="margin:0 0 12px">' + I('warn') + '<div>' + confAdd + ' из них пересекаются с задачами, которые уже есть в плане. Если выберешь «Добавить к плану», проверь время.</div></div>' : '') +
         (lateAi ? '<div class="banner" style="margin:0 0 12px">' + I('warn') + '<div>«' + esc(lateAi.title) + '» заканчивается в ' + fmt(lateAi.end) + ', позже отбоя (' + fmt(bedtime()) + ').</div></div>' : '') +
         '<button type="button" class="btn btn-primary btn-block" data-act="aiApply" data-mode="add" style="margin-bottom:8px">Добавить к плану</button>' +
-        '<button type="button" class="btn btn-ghost btn-block" data-act="aiApply" data-mode="replace" style="margin-bottom:8px">Заменить мои задачи (уроки и выполненное останутся)</button>' + closeBtn();
+        (NP.qwen && NP.qwen.available() ? '' : '<button type="button" class="btn btn-ghost btn-block" data-act="aiApply" data-mode="replace" style="margin-bottom:8px">Заменить мои задачи (уроки и выполненное останутся)</button>') + closeBtn();
     } else if (sh.type === 'profile') {
       body = '<h2>Твои данные</h2><p class="sub">Эти данные видны только тебе.</p>' + profileFields(state.profile) +
         '<div class="err" id="form-err" role="alert"></div><button type="button" class="btn btn-primary btn-block" data-act="saveProfile" style="margin-bottom:8px">Сохранить</button>' + closeBtn();
@@ -676,6 +677,29 @@
         }
       }
 
+      /* Offline Android build: no cloud route. */
+      if (NP.qwen && NP.qwen.available()) {
+        var ticket = (ai.ticket || 0) + 1; ai.ticket = ticket;
+        var current = function () { return ai.busy && ai.ticket === ticket; };
+        var info = NP.qwen.readOnly(text);
+        if (info !== null) { ai.busy = false; ai.msg = info; render(); return; }
+        NP.qwen.plan(text).then(function (result) {
+          if (!current()) return;
+          showRes(result);
+        }).catch(function (error) {
+          if (!current()) return;
+          if (error && error.message === 'unsupported action') { showErr('В тестовой версии доступны добавление задач на сегодня, поиск свободного времени и статистика. Ничего не изменено.'); return; }
+          try {
+            var backup = NP.qwen.validate(localPlan(text), false);
+            backup.note = 'Qwen не вернул проверяемый план. Локальный алгоритм: ' + backup.note;
+            showRes(backup);
+          } catch (e) {
+            showErr('Не найден безопасный вариант без пересечений. Расписание не изменено.');
+          }
+        });
+        return;
+      }
+
       /* 1) Claude, если доступен */
       if (ai.ready && ai.sample) {
         ai.ctl = new AbortController();
@@ -710,9 +734,13 @@
       /* 3) локальный разбор */
       setTimeout(useLocal, 40);
     },
-    aiStop: function () { if (ai.ctl) ai.ctl.abort(); ai.busy = false; render(); },
+    aiStop: function () { ai.ticket = (ai.ticket || 0) + 1; if (NP.qwen) NP.qwen.cancel(); if (ai.ctl) ai.ctl.abort(); ai.busy = false; render(); },
     aiApply: function (d) {
       var res = ai.result; if (!res) return;
+      if (NP.qwen && NP.qwen.available()) {
+        if (d.mode !== 'add') { toast('В этой версии помощник только добавляет задачи.', false); return; }
+        try { NP.qwen.validate(res, false); } catch (e) { ai.result = null; ui.sheet = null; render(); toast('План изменился или возник конфликт. Повтори запрос.', false); return; }
+      }
       mutate(function () {
         if (d.mode === 'replace') state.tasks = state.tasks.filter(function (t) { return t.status === 'done' || t.cat === 'school'; });
         res.tasks.forEach(function (t, i) {
