@@ -17,7 +17,12 @@ public final class LocalQwen {
  private static final String MODEL="qwen3-0.6b-q4.gguf";
  private static boolean loaded;
  static {try{System.loadLibrary("npqwen");loaded=true;}catch(LinkageError e){loaded=false;}}
- private static native byte[] infer(String path,byte[] prompt);
+ private native byte[] infer(String path,byte[] prompt);
+ private volatile String activeId="";
+ private void progressNative(String stage,int done,int total){
+  String id=activeId;
+  host.runOnUiThread(()->{if(!closed&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.__npQwenProgress&&window.__npQwenProgress("+JSONObject.quote(id)+","+JSONObject.quote(stage)+","+done+","+total+")",null);});
+ }
  private static native void resetCancel();
  private static native void cancelNative();
  LocalQwen(Activity host,WebView web){this.host=host;this.web=web;}
@@ -42,10 +47,10 @@ public final class LocalQwen {
   if(!running.compareAndSet(false,true)){reply(id,"","Engine busy");return;}
   resetCancel();
   try{worker.execute(()->{
-   String data="",err="";
+   String data="",err="";activeId=id;progressNative("prepare",0,0);
    try{byte[] bytes=infer(model().getAbsolutePath(),prompt.getBytes(StandardCharsets.UTF_8));if(bytes==null||bytes.length==0)err="Inference failed or cancelled";else data=new String(bytes,StandardCharsets.UTF_8);}
    catch(Exception|LinkageError e){err="Local model unavailable";}
-   finally{running.set(false);}
+   finally{activeId="";running.set(false);}
    reply(id,data,err);
   });}catch(RejectedExecutionException e){running.set(false);reply(id,"","Engine closed");}
  }

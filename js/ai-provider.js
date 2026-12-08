@@ -2,15 +2,17 @@
 'use strict';
 var NP=w.NP,pending=null,serial=0;
 function available(){try{return !!(w.NPQwen&&w.NPQwen.ready());}catch(e){return false;}}
-function cancel(){if(!pending)return;var p=pending;pending=null;p.clean();try{w.NPQwen.cancel();}catch(e){}p.reject(Error('Отменено'));}
+function cancel(reason){if(!pending)return;var p=pending;pending=null;p.clean();try{w.NPQwen.cancel();}catch(e){}p.reject(Error(typeof reason==='string'?reason:'Отменено пользователем'));}
+w.__npQwenProgress=function(id,stage,done,total){if(!pending||pending.id!==id)return;pending.touch();if(pending.onProgress)pending.onProgress({stage:stage,done:done,total:total});};
 w.__npQwenResult=function(id,value,error){if(!pending||pending.id!==id)return;var p=pending;pending=null;p.clean();if(error)p.reject(Error(error));else p.resolve(value);};
 function generate(prompt,opts){
  opts=opts||{};if(!available()||pending)return Promise.reject(Error('Qwen недоступна или занята'));
  return new Promise(function(resolve,reject){
   var id=String(++serial),sig=opts.signal;if(sig&&sig.aborted){reject(Error('Отменено'));return;}
-  var timer=setTimeout(cancel,180000);
-  var clean=function(){clearTimeout(timer);if(sig)sig.removeEventListener('abort',cancel);};
-  pending={id:id,resolve:resolve,reject:reject,clean:clean};
+  var timer, deadline=setTimeout(function(){cancel('Превышено общее время генерации');},240000);
+  function touch(){clearTimeout(timer);timer=setTimeout(function(){cancel('Qwen не сообщает прогресс более 90 секунд');},90000);}
+  var clean=function(){clearTimeout(timer);clearTimeout(deadline);if(sig)sig.removeEventListener('abort',cancel);};
+  pending={id:id,resolve:resolve,reject:reject,clean:clean,touch:touch,onProgress:opts.onProgress};touch();
   if(sig)sig.addEventListener('abort',cancel,{once:true});
   try{w.NPQwen.generate(id,prompt);}catch(e){pending=null;clean();reject(e);}
  });
@@ -53,7 +55,7 @@ function readOnly(q){
  if(/^(когда|во сколько|найди|покажи|есть ли|сколько)/.test(q)&&/свобод|окно/.test(q)&&!/добав|перенес|запланир|недел/.test(q)){var g=gaps();return g.length?'Свободные промежутки сегодня: '+g.map(function(x){return NP.fmt(x[0])+'–'+NP.fmt(x[1]);}).join(', ')+'.':'До отбоя свободных промежутков нет.';}
  return null;
 }
-function context(){return {date:NP.state.date,now:NP.fmt(NP.nowMin()),bed:NP.fmt(limit()%1440),tasks:NP.sorted(NP.state.tasks).slice(0,50).map(function(t){return {id:t.id,title:title(t).slice(0,60),start:NP.fmt(t.start),end:NP.fmt(t.end),cat:t.cat,status:t.status};}),free:gaps().map(function(g){return [NP.fmt(g[0]),NP.fmt(g[1])];}),week:NP.weekStats(),exams:NP.examList().slice(0,8)};}
+function context(q){var data={now:NP.fmt(NP.nowMin()),bed:NP.fmt(limit()%1440)};if(/привет|что ты умеешь|кто ты|как дела/.test(q)&&q.length<45&&!/задач|план|расписан/.test(q))return {};var tasks=NP.sorted(NP.state.tasks.filter(function(t){return t.status!=='done'&&t.end>NP.nowMin();}));data.tasks=tasks.slice(0,24).map(function(t){return [t.id,title(t).slice(0,45),NP.fmt(t.start),NP.fmt(t.end),t.cat];});data.free=gaps().slice(0,12).map(function(g){return [NP.fmt(g[0]),NP.fmt(g[1])];});if(/экзамен/.test(q))data.exams=NP.examList().slice(0,5);if(/недел|истори|успева|опаздыва|привыч/.test(q))data.week=NP.weekStats().map(function(d){return [d.done,d.total];});return data;}
 function parsed(s){return JSON.parse(s.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));}
 async function respond(text,opts){
  opts=opts||{};var q=norm(text),answer=readOnly(q);
@@ -62,19 +64,21 @@ async function respond(text,opts){
  if(/удали|отмени|отметь.*готов|завтра|на следующую неделю|скан|фото/.test(q))return {answer:'В этой версии могу менять только сегодняшние задачи: добавлять и переносить. Удаление, сканы и изменение других дней пока не подключены.',source:'local'};
  var base=snapshot();
  try{
-  var prompt='Ответь на русском, используя только факты из данных. Твоя задача — сам найти решение. Если нужны изменения сегодняшнего плана, предложи их в actions. Не удаляй задачи, не меняй школу, экзамены, начатые или завершённые дела. Для move используй точный id и сохрани длительность. Если вопрос без изменения, actions=[]; не придумывай факты. Только JSON: {"answer":"короткий ответ","actions":[{"type":"add","title":"Физика","cat":"homework","start":"16:00","end":"16:40"}]} или {"type":"move","id":"точный id","start":"18:00","end":"18:40"}. Допустимые cat homework,exam,rest,other. Не применяй изменения сам, приложение запросит подтверждение.\nДанные: '+JSON.stringify(context())+'\nДиалог: '+JSON.stringify((opts.history||[]).slice(-4))+'\nЗапрос: '+text;
+  var simple=/^(привет|здравствуй|что ты умеешь|кто ты|как дела)[!?.\s]*$/i.test(q);
+  var prompt=simple?'Ты НеОпоздай, помощник по расписанию и задачам. Кратко ответь на русском. JSON {"answer":"текст","actions":[]}. Запрос: '+text:
+  'Ты НеОпоздай. Кратко отвечай по-русски. JSON {"answer":"текст","actions":[]}. Для добавления дела actions=[{"type":"add","title":"Физика","cat":"homework","start":"16:00","end":"16:40"}], для переноса [{"type":"move","id":"id задачи","start":"18:00","end":"18:40"}]. Только сегодня, без пересечений, сохраняй длительность. Не меняй школу, экзамены, начатые дела. cat: homework,exam,rest,other. Для вопроса actions=[]. Данные tasks=[id,название,начало,конец,категория]: '+JSON.stringify(context(q))+'\nПоследний диалог: '+JSON.stringify((opts.history||[]).slice(-2).map(function(x){return [x.role,String(x.text).slice(0,160)];}))+'\nЗапрос: '+text;
   var raw=parsed(await generate(prompt.replace(/<\|[^>]*\|>/g,''),opts));
   if(!raw||typeof raw.answer!=='string'||!raw.answer.trim()||!Array.isArray(raw.actions))throw Error('Неверный формат');
   if(snapshot()!==base)throw Error('Расписание изменилось');
   if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'qwen'};
-  if(!/добав|перенес|перенос|сдвин|освободи|запланир|поставь|составь|распредел|оптимизир|планируй/.test(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
+  if(!/добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
   var p=propose(raw.actions);
   return {answer:raw.answer.slice(0,1200),source:'qwen',proposal:p};
  }catch(e){
   if(opts.signal&&opts.signal.aborted)throw e;
   // Never run the additive planner as fallback for arbitrary questions or move requests.
-  if(/^(добавь|запланируй|поставь)/.test(q)&&!/перенес|сдвин|освободи|завтра|недел|удали/.test(q)){
-   try{var r=NP.localPlan(text.replace(/^(добавь|запланируй|поставь)\s+/i,''));var acts=r.tasks.map(function(t){return {type:'add',title:t.title,cat:t.cat,start:NP.fmt(t.start),end:NP.fmt(t.end)};});return {answer:'Qwen не вернула проверяемый ответ. Локальный алгоритм нашёл вариант. '+(r.note||''),source:'local',proposal:propose(acts)};}catch(ignore){}
+  if(/^(добавь|запланируй|поставь|распланир(?:уй|овать)|составь)/.test(q)&&!/перенес|сдвин|освободи|завтра|недел|удали/.test(q)&&snapshot()===base){
+   try{var r=NP.localPlan(text.replace(/^(?:добавь|запланируй|поставь|распланир(?:уй|овать)|составь)\s+(?:(?:мне\s+)?(?:день|план)(?:\s+на\s+сегодня)?\s*[:.,-]?\s*)?/i,''));var skipped=r.tasks.filter(function(t){return t.start<NP.nowMin()||t.cat==='school';});var acts=r.tasks.filter(function(t){return t.start>=NP.nowMin()&&t.cat!=='school';}).map(function(t){return {type:'add',title:t.title,cat:t.cat,start:NP.fmt(t.start),end:NP.fmt(t.end)};});return {answer:'Qwen не вернула проверяемый ответ. Локальный алгоритм нашёл вариант. '+(r.note||'')+(skipped.length?' Прошедшие и школьные блоки не изменены.':''),source:'local',proposal:propose(acts)};}catch(ignore){}
   }
   return {answer:'Не удалось найти проверяемое решение: '+String(e.message||e).slice(0,180)+'. Расписание не изменено.',source:'local'};
  }

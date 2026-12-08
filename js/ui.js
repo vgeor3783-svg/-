@@ -460,7 +460,7 @@
     return '<section class="composer glass qchat" data-tour="ai"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>НеОпоздай AI · Qwen3</h2><p class="lead">'+(NP.aiProvider.available()?'Локально · без интернета':'Локальный алгоритм · Qwen доступна в APK')+'</p></div></div>'+
       '<div class="qchat-tools"><button type="button" class="btn btn-ghost" data-act="aiDiagnostic" '+(ai.busy?'disabled':'')+'>Тест Qwen</button><button type="button" class="btn btn-ghost" data-act="aiClearChat" '+(ai.busy?'disabled':'')+'>Очистить чат</button></div>'+
       '<div class="qchat-log" id="qchat-log" role="log" aria-live="polite">'+(msg||'<p class="fine">Привет! Найду свободное время, проанализирую неделю, добавлю или перенесу задачи.</p>')+
-      (ai.busy?'<div class="qchat-msg qchat-assistant"><b>Помощник</b><p>Обрабатываю запрос…</p></div>':'')+'</div>'+
+      (ai.busy?'<div class="qchat-msg qchat-assistant"><b>Qwen3</b><p id="qwen-progress">'+esc(ai.progress||'Подготовка запроса…')+'</p></div>':'')+'</div>'+
       '<div class="qchat-tools"><button type="button" class="btn btn-ghost" data-act="aiQuick" data-i="2" '+(ai.busy?'disabled':'')+'>Анализ недели</button><button type="button" class="btn btn-ghost" data-act="qChatFree" '+(ai.busy?'disabled':'')+'>Свободное время</button></div>'+
       '<div class="bubble"><label class="sr" for="ai-text">Сообщение</label><textarea id="ai-text" rows="2" maxlength="600" placeholder="Например, перенеси физику на 18:00" '+(ai.busy?'disabled':'')+'>'+esc(ai.draft)+'</textarea><button type="button" class="send" data-act="aiGo" aria-label="Отправить" '+(ai.busy?'disabled':'')+'>'+I('send')+'</button></div>'+
       (ai.msg?'<p role="status">'+esc(ai.msg)+'</p>':'')+(ai.busy?'<button class="btn btn-ghost btn-block" data-act="aiStop">Остановить</button>':'')+'</section>';
@@ -1383,8 +1383,8 @@
       var history=betaChat.slice(-6).map(function(x){return {role:x.role,text:x.text.slice(0,400)};});
       betaChat.push({role:'user',text:text});betaChat=betaChat.slice(-24);
       ai.draft='';ai.msg='';quickInstruction='';
-      var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;render();
-      NP.aiProvider.respond(text,{signal:ctl.signal,history:history}).then(function(r){
+      var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;ai.progress='Подготовка запроса…';var started=Date.now(),generationStarted=0;render();
+      NP.aiProvider.respond(text,{signal:ctl.signal,history:history,onProgress:function(p){if(ctl.signal.aborted||ai.ctl!==ctl)return;var elapsed=Math.round((Date.now()-started)/1000);if(p.stage==='generate'&&!generationStarted)generationStarted=Date.now();var speed=generationStarted&&p.done? ' · '+(p.done/Math.max(1,(Date.now()-generationStarted)/1000)).toFixed(1)+' ток/с':'';ai.progress=(p.stage==='prepare'?'Подготовка файла модели':p.stage==='load'?'Загрузка модели':p.stage==='prompt'?'Читаю запрос: '+p.done+'/'+p.total+' токенов':'Генерирую ответ: '+p.done+' токенов'+speed)+' · '+elapsed+' с';var el=document.getElementById('qwen-progress');if(el)el.textContent=ai.progress;}}).then(function(r){
         if(ctl.signal.aborted||ai.ctl!==ctl)return;
         betaChat.push({role:'assistant',text:r.answer,source:r.source,proposal:r.proposal||null});betaChat=betaChat.slice(-24);
       }).catch(function(e){if(!ctl.signal.aborted&&ai.ctl===ctl)betaChat.push({role:'assistant',source:'local',text:'Не удалось получить ответ: '+String(e.message||e).slice(0,240)+'. Расписание не изменено.'});})
