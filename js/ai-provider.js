@@ -1,34 +1,83 @@
-(function(global){
+(function(w){
 'use strict';
-var NP=global.NP, endpoint='', token='', consentKey='np-cloud-ai-consent-v1';
-var active=new Set();
-function consent(){try{return localStorage.getItem(consentKey)==='yes';}catch(e){return false;}}
-function eligible(){return !!(NP.state.profile&&NP.state.profile.age>=18);}
-function setConsent(value){if(value&&!eligible())throw Error('adult_test_only');try{if(value)localStorage.setItem(consentKey,'yes');else localStorage.removeItem(consentKey);}catch(e){throw Error('consent_storage_error');}if(!value){active.forEach(function(c){c.abort();});token='';}}
-function checkText(text){text=String(text||'').trim();if(text.length>600)throw Error('text_too_long');if(/https?:\/\/|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s()-]*){10,}|(?:пароль|паспорт|снилс|password|passport|api[_ -]?key)/i.test(text))throw Error('possible_personal_data');return text;}
-function aggregate(period){var s=NP.aiInsights.summary(period);return {days:s.days,total:s.total,done:s.done,measured:s.measured,measuredOverruns:s.measuredOverruns,categories:s.categories};}
-function context(){var tasks=NP.state.tasks.filter(function(t){return t.status!=='done';}).slice(0,20).map(function(t,i){return {id:i+1,category:['school','homework','exam','rest','other'].includes(t.cat)?t.cat:'other',start:NP.fmt(t.start),end:NP.fmt(t.end)};});return {now:NP.fmt(NP.nowMin()),bed:NP.fmt(NP.bedtime()),tasks:tasks,statistics:aggregate(7)};}
-async function request(mode,text,options){
- if(!eligible()||!consent())throw Error('cloud_consent_required');
- if(!endpoint||!token)throw Error('cloud_not_deployed');
- options=options||{};var payload={mode:mode,text:checkText(text),lang:NP.i18n.lang,context:mode==='test'?{}:context()};
- if(mode==='report')payload.context={statistics:aggregate(options.period||7)};
- if(options.signal&&options.signal.aborted)throw Error('aborted');
- var ctl=new AbortController(),cancel=function(){ctl.abort();};active.add(ctl);var timer=setTimeout(cancel,45000);
- if(options.signal)options.signal.addEventListener('abort',cancel,{once:true});
- try{var r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(payload),credentials:'omit',cache:'no-store',redirect:'error',signal:ctl.signal});if(!r.ok)throw Error('cloud_http_'+r.status);var j=await r.json();if(typeof j.answer!=='string'||j.answer.length>12000)throw Error('invalid_cloud_response');return j.answer;}
- finally{clearTimeout(timer);active.delete(ctl);if(options.signal)options.signal.removeEventListener('abort',cancel);}
+var NP=w.NP,pending=null,serial=0;
+function available(){try{return !!(w.NPQwen&&w.NPQwen.ready());}catch(e){return false;}}
+function cancel(){if(!pending)return;var p=pending;pending=null;p.clean();try{w.NPQwen.cancel();}catch(e){}p.reject(Error('Отменено'));}
+w.__npQwenResult=function(id,value,error){if(!pending||pending.id!==id)return;var p=pending;pending=null;p.clean();if(error)p.reject(Error(error));else p.resolve(value);};
+function generate(prompt,opts){
+ opts=opts||{};if(!available()||pending)return Promise.reject(Error('Qwen недоступна или занята'));
+ return new Promise(function(resolve,reject){
+  var id=String(++serial),sig=opts.signal;if(sig&&sig.aborted){reject(Error('Отменено'));return;}
+  var timer=setTimeout(cancel,180000);
+  var clean=function(){clearTimeout(timer);if(sig)sig.removeEventListener('abort',cancel);};
+  pending={id:id,resolve:resolve,reject:reject,clean:clean};
+  if(sig)sig.addEventListener('abort',cancel,{once:true});
+  try{w.NPQwen.generate(id,prompt);}catch(e){pending=null;clean();reject(e);}
+ });
 }
-NP.aiProvider={
- consent:consent,setConsent:setConsent,eligible:eligible,
- available:function(){return !!(endpoint&&token&&consent()&&eligible());},
- // Deployment configuration is intentionally empty until verified authentication exists.
- configure:function(url,session){var u=new URL(url);if(u.protocol!=='https:'||u.username||u.password)throw Error('invalid_endpoint');endpoint=u.href;token=String(session||'');},
- generate:function(text,options){return request('chat',text,options);},
- chat:function(text,options){return request('chat',text,options);},
- report:function(period){return request('report','', {period:period});},
- test:function(options){return request('test','',options);},
- plan:function(text,options){return request('plan',text,options).then(function(raw){var data=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));if(!data||!Array.isArray(data.tasks))throw Error('bad_json');return NP.aiClean(data);});},
- model:{id:'Alice AI LLM Flash'},cloudEnabled:false
-};
+function norm(s){return String(s||'').toLowerCase().replace(/ё/g,'е');}
+function limit(){var b=NP.bedtime();return b>=1080?b:1440;}
+function minutes(s){if(typeof s!=='string'||!/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(s))throw Error('Некорректное время');return NP.toMin(s);}
+function title(t){return NP.taskTitle(t);}
+function snapshot(){return JSON.stringify([NP.state.date,NP.state.tasks]);}
+function overlap(a,b){return a.start<b.end&&b.start<a.end;}
+function validate(actions){
+ if(!Array.isArray(actions)||!actions.length||actions.length>8)throw Error('Нет допустимых изменений');
+ var next=JSON.parse(JSON.stringify(NP.state.tasks)),changes=[],moved=new Set(),now=NP.nowMin();
+ actions.forEach(function(a){
+  if(!a||!['add','move'].includes(a.type))throw Error('Неподдерживаемое действие');
+  var start=minutes(a.start),end=minutes(a.end);
+  if(start<now||end<=start||end>limit())throw Error('Время вне сегодняшнего доступного периода');
+  if(a.type==='move'){
+   var t=next.find(function(x){return x.id===a.id;});
+   if(!t||t.cat==='school'||t.cat==='exam'||t.status==='done'||t.start<=now||t.actualStart!=null||moved.has(t.id))throw Error('Эту задачу нельзя перенести');
+   if(t.end-t.start!==end-start)throw Error('Длительность задачи не сохранена');
+   changes.push({id:t.id,title:title(t),before:{start:t.start,end:t.end},start:start,end:end});
+   t.start=start;t.end=end;t.shiftedBy=Math.max(0,(t.shiftedBy||0)+start-changes[changes.length-1].before.start);moved.add(t.id);
+  }else{
+   if(typeof a.title!=='string'||!a.title.trim()||a.title.length>60||!['homework','exam','rest','other'].includes(a.cat))throw Error('Некорректная задача');
+   var id=NP.newId('u');next.push({id:id,title:a.title.trim(),start:start,end:end,cat:a.cat,status:'pending',shiftedBy:0,originalStart:start,originalEnd:end,imgs:[],stages:[],progress:0});
+   changes.push({id:id,title:a.title.trim(),start:start,end:end});
+  }
+ });
+ var affected=new Set(changes.map(function(c){return c.id;}));
+ next.forEach(function(a,i){if(!affected.has(a.id))return;next.forEach(function(b,j){if(i!==j&&b.status!=='done'&&overlap(a,b))throw Error('Пересечение с задачей «'+title(b)+'»');});});
+ return {next:next,changes:changes};
+}
+function propose(actions){var r=validate(actions);return {base:snapshot(),actions:actions,changes:r.changes};}
+function apply(p){if(!p||snapshot()!==p.base)throw Error('Расписание уже изменилось. Нужен новый расчёт.');return validate(p.actions).next;}
+function report(days){var s=NP.aiInsights.summary(days||7);return Promise.resolve('За '+s.days+' дней: выполнено '+s.done+' из '+s.total+' задач. '+(s.total?'Доля выполнения — '+Math.round(s.done/s.total*100)+'%. ':'')+'Измеренных задач: '+s.measured+'. Превышений времени: '+s.measuredOverruns+'.');}
+function gaps(){var cursor=NP.nowMin(),end=limit(),out=[];NP.sorted(NP.state.tasks.filter(function(t){return t.status!=='done'&&t.end>cursor;})).forEach(function(t){if(cursor<end&&t.start>cursor)out.push([cursor,Math.min(end,t.start)]);cursor=Math.max(cursor,t.end);});if(cursor<end)out.push([cursor,end]);return out;}
+function readOnly(q){
+ if(/завтра|на следующ|понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье/.test(q))return null;
+ if(/^(когда|во сколько|найди|покажи|есть ли|сколько)/.test(q)&&/свобод|окно/.test(q)&&!/добав|перенес|запланир|недел/.test(q)){var g=gaps();return g.length?'Свободные промежутки сегодня: '+g.map(function(x){return NP.fmt(x[0])+'–'+NP.fmt(x[1]);}).join(', ')+'.':'До отбоя свободных промежутков нет.';}
+ return null;
+}
+function context(){return {date:NP.state.date,now:NP.fmt(NP.nowMin()),bed:NP.fmt(limit()%1440),tasks:NP.sorted(NP.state.tasks).slice(0,50).map(function(t){return {id:t.id,title:title(t).slice(0,60),start:NP.fmt(t.start),end:NP.fmt(t.end),cat:t.cat,status:t.status};}),free:gaps().map(function(g){return [NP.fmt(g[0]),NP.fmt(g[1])];}),week:NP.weekStats(),exams:NP.examList().slice(0,8)};}
+function parsed(s){return JSON.parse(s.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));}
+async function respond(text,opts){
+ opts=opts||{};var q=norm(text),answer=readOnly(q);
+ if(answer!==null)return {answer:answer,source:'local'};
+ if(/(анализ|проанализируй|отчет|статистика)/.test(q)&&/недел|7 дней/.test(q))return {answer:await report(7),source:'local'};
+ if(/удали|отмени|отметь.*готов|завтра|на следующую неделю|скан|фото/.test(q))return {answer:'В этой версии могу менять только сегодняшние задачи: добавлять и переносить. Удаление, сканы и изменение других дней пока не подключены.',source:'local'};
+ var base=snapshot();
+ try{
+  var prompt='Ответь на русском, используя только факты из данных. Твоя задача — сам найти решение. Если нужны изменения сегодняшнего плана, предложи их в actions. Не удаляй задачи, не меняй школу, экзамены, начатые или завершённые дела. Для move используй точный id и сохрани длительность. Если вопрос без изменения, actions=[]; не придумывай факты. Только JSON: {"answer":"короткий ответ","actions":[{"type":"add","title":"Физика","cat":"homework","start":"16:00","end":"16:40"}]} или {"type":"move","id":"точный id","start":"18:00","end":"18:40"}. Допустимые cat homework,exam,rest,other. Не применяй изменения сам, приложение запросит подтверждение.\nДанные: '+JSON.stringify(context())+'\nДиалог: '+JSON.stringify((opts.history||[]).slice(-4))+'\nЗапрос: '+text;
+  var raw=parsed(await generate(prompt.replace(/<\|[^>]*\|>/g,''),opts));
+  if(!raw||typeof raw.answer!=='string'||!raw.answer.trim()||!Array.isArray(raw.actions))throw Error('Неверный формат');
+  if(snapshot()!==base)throw Error('Расписание изменилось');
+  if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'qwen'};
+  if(!/добав|перенес|перенос|сдвин|освободи|запланир|поставь|составь|распредел|оптимизир|планируй/.test(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
+  var p=propose(raw.actions);
+  return {answer:raw.answer.slice(0,1200),source:'qwen',proposal:p};
+ }catch(e){
+  if(opts.signal&&opts.signal.aborted)throw e;
+  // Never run the additive planner as fallback for arbitrary questions or move requests.
+  if(/^(добавь|запланируй|поставь)/.test(q)&&!/перенес|сдвин|освободи|завтра|недел|удали/.test(q)){
+   try{var r=NP.localPlan(text.replace(/^(добавь|запланируй|поставь)\s+/i,''));var acts=r.tasks.map(function(t){return {type:'add',title:t.title,cat:t.cat,start:NP.fmt(t.start),end:NP.fmt(t.end)};});return {answer:'Qwen не вернула проверяемый ответ. Локальный алгоритм нашёл вариант. '+(r.note||''),source:'local',proposal:propose(acts)};}catch(ignore){}
+  }
+  return {answer:'Не удалось найти проверяемое решение: '+String(e.message||e).slice(0,180)+'. Расписание не изменено.',source:'local'};
+ }
+}
+NP.aiProvider={available:available,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Qwen работает","actions":[]}',o)).slice(0,500);},consent:function(){return false;},eligible:function(){return false;},setConsent:function(){cancel();},model:{id:'Qwen3 0.6B'},cloudEnabled:false};
 })(window);

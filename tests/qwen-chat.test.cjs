@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+let n=0;
+const NP={state:{date:'2026-12-08',tasks:[{id:'a',title:'Физика',start:660,end:700,cat:'homework',status:'pending'},{id:'s',title:'Школа',start:600,end:660,cat:'school',status:'pending'}]},nowMin:()=>540,bedtime:()=>1200,fmt:x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'),toMin:s=>{let [a,b]=s.split(':').map(Number);return a*60+b;},sorted:a=>a.slice().sort((x,y)=>x.start-y.start),taskTitle:t=>t.title,newId:()=>String(++n),weekStats:()=>[],examList:()=>[],aiInsights:{summary:()=>({days:7,done:2,total:4,measured:2,measuredOverruns:1})},localPlan:()=>({tasks:[]})};
+const window={NP};vm.runInNewContext(fs.readFileSync('js/ai-provider.js','utf8'),{window,setTimeout,clearTimeout});
+const p=NP.aiProvider;
+assert.throws(()=>p.propose([{type:'move',id:'s',start:'15:00',end:'16:00'}]),/нельзя/);
+assert.throws(()=>p.propose([{type:'add',title:'Математика',cat:'homework',start:'10:00',end:'10:30'}]),/Пересечение/);
+const a=p.propose([{type:'move',id:'a',start:'12:00',end:'12:40'}]);assert.equal(p.apply(a).find(t=>t.id==='a').start,720);assert.equal(NP.state.tasks[0].start,660);
+NP.state.tasks[0].end=710;assert.throws(()=>p.apply(a),/изменилось/);NP.state.tasks[0].end=700;
+window.NPQwen={ready:()=>true,generate:(id)=>window.__npQwenResult(id,JSON.stringify({answer:'Добавлю математику.',actions:[{type:'add',title:'Математика',cat:'homework',start:'12:00',end:'12:30'}]}),''),cancel:()=>{}};
+(async()=>{assert.match((await p.respond('Когда я свободен сегодня?')).answer,/09:00–10:00/);const r=await p.respond('Добавь математику');assert.equal(r.proposal.changes.length,1);assert.equal(p.apply(r.proposal).length,3);assert.equal((await p.respond('Привет')).proposal,undefined);console.log('Qwen chat tests passed (mock inference)');})().catch(e=>{console.error(e);process.exitCode=1;});

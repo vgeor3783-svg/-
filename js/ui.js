@@ -436,7 +436,7 @@
   }
 
   var betaChat=[], betaChatMode=false,streamText='';
-  function modelLabel(){return 'Alice AI';}
+  function modelLabel(){return 'Qwen3';}
   function betaInsightsCard(){if(!NP.aiInsights)return '';var risks=NP.aiInsights.risks(),suggestions=NP.aiInsights.suggestions();return '<section class="card glass pad" data-tour="beta-insights"><h2>'+esc(extra('Персональные рекомендации','Personal suggestions','Sugerencias personales'))+'</h2><p>'+esc(extra('Просрочено','Overdue','Atrasadas'))+': '+risks.overdue+'</p>'+(risks.upcomingOverlap?'<p>'+esc(extra('Есть пересечения задач','Tasks overlap','Hay tareas superpuestas'))+'</p>':'')+(risks.afterBed?'<p>'+esc(extra('План выходит за время сна','Plan exceeds bedtime','El plan supera la hora de dormir'))+'</p>':'')+suggestions.map(function(x){return '<p>'+te('cat.'+x.category)+': '+x.planned+' → '+x.suggested+' min ('+x.samples+' '+esc(extra('измерений','measurements','mediciones'))+')</p>';}).join('')+(!suggestions.length?'<p class="note">'+esc(extra('Нужны дополнительные измерения времени.','More timing measurements are needed.','Se necesitan más mediciones.'))+'</p>':'')+'</section>';}
   var quickPrompts=[
  ['plan', 'Спланируй мой день','Plan my day','Planifica mi día','Create a realistic plan with breaks, respecting school and sleep.'],
@@ -451,18 +451,19 @@
  var quickInstruction='';
  function quickPromptButtons(){return '<div class="beta-quick-prompts"><p class="fine">'+esc(extra('Быстрые запросы','Quick prompts','Consultas rápidas'))+'</p>'+quickPrompts.map(function(x,i){return '<button type="button" class="btn btn-ghost" data-act="aiQuick" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>'+esc(extra(x[1],x[2],x[3]))+'</button>';}).join('')+'</div>';}
   function aiCard() {
-    var modeNote=NP.aiProvider.available()?extra('Облачный ИИ подключён','Cloud AI connected','IA conectada'):extra('Сервер Алисы пока не подключён. Планировщик работает офлайн.','Alice server not connected. Planner works offline.','Servidor no conectado. Planificador sin conexión.');
-    var qwenControls='<button class="btn btn-ghost btn-block" data-act="toggleExternal">'+esc(NP.aiProvider.consent()?extra('Отозвать согласие на облачный ИИ','Withdraw cloud AI consent','Retirar consentimiento'):extra('Конфиденциальность облачного ИИ','Cloud AI privacy','Privacidad de IA'))+'</button>';
-    return '<section class="composer glass" data-tour="ai"><div class="composer-head"><span class="spark">' + I('spark') + '</span><div style="min-width:0"><h2>' + esc('Neopozdai AI · '+modelLabel()) + '</h2>' +
-      '<p class="lead">' + te('ai.lead') + '</p></div></div>' +
-      '<button type="button" class="btn btn-ghost btn-block" data-act="aiDiagnostic" '+(ai.busy?'disabled':'')+'>'+esc(extra('Тест движка ИИ','Test AI engine','Probar motor IA'))+'</button>'+quickPromptButtons()+ '<div class="seg"><button data-act="aiMode" data-mode="plan" aria-pressed="'+(!betaChatMode)+'">'+esc(extra('План','Plan','Plan'))+'</button><button data-act="aiMode" data-mode="chat" aria-pressed="'+betaChatMode+'">'+esc(extra('Диалог','Chat','Chat'))+'</button></div>'+ (betaChatMode?'<div style="max-height:300px;overflow:auto;white-space:pre-wrap">'+betaChat.map(function(x){return '<p><b>'+esc(x.role==='user'?extra('Ты','You','Tú'):modelLabel())+'</b> '+esc(x.text)+'</p>';}).join('')+'</div><button class="btn btn-ghost" data-act="aiClearChat">'+esc(extra('Очистить диалог','Clear chat','Borrar chat'))+'</button>':'')+
-      '<div class="bubble"><label class="sr" for="ai-text">' + te('ai.label') + '</label>' +
-      '<textarea id="ai-text" rows="2" maxlength="600" placeholder="' + esc(t('ai.ph')) + '"' + (ai.busy ? ' disabled' : '') + '>' + esc(ai.draft) + '</textarea>' +
-      '<button type="button" class="send" data-act="aiGo" aria-label="' + esc(t('ai.send')) + '"' + (ai.busy ? ' disabled' : '') + '>' + I('send') + '</button></div>' +
-      (ai.msg ? '<div class="err" role="status" style="margin-top:8px">' + esc(ai.msg) + '</div>' : '') +
-      (betaChatMode&&ai.busy?'<p id="gemma-stream" style="white-space:pre-wrap">'+esc(streamText)+'</p>':'')+
-      (ai.busy ? '<div class="busy-row"><span>' + te('ai.working') + ' <span class="dots"><i></i><i></i><i></i></span></span><button type="button" class="btn btn-ghost" data-act="aiStop">' + te('ai.stop') + '</button></div>' : '') +
-      '<p class="fine">' + esc(modeNote) + '</p>'+qwenControls+'</section>';
+    var msg=betaChat.map(function(x,i){
+      var proposal=x.proposal, changes=proposal&&proposal.changes||[];
+      return '<article class="qchat-msg '+(x.role==='user'?'qchat-user':'qchat-assistant')+'"><b>'+esc(x.role==='user'?'Ты':(x.source==='local'?'Локальный алгоритм':'Qwen3'))+'</b><p>'+esc(x.text)+'</p>'+
+      (changes.length?'<div class="qchat-changes"><b>Предлагаемые изменения</b>'+changes.map(function(c){return '<div class="qchat-change"><span>'+esc(c.title)+'</span><small>'+esc(c.before?fmt(c.before.start)+'–'+fmt(c.before.end)+' → ':'Добавить · ')+fmt(c.start)+'–'+fmt(c.end)+'</small></div>';}).join('')+
+      (x.status?'<small>'+esc(x.status)+'</small>':'<button type="button" class="btn btn-primary btn-block" data-act="qChatApply" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>Применить изменения</button><button type="button" class="btn btn-ghost btn-block" data-act="qChatDismiss" data-i="'+i+'">Отклонить</button>')+'</div>':'')+'</article>';
+    }).join('');
+    return '<section class="composer glass qchat" data-tour="ai"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>НеОпоздай AI · Qwen3</h2><p class="lead">'+(NP.aiProvider.available()?'Локально · без интернета':'Локальный алгоритм · Qwen доступна в APK')+'</p></div></div>'+
+      '<div class="qchat-tools"><button type="button" class="btn btn-ghost" data-act="aiDiagnostic" '+(ai.busy?'disabled':'')+'>Тест Qwen</button><button type="button" class="btn btn-ghost" data-act="aiClearChat" '+(ai.busy?'disabled':'')+'>Очистить чат</button></div>'+
+      '<div class="qchat-log" id="qchat-log" role="log" aria-live="polite">'+(msg||'<p class="fine">Привет! Найду свободное время, проанализирую неделю, добавлю или перенесу задачи.</p>')+
+      (ai.busy?'<div class="qchat-msg qchat-assistant"><b>Помощник</b><p>Обрабатываю запрос…</p></div>':'')+'</div>'+
+      '<div class="qchat-tools"><button type="button" class="btn btn-ghost" data-act="aiQuick" data-i="2" '+(ai.busy?'disabled':'')+'>Анализ недели</button><button type="button" class="btn btn-ghost" data-act="qChatFree" '+(ai.busy?'disabled':'')+'>Свободное время</button></div>'+
+      '<div class="bubble"><label class="sr" for="ai-text">Сообщение</label><textarea id="ai-text" rows="2" maxlength="600" placeholder="Например, перенеси физику на 18:00" '+(ai.busy?'disabled':'')+'>'+esc(ai.draft)+'</textarea><button type="button" class="send" data-act="aiGo" aria-label="Отправить" '+(ai.busy?'disabled':'')+'>'+I('send')+'</button></div>'+
+      (ai.msg?'<p role="status">'+esc(ai.msg)+'</p>':'')+(ai.busy?'<button class="btn btn-ghost btn-block" data-act="aiStop">Остановить</button>':'')+'</section>';
   }
 
   function taskCard(tk, now, first) {
@@ -742,7 +743,7 @@
       '<button type="button" class="btn btn-ghost" data-act="pickIcs">' + te('ics.btn') + '</button></div></div>' +
       '<p class="note">' + te('data.note') + ' ' + te('store.note') + ' ' + te('img.note') + '</p></div>';
 
-    h += '<div class="set-group"><div class="set-title">Alice AI</div><div class="set-card pad"><p>'+esc(extra('Облачный сервис пока отключён. Ключи API не хранятся на устройстве.','Cloud service disabled. No API keys stored on device.','Servicio desactivado. Sin claves API en el dispositivo.'))+'</p><button class="btn btn-ghost btn-block" data-act="toggleExternal">'+esc(NP.aiProvider.consent()?extra('Отозвать согласие','Withdraw consent','Retirar consentimiento'):extra('Согласие на облачный ИИ','Cloud AI consent','Consentimiento IA'))+'</button>'+(window.NPAndroidNative?'<button class="btn btn-ghost btn-block" data-act="cleanModels">'+esc(extra('Удалить старые модели','Delete old models','Eliminar modelos antiguos'))+'</button>':'')+'</div></div>';
+    h += '<div class="set-group"><div class="set-title">Qwen3 · офлайн</div><div class="set-card pad"><p>Модель встроена в APK. Запросы не отправляются на сервер.</p></div></div>';
     h += '<div class="set-group"><div class="set-title">' + te('set.help') + '</div><div class="set-card"><div class="row"><span class="row-ic">' + I('help') + '</span><div class="row-label">' + te('guide.row') + '<small>' + te('guide.row.sub') + '</small></div>' +
       '<button type="button" class="btn btn-ghost" data-act="openGuide">' + te('btn.show') + '</button></div></div></div>';
 
@@ -757,7 +758,7 @@
       '<p class="pro-price">' + te('pro.price') + '</p>' +
       '<button type="button" class="btn btn-primary btn-block" data-act="proInterest" style="margin-top:12px">' + te(s.proInterest ? 'pro.btn.on' : 'pro.btn.off') + '</button></div></div>';
 
-    h += '<div class="set-group"><div class="set-title">'+esc(extra('Право и конфиденциальность','Legal and privacy','Legal y privacidad'))+'</div><div class="set-card pad"><button type="button" class="btn btn-ghost btn-block" data-act="openLegal">'+esc(extra('Условия и политика','Terms and privacy','Condiciones y privacidad'))+'</button><button type="button" class="btn btn-ghost btn-block" data-act="toggleExternal">'+esc(NP.aiProvider.consent()?extra('Отключить внешний ИИ','Disable external AI','Desactivar IA externa'):extra('Разрешить внешний ИИ (18+)','Allow external AI (18+)','Permitir IA externa (18+)'))+'</button></div></div>';
+    h += '<div class="set-group"><div class="set-title">'+esc(extra('Право и конфиденциальность','Legal and privacy','Legal y privacidad'))+'</div><div class="set-card pad"><button type="button" class="btn btn-ghost btn-block" data-act="openLegal">'+esc(extra('Условия и политика','Terms and privacy','Condiciones y privacidad'))+'</button></div></div>';
     h += '<div class="set-group"><div class="set-title">' + te('set.danger') + '</div><div class="set-card pad" style="display:grid;gap:8px">' +
       '<button type="button" class="btn btn-ghost btn-block" data-act="openReset">' + te('btn.reset') + '</button>' +
       '<button type="button" class="btn btn-danger btn-block" data-act="openLogout">' + te('btn.delete') + '</button></div></div>' +
@@ -1027,6 +1028,7 @@
     ui.pop = null;
     autosize();
     hydrateImages();
+    var log=document.getElementById('qchat-log');if(log)log.scrollTop=log.scrollHeight;
   }
   function renderSheet() {
     var host = document.getElementById('sheet');
@@ -1365,18 +1367,28 @@
     aiMode:function(d){if(ai.busy)return;betaChatMode=d.mode==='chat';ai.msg='';render();},
     aiClearChat:function(){if(ai.busy)return;betaChat=[];render();},
     aiDiagnostic:function(){if(ai.busy)return;if(!NP.aiProvider.available()){ai.msg=extra('Модель не установлена','Model not installed','Modelo no instalado');render();return;}var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;ai.msg=extra('Тест движка…','Testing engine…','Probando motor…');render();NP.aiProvider.test({signal:ctl.signal}).then(function(answer){if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.msg='TEST: '+String(answer).slice(0,500);}).catch(function(e){if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.msg='TEST ERROR: '+String(e&&e.message||e).slice(0,800);}).finally(function(){if(ai.ctl===ctl){ai.busy=false;render();}});},
+    qChatFree:function(){if(ai.busy)return;ai.draft='Когда я свободен сегодня?';render();A.aiGo();},
+    qChatApply:function(d){
+      var m=betaChat[Number(d.i)];if(ai.busy||!m||m.status||!m.proposal)return;
+      try{
+        var next=NP.aiProvider.apply(m.proposal);
+        NP.takeSnapshot();state.tasks=next;save();
+        m.status='Применено в расписании';render();toast('Расписание обновлено',true);
+      }catch(e){m.status='Не применено: '+String(e.message||e);render();}
+    },
+    qChatDismiss:function(d){var m=betaChat[Number(d.i)];if(m&&m.proposal&&!m.status){m.status='Отклонено';render();}},
     aiGo: function () {
       var ta=document.getElementById('ai-text');if(ta)ai.draft=ta.value;
-      var text=ai.draft.trim();if(ai.busy)return;
-      if(!text){ai.msg=t('ai.err.empty');render();return;}
-      if(!NP.aiProvider||!NP.aiProvider.available()){quickInstruction='';ai.msg=extra('Облачный ИИ пока отключён.','Cloud AI is disabled.','IA desactivada.');render();return;}
-      var instruction=quickInstruction;quickInstruction='';streamText='';var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;ai.msg='';render();
-      if(betaChatMode){var previous=betaChat.slice(-6);betaChat.push({role:'user',text:text});betaChat=betaChat.slice(-12);ai.draft='';render();NP.aiProvider.chat(text,{signal:ctl.signal,systemInstruction:instruction,onChunk:function(delta){if(ctl.signal.aborted||ai.ctl!==ctl)return;streamText+=delta;var el=document.getElementById('gemma-stream');if(el)el.textContent=streamText;}}).then(function(answer){if(ctl.signal.aborted||ai.ctl!==ctl)return;betaChat.push({role:'assistant',text:String(answer).slice(0,3000)});betaChat=betaChat.slice(-12);ai.busy=false;render();}).catch(function(e){if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;ai.msg=extra('Ошибка ИИ: ','AI error: ','Error de IA: ')+String(e&&e.message||e).slice(0,800);render();});return;}
-      NP.aiProvider.plan(text,{signal:ctl.signal,systemInstruction:instruction}).then(function(res){
-        if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;
-        if(!res.tasks.length){ai.msg=res.note||t('ai.err.noplan');render();return;}
-        ai.result=res;ui.sheet={type:'aiPlan'};render();
-      }).catch(function(e){if(ctl.signal.aborted||ai.ctl!==ctl)return;ai.busy=false;ai.msg=extra('Ошибка ИИ: ','AI error: ','Error de IA: ')+String(e&&e.message||e).slice(0,800);render();});
+      var text=ai.draft.trim();if(ai.busy||!text)return;
+      var history=betaChat.slice(-6).map(function(x){return {role:x.role,text:x.text.slice(0,400)};});
+      betaChat.push({role:'user',text:text});betaChat=betaChat.slice(-24);
+      ai.draft='';ai.msg='';quickInstruction='';
+      var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;render();
+      NP.aiProvider.respond(text,{signal:ctl.signal,history:history}).then(function(r){
+        if(ctl.signal.aborted||ai.ctl!==ctl)return;
+        betaChat.push({role:'assistant',text:r.answer,source:r.source,proposal:r.proposal||null});betaChat=betaChat.slice(-24);
+      }).catch(function(e){if(!ctl.signal.aborted&&ai.ctl===ctl)betaChat.push({role:'assistant',source:'local',text:'Не удалось получить ответ: '+String(e.message||e).slice(0,240)+'. Расписание не изменено.'});})
+      .finally(function(){if(ai.ctl===ctl){ai.busy=false;render();}});
     },
     aiStop:function(){if(ai.ctl)ai.ctl.abort();ai.busy=false;render();},
     aiApply: function (d) {
@@ -1420,7 +1432,7 @@
     },
     openLogout: function () { ui.sheet = { type: 'logout' }; render(); },
     doLogout: function () {
-      NP.aiProvider.setConsent(false);examSession=null;photoPreview=null;
+      NP.aiProvider.setConsent(false);if(ai.ctl)ai.ctl.abort();ai.ctl=null;ai.busy=false;betaChat=[];ai.draft='';examSession=null;photoPreview=null;
       var lang = state.settings.lang, hue = state.settings.hue, theme = state.settings.theme;
       NP.resetState(); ui = newUi();
       /* язык и цвет остаются: это не данные профиля */
