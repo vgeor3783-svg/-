@@ -453,7 +453,7 @@
   function aiCard() {
     var msg=betaChat.map(function(x,i){
       var proposal=x.proposal, changes=proposal&&proposal.changes||[];
-      return '<article class="qchat-msg '+(x.role==='user'?'qchat-user':'qchat-assistant')+'"><b>'+esc(x.role==='user'?'Ты':(x.source==='local'?'Локальный алгоритм':'Qwen3'))+'</b><p>'+esc(x.text)+'</p>'+
+      return '<article class="qchat-msg '+(x.role==='user'?'qchat-user':'qchat-assistant')+'"><b>'+esc(x.role==='user'?'Ты':(x.source==='local'?'Локальный алгоритм':'Qwen3'))+'</b><p>'+esc(x.text)+'</p>'+(x.dataUsed&&x.dataUsed.length?'<small class="fine">Данные: '+esc(x.dataUsed.join(', '))+'</small>':'')+
       (changes.length?'<div class="qchat-changes"><b>Предлагаемые изменения</b>'+changes.map(function(c){return '<div class="qchat-change"><span>'+esc(c.title)+'</span><small>'+esc(c.before?fmt(c.before.start)+'–'+fmt(c.before.end)+' → ':'Добавить · ')+fmt(c.start)+'–'+fmt(c.end)+'</small></div>';}).join('')+
       (x.status?'<small>'+esc(x.status)+'</small>':'<button type="button" class="btn btn-primary btn-block" data-act="qChatApply" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>Применить изменения</button><button type="button" class="btn btn-ghost btn-block" data-act="qChatDismiss" data-i="'+i+'">Отклонить</button>')+'</div>':'')+'</article>';
     }).join('');
@@ -1386,7 +1386,7 @@
       var ctl=new AbortController();ai.ctl=ctl;ai.busy=true;ai.progress='Подготовка запроса…';var started=Date.now(),generationStarted=0;render();
       NP.aiProvider.respond(text,{signal:ctl.signal,history:history,onProgress:function(p){if(ctl.signal.aborted||ai.ctl!==ctl)return;var elapsed=Math.round((Date.now()-started)/1000);if(p.stage==='generate'&&!generationStarted)generationStarted=Date.now();var speed=generationStarted&&p.done? ' · '+(p.done/Math.max(1,(Date.now()-generationStarted)/1000)).toFixed(1)+' ток/с':'';ai.progress=(p.stage==='prepare'?'Подготовка файла модели':p.stage==='load'?'Загрузка модели':p.stage==='prompt'?'Читаю запрос: '+p.done+'/'+p.total+' токенов':'Генерирую ответ: '+p.done+' токенов'+speed)+' · '+elapsed+' с';var el=document.getElementById('qwen-progress');if(el)el.textContent=ai.progress;}}).then(function(r){
         if(ctl.signal.aborted||ai.ctl!==ctl)return;
-        betaChat.push({role:'assistant',text:r.answer,source:r.source,proposal:r.proposal||null});betaChat=betaChat.slice(-24);
+        betaChat.push({role:'assistant',text:r.answer,source:r.source,proposal:r.proposal||null,dataUsed:r.dataUsed||[]});betaChat=betaChat.slice(-24);
       }).catch(function(e){if(!ctl.signal.aborted&&ai.ctl===ctl)betaChat.push({role:'assistant',source:'local',text:'Не удалось получить ответ: '+String(e.message||e).slice(0,240)+'. Расписание не изменено.'});})
       .finally(function(){if(ai.ctl===ctl){ai.busy=false;render();}});
     },
