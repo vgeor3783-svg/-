@@ -93,7 +93,7 @@ function buildPrompt(text,q,names,history,allowTool){
  var simple=/^(привет|здравствуй|что ты умеешь|кто ты|как дела)[!?.\s]*$/i.test(q);
  if(simple)return 'Ты НеОпоздай, помощник по расписанию и задачам. Кратко ответь на русском. JSON {"answer":"текст","actions":[]}. Запрос: '+text;
  var p='Ты НеОпоздай. Ответь кратко по-русски, только по данным. JSON {"answer":"текст","actions":[]}.';
- if(action)p+=' Добавить: {"type":"add","title":"Физика","cat":"homework","start":"16:00","end":"16:40"}; перенести: {"type":"move","id":"id","start":"18:00","end":"18:40"}. Только сегодня, без пересечений, не меняй школу/экзамены/начатое, сохраняй длительность. cat homework,exam,rest,other.';
+ if(action)p+=' Добавить: {"type":"add","title":"Название задачи","cat":"homework","start":"16:00","end":"16:40"}; перенести: {"type":"move","id":"id","start":"18:00","end":"18:40"}. Только сегодня, без пересечений, не меняй школу/экзамены/начатое, сохраняй длительность. cat homework,exam,rest,other.';
  if(allowTool)p+=' Если нужны недостающие данные, вместо ответа верни {"need":"free"}; допустимые need: free (окна), task (совпадающая задача), today (план), stats (статистика), exams (экзамены). Запроси только один инструмент.';
  if(names.length)p+='\nДанные (tasks/matches: id,название,начало,конец,категория; slots: начало,конец): '+JSON.stringify(getData(names,q));
  // Only include history for explicit follow-up references, not every request.
