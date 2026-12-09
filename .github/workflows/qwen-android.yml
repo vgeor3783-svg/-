@@ -1,10 +1,10 @@
-name: Qwen offline Android prototype
+name: Qwen standalone APK
 on:
   push:
     branches: [neopozdai-2.2-qwen-chat]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,9 +32,24 @@ jobs:
         run: bash android/prepare.sh
       - name: Assemble
         run: gradle -p android --no-daemon assembleDebug
+      - name: Verify standalone APK
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -tq "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.qwentools'"
+          cp "$APK" Neopozdai-Qwen-Standalone.apk
+          sha256sum Neopozdai-Qwen-Standalone.apk > Neopozdai-Qwen-Standalone.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: neopozdai-2.2-qwen-chat-arm64
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: neopozdai-qwen-standalone-arm64
+          path: Neopozdai-Qwen-Standalone.apk
           if-no-files-found: error
           compression-level: 0
+
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="qwen-standalone-2.2.3-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" Neopozdai-Qwen-Standalone.apk Neopozdai-Qwen-Standalone.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай Qwen Tools 2.2.3 — отдельное приложение" --notes "Отдельный Android APK (ARM64), локальная Qwen, без ZIP. Данные прежней установки не переносятся автоматически." --prerelease
