@@ -1,20 +1,26 @@
 (function(w){
 'use strict';
-var NP=w.NP,pending=null,serial=0;
-function available(){try{return !!(w.NPQwen&&w.NPQwen.ready());}catch(e){return false;}}
-function cancel(reason){if(!pending)return;var p=pending;pending=null;p.clean();try{w.NPQwen.cancel();}catch(e){}p.reject(Error(typeof reason==='string'?reason:'Отменено пользователем'));}
-w.__npQwenProgress=function(id,stage,done,total){if(!pending||pending.id!==id)return;pending.touch();if(pending.onProgress)pending.onProgress({stage:stage,done:done,total:total});};
-w.__npQwenResult=function(id,value,error){if(!pending||pending.id!==id)return;var p=pending;pending=null;p.clean();if(error)p.reject(Error(error));else p.resolve(value);};
+var NP=w.NP,pending=null,serial=0,consentKey='np-cloudflare-consent-v1';
+function eligible(){return !!(NP.state.profile&&NP.state.profile.age>=18);}
+function consent(){try{return eligible()&&w.localStorage.getItem(consentKey)==='yes';}catch(e){return false;}}
+function setConsent(value){if(value&&!eligible())throw Error('Закрытая бета 18+');if(value)w.localStorage.setItem(consentKey,'yes');else{w.localStorage.removeItem(consentKey);cancel();}}
+function configured(){try{return !!(w.NPCloud&&w.NPCloud.ready());}catch(e){return false;}}
+function available(){return configured()&&consent();}
+function cancel(reason){if(!pending)return;var p=pending;pending=null;p.clean();try{w.NPCloud.cancel();}catch(e){}p.reject(Error(typeof reason==='string'?reason:'Отменено пользователем'));}
+w.__npCloudResult=function(id,value,error){if(!pending||pending.id!==id)return;var p=pending;pending=null;p.clean();if(error)p.reject(Error(error));else p.resolve(value);};
 function generate(prompt,opts){
- opts=opts||{};if(!available()||pending)return Promise.reject(Error('Qwen недоступна или занята'));
+ opts=opts||{};if(!consent())return Promise.reject(Error('Облачный ИИ отключён. Включите его в чате.'));
+ if(!configured()||pending)return Promise.reject(Error('Облачный шлюз не настроен или занят'));
+ if(prompt.length>8000)return Promise.reject(Error('Слишком большой запрос'));
+ if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s()-]*){10,}|(?:пароль|паспорт|снилс|password|passport|api[_ -]?key)/i.test(prompt))return Promise.reject(Error('В запросе могут быть личные данные. Уберите их.'));
  return new Promise(function(resolve,reject){
   var id=String(++serial),sig=opts.signal;if(sig&&sig.aborted){reject(Error('Отменено'));return;}
-  var timer, deadline=setTimeout(function(){cancel('Превышено общее время генерации');},240000);
-  function touch(){clearTimeout(timer);timer=setTimeout(function(){cancel('Qwen не сообщает прогресс более 90 секунд');},90000);}
-  var clean=function(){clearTimeout(timer);clearTimeout(deadline);if(sig)sig.removeEventListener('abort',cancel);};
-  pending={id:id,resolve:resolve,reject:reject,clean:clean,touch:touch,onProgress:opts.onProgress};touch();
+  var timer=setTimeout(function(){cancel('Сервер не ответил вовремя');},45000);
+  var clean=function(){clearTimeout(timer);if(sig)sig.removeEventListener('abort',cancel);};
+  pending={id:id,resolve:resolve,reject:reject,clean:clean};
   if(sig)sig.addEventListener('abort',cancel,{once:true});
-  try{w.NPQwen.generate(id,prompt);}catch(e){pending=null;clean();reject(e);}
+  if(opts.onProgress)opts.onProgress({stage:'cloud',done:0,total:0});
+  try{w.NPCloud.generate(id,prompt);}catch(e){pending=null;clean();reject(e);}
  });
 }
 function norm(s){return String(s||'').toLowerCase().replace(/ё/g,'е');}
@@ -72,7 +78,7 @@ function readTool(name,q){
   case 'today':return {now:NP.fmt(NP.nowMin()),bed:NP.fmt(limit()%1440),tasks:upcoming().slice(0,24).map(taskRow),slots:slots()};
   case 'stats':{
    var s=NP.aiInsights.summary(/месяц|30 дней/.test(q)?30:7);
-   return {days:s.days,total:s.total,done:s.done,measured:s.measured,overruns:s.measuredOverruns,reasons:(s.userReportedReasons||[]).slice(0,4).map(function(r){return [String(r[0]).slice(0,70),r[1]];}),categories:Object.entries(s.categories||{}).slice(0,6).map(function(e){return [e[0],e[1].count,e[1].measuredCount,e[1].overruns];})};
+   return {days:s.days,total:s.total,done:s.done,measured:s.measured,overruns:s.measuredOverruns,categories:Object.entries(s.categories||{}).slice(0,6).map(function(e){return [e[0],e[1].count,e[1].measuredCount,e[1].overruns];})};
   }
   case 'exams':return NP.examList().slice(0,8).map(function(e){return [e.subject,e.date,e.left];});
   default:throw Error('Неизвестный инструмент');
@@ -122,18 +128,18 @@ async function respond(text,opts){
   var used=names.map(function(n){return TOOL_NAMES[n];});
   if(!raw||typeof raw.answer!=='string'||!raw.answer.trim()||!Array.isArray(raw.actions))throw Error('Неверный формат');
   if(snapshot()!==base)throw Error('Расписание изменилось');
-  if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'qwen',dataUsed:used};
+  if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'cloud',dataUsed:used};
   if(!/добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
   var p=propose(raw.actions);
-  return {answer:raw.answer.slice(0,1200),source:'qwen',proposal:p,dataUsed:used};
+  return {answer:raw.answer.slice(0,1200),source:'cloud',proposal:p,dataUsed:used};
  }catch(e){
   if(opts.signal&&opts.signal.aborted)throw e;
   // Never run the additive planner as fallback for arbitrary questions or move requests.
   if(/^(добавь|запланируй|поставь|распланир(?:уй|овать)|составь)/.test(q)&&!/перенес|сдвин|освободи|завтра|недел|удали/.test(q)&&snapshot()===base){
-   try{var r=NP.localPlan(text.replace(/^(?:добавь|запланируй|поставь|распланир(?:уй|овать)|составь)\s+(?:(?:мне\s+)?(?:день|план)(?:\s+на\s+сегодня)?\s*[:.,-]?\s*)?/i,''));var skipped=r.tasks.filter(function(t){return t.start<NP.nowMin()||t.cat==='school';});var acts=r.tasks.filter(function(t){return t.start>=NP.nowMin()&&t.cat!=='school';}).map(function(t){return {type:'add',title:t.title,cat:t.cat,start:NP.fmt(t.start),end:NP.fmt(t.end)};});return {answer:'Qwen не вернула проверяемый ответ. Локальный алгоритм нашёл вариант. '+(r.note||'')+(skipped.length?' Прошедшие и школьные блоки не изменены.':''),source:'local',proposal:propose(acts)};}catch(ignore){}
+   try{var r=NP.localPlan(text.replace(/^(?:добавь|запланируй|поставь|распланир(?:уй|овать)|составь)\s+(?:(?:мне\s+)?(?:день|план)(?:\s+на\s+сегодня)?\s*[:.,-]?\s*)?/i,''));var skipped=r.tasks.filter(function(t){return t.start<NP.nowMin()||t.cat==='school';});var acts=r.tasks.filter(function(t){return t.start>=NP.nowMin()&&t.cat!=='school';}).map(function(t){return {type:'add',title:t.title,cat:t.cat,start:NP.fmt(t.start),end:NP.fmt(t.end)};});return {answer:'Облачный ИИ не вернул проверяемый ответ. Локальный алгоритм нашёл вариант. '+(r.note||'')+(skipped.length?' Прошедшие и школьные блоки не изменены.':''),source:'local',proposal:propose(acts)};}catch(ignore){}
   }
   return {answer:'Не удалось найти проверяемое решение: '+String(e.message||e).slice(0,180)+'. Расписание не изменено.',source:'local'};
  }
 }
-NP.aiProvider={available:available,selectTools:selectTools,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Qwen работает","actions":[]}',o)).slice(0,500);},consent:function(){return false;},eligible:function(){return false;},setConsent:function(){cancel();},model:{id:'Qwen3 0.6B'},cloudEnabled:false};
+NP.aiProvider={available:available,selectTools:selectTools,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Облачный ИИ работает","actions":[]}',o)).slice(0,500);},consent:consent,eligible:eligible,setConsent:setConsent,configured:configured,model:{id:'Cloudflare Workers AI'},cloudEnabled:true};
 })(window);

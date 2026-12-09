@@ -9,14 +9,14 @@ public class MainActivity extends Activity {
  private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
  @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
  @Override protected void onResume(){super.onResume();if(web!=null)reportPermission();}
- private WebView web; private ValueCallback<Uri[]> pending; private LocalQwen qwen;
+ private WebView web; private ValueCallback<Uri[]> pending; private CloudBridge cloud;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
   web=new WebView(this); setContentView(web);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false); s.setAllowContentAccess(true);
   s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-  qwen=new LocalQwen(this,web);web.addJavascriptInterface(qwen,"NPQwen");
+  cloud=new CloudBridge(this,web);web.addJavascriptInterface(cloud,"NPCloud");
   web.setWebViewClient(new WebViewClient(){
    @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
@@ -67,6 +67,6 @@ public class MainActivity extends Activity {
   super.onActivityResult(request,result,data);
   if(request==123&&pending!=null){pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));pending=null;}
  }
- @Override protected void onDestroy(){if(qwen!=null)qwen.close();if(web!=null){web.removeJavascriptInterface("NPQwen");web.destroy();web=null;}super.onDestroy();}
+ @Override protected void onDestroy(){if(cloud!=null)cloud.close();if(web!=null){web.removeJavascriptInterface("NPCloud");web.destroy();web=null;}super.onDestroy();}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }
