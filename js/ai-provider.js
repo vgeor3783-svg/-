@@ -79,6 +79,7 @@ function readTool(name,q){
  }
 }
 function selectTools(q){
+ q=norm(q);
  if(/перенес|перенос|сдвин|перестав/.test(q))return ['task'];
  if(/распланир|состав.*(?:план|день)|оптимизир|распредел|освободи|план.*сегодня|расписани.*сегодня|что.*сегодня/.test(q))return ['today'];
  if(/добав|запланир|поставь|найди.*время/.test(q))return /экзамен/.test(q)?['free','exams']:['free'];
