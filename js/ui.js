@@ -1373,7 +1373,7 @@
     qChatApply:function(d){
       var m=betaChat[Number(d.i)];if(ai.busy||!m||m.status||!m.proposal)return;
       try{
-        if(m.proposal.kind==='control'){m.status='Команда обработана. Проверь результат или открытое окно.';NP.appControl.apply(m.proposal);return;}
+        if(m.proposal.kind==='control'){m.status='Команда обработана. Проверь результат или открытое окно.';NP.appControl.apply(m.proposal);var btn=document.querySelector('[data-act="qChatApply"][data-i="'+Number(d.i)+'"]');if(btn){var box=btn.parentElement;btn.remove();var dismiss=box.querySelector('[data-act="qChatDismiss"]');if(dismiss)dismiss.remove();var status=document.createElement('small');status.textContent=m.status;box.appendChild(status);}return;}
         var next=NP.aiProvider.apply(m.proposal);
         NP.takeSnapshot();state.tasks=next;save();
         m.status='Применено в расписании';render();toast('Расписание обновлено',true);
@@ -1667,7 +1667,7 @@
     task_reopen:{label:'Вернуть выполненную задачу',fields:{id:'string'}},
     task_delete:{label:'Удалить обычную незавершённую задачу',fields:{id:'string'}},
     task_progress:{label:'Установить процент выполнения без этапов',fields:{id:'string',percent:'number'}},
-    task_shift:{label:'Сдвинуть задачу и последующие на минуты',fields:{id:'string',minutes:'number'}},
+    task_shift:{label:'Продлить задачу и при необходимости сдвинуть последующие',fields:{id:'string',minutes:'number'}},
     focus_start:{label:'Запустить фокус-таймер',fields:{id:'string'}},
     focus_pause:{label:'Пауза или продолжение фокуса',fields:{paused:'boolean'}},
     focus_skip:{label:'Следующий этап фокуса',fields:{}},
@@ -1686,7 +1686,7 @@
     view:{label:'Главный экран now/ring',fields:{view:'string'}},
     school:{label:'Школьное расписание вкл/выкл',fields:{on:'boolean'}},
     school_day:{label:'Учебный день 0=вс,1=пн,...6=сб',fields:{day:'number',on:'boolean'}},
-    fatigue:{label:'Усталость: индекс 0..2',fields:{level:'number'}},
+    fatigue:{label:'Усталость: индекс 0..4',fields:{level:'number'}},
     buffer:{label:'Буфер завтра вкл/выкл',fields:{on:'boolean'}},
     restore_tomorrow:{label:'Вернуть удалённые задачи завтра',fields:{}},
     preset_save:{label:'Сохранить сегодняшний план как пресет',fields:{name:'string'}},
@@ -1715,10 +1715,10 @@
       if(n==='task_start'&&tk.actualStart)commandFail('Учёт уже запущен');
       if(n==='task_early'&&(a.minutes<1||a.minutes>=tk.end-tk.start))commandFail('Недопустимое время');
       if(n==='task_late'&&![10,20,30].includes(a.minutes))commandFail('Выбери 10, 20 или 30 минут');
-      if(n==='task_shift'){
-        if(a.minutes<1||a.minutes>120||tk.start<=nowMin()||tk.actualStart)commandFail('Нельзя сдвинуть задачу');
+      if(n==='task_shift'||n==='task_late'){
+        if(a.minutes<1||a.minutes>120||n==='task_shift'&&(tk.start<=nowMin()||tk.actualStart))commandFail('Нельзя сдвинуть задачу');
         var shifted=planShift(state.tasks,a.id,a.minutes);
-        if(pastBed(shifted)||shifted.some(function(x){var old=findTask(x.id);return x.end>1440||old&&(old.cat==='school'||old.cat==='exam'||old.status==='done'||old.actualStart||old.start<=nowMin())&&(old.start!==x.start||old.end!==x.end);}))commandFail('Сдвиг затрагивает защищённые задачи или выходит за отбой');
+        if(pastBed(shifted)||shifted.some(function(x){var old=findTask(x.id);return x.end>1440||old&&!(n==='task_late'&&old.id===a.id)&&(old.cat==='school'||old.cat==='exam'||old.status==='done'||old.actualStart||old.start<=nowMin())&&(old.start!==x.start||old.end!==x.end);}))commandFail('Сдвиг затрагивает защищённые задачи или выходит за отбой');
       }
       if(n==='task_progress'&&(a.percent<0||a.percent>100||(tk.stages||[]).length))commandFail('Для задачи с этапами используй ручное окно прогресса');
       if(n==='exam_start'&&(tk.cat!=='exam'||a.minutes<1||a.minutes>300||examSession&&examRemaining()>0))commandFail('Нельзя запустить экзамен');
@@ -1735,7 +1735,7 @@
     if(n==='language'&&!['ru','en','es'].includes(a.lang))commandFail('Неизвестный язык');
     if(n==='view'&&!['now','ring'].includes(a.view))commandFail('Неизвестный вид');
     if(n==='school_day'&&(a.day<0||a.day>6||!state.timetable.days[a.day]))commandFail('Неизвестный день');
-    if(n==='fatigue'&&(a.level<0||a.level>2))commandFail('Неверный уровень');
+    if(n==='fatigue'&&(a.level<0||a.level>4))commandFail('Неверный уровень');
     if(n==='preset_save'&&(a.name.length>60||state.presets.length>=20))commandFail('Проверь имя и лимит пресетов');
     if(/^(preset_select|preset_adapt|preset_assign|routine_add)$/.test(n)){pp=commandPreset(a.id);if(!pp)commandFail('Пресет не найден');if(!state.presets.some(function(x){return x.id===a.id;})&&state.presets.length>=20&&/assign|routine/.test(n))commandFail('Лимит пресетов');}
     if(n==='routine_add'&&(!commandDate(a.from)||!commandDate(a.to)||a.from>a.to||!NP.cleanRoutineRanges([{preset:a.id,from:a.from,to:a.to,days:a.days}],state.presets.concat([pp])).length))commandFail('Некорректный период рутины');
@@ -1796,7 +1796,7 @@
   }
   NP.appControl=NP.createAppControl({
     catalog:controlCatalog,validate:commandValidate,execute:commandExecute,
-    snapshot:function(){return JSON.stringify([state,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
+    snapshot:function(){return JSON.stringify([state.date,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
     context:function(q){
       var d={today:NP.dayKey(new Date())};
       if(/задач|урок|домаш|фокус|таймер|удал|заверш|перен|начн|начат|готов|прогресс|сделал|экзамен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
