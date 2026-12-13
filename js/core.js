@@ -181,6 +181,7 @@
       id: typeof t.id === 'string' && t.id ? t.id.slice(0, 40) : 'u' + Date.now() + Math.floor(Math.random() * 1000),
       title: t.title.trim().slice(0, 60), start: st, end: en,
       cat: CATS[t.cat] ? t.cat : 'other',
+      fixedPresetSchool: t.cat==='school'&&t.fixedPresetSchool===true,
       status: t.status === 'done' ? 'done' : 'pending',
       shiftedBy: +t.shiftedBy > 0 ? +t.shiftedBy : 0,
       originalStart: clamp(t.originalStart == null ? st : t.originalStart,0,2880,st),
@@ -298,7 +299,7 @@
   function cleanRoutineRanges(a,p){return (Array.isArray(a)?a:[]).slice(-100).filter(function(x){return x&&validDay(x.from)&&validDay(x.to)&&x.from<=x.to&&daysBetween(dateFromKey(x.from),x.to)<=366&&p.some(function(v){return v.id===x.preset;})&&Array.isArray(x.days)&&x.days.some(function(d){return Number.isInteger(d)&&d>=0&&d<=6;});}).map(function(x){return {from:x.from,to:x.to,preset:x.preset,days:x.days.filter(function(d){return Number.isInteger(d)&&d>=0&&d<=6;}).slice(0,7)};});}
   function presetForDate(date){var key=dayKey(date),wd=date.getDay(),ranges=state.routineRanges||[];for(var i=ranges.length-1;i>=0;i--){var r=ranges[i];if(key>=r.from&&key<=r.to&&r.days.indexOf(wd)>=0)return r.preset;}return state.presetWeek[wd];}
   function routinePreview(from,to){if(!validDay(from)||!validDay(to)||from>to||daysBetween(dateFromKey(from),to)>366)return [];var out=[],d=dateFromKey(from);while(dayKey(d)<=to){var id=presetForDate(d),p=state.presets.find(function(x){return x.id===id;});out.push({date:dayKey(d),preset:p?p.name:null,tasks:p?presetTasks(p,d):buildPlan([],false,d)});d.setDate(d.getDate()+1);}return out;}
-  function presetTasks(p,date){var sch=schoolFor(date);return p.tasks.filter(function(x){return x.cat!=='school'||sch;}).map(function(x,i){var y=clone(x);y.id=x.cat==='school'?'t1':'p_'+p.id+'_'+i;y.title=taskTitle(x);y.start=x.cat==='school'?sch.start:x.start;y.end=x.cat==='school'?sch.end:x.end;y.status='pending';y.progress=0;y.pauseReason='';(y.stages||[]).forEach(function(z){z.done=false;});y.shiftedBy=0;y.imgs=[];y.actualStart=null;y.actualEnd=null;y.originalStart=y.start;y.originalEnd=y.end;return y;}).sort(byStart);}
+  function presetTasks(p,date){var sch=schoolFor(date);return p.tasks.filter(function(x){return x.cat!=='school'||x.fixedPresetSchool||sch;}).map(function(x,i){var y=clone(x);y.id=x.cat==='school'?'t1':'p_'+p.id+'_'+i;y.title=taskTitle(x);y.start=x.cat==='school'&&!x.fixedPresetSchool?sch.start:x.start;y.end=x.cat==='school'&&!x.fixedPresetSchool?sch.end:x.end;y.status='pending';y.progress=0;y.pauseReason='';(y.stages||[]).forEach(function(z){z.done=false;});y.shiftedBy=0;y.imgs=[];y.actualStart=null;y.actualEnd=null;y.originalStart=y.start;y.originalEnd=y.end;return y;}).sort(byStart);}
   function reportRows(n){var today=new Date(),from=new Date(today);if(n==='month')from=new Date(today.getFullYear(),today.getMonth(),1);else if(n==='year')from=new Date(today.getFullYear(),0,1);else from.setDate(from.getDate()-Number(n)+1);var key=dayKey(today);return state.history.filter(function(h){return h.date>=dayKey(from)&&h.date<key;}).concat([daySummary(key)]);}
   function streak(){var rows=reportRows(366),set={};rows.forEach(function(h){if(h.done>0)set[h.date]=true;});var d=new Date(),current=0,best=0,run=0;if(!set[dayKey(d)])d.setDate(d.getDate()-1);while(set[dayKey(d)]){current++;d.setDate(d.getDate()-1);}var start=new Date();start.setDate(start.getDate()-365);for(var i=0;i<366;i++){run=set[dayKey(start)]?run+1:0;best=Math.max(best,run);start.setDate(start.getDate()+1);}return {current:current,best:Math.max(best,state.streakRecord||0),rows:reportRows(84)};}
   function aiReport(n){return NP.aiProvider.report(n);}
@@ -441,7 +442,7 @@
     var fresh = buildPlan([], false, new Date());
     var sch = fresh.filter(function (x) { return x.cat === 'school'; })[0];
     var cur = state.tasks.filter(function (x) { return x.id === 't1'; })[0];
-    if (cur && cur.status !== 'done') {
+    if (cur && cur.status !== 'done' && !cur.fixedPresetSchool) {
       if (sch) { cur.start = sch.start; cur.end = sch.end; }
       else state.tasks = state.tasks.filter(function (x) { return x !== cur; });
     } else if (!cur && sch) {

@@ -1689,6 +1689,7 @@
     fatigue:{label:'Усталость: индекс 0..4',fields:{level:'number'}},
     buffer:{label:'Буфер завтра вкл/выкл',fields:{on:'boolean'}},
     restore_tomorrow:{label:'Вернуть удалённые задачи завтра',fields:{}},
+    preset_create:{label:'Создать новый пресет с явно заданными блоками, не копировать текущий день',fields:{name:'string',blocks:'blocks'}},
     preset_save:{label:'Сохранить сегодняшний план как пресет',fields:{name:'string'}},
     preset_select:{label:'Открыть назначение пресета',fields:{id:'string'}},
     preset_adapt:{label:'Предложить адаптацию пресета',fields:{id:'string'}},
@@ -1736,6 +1737,12 @@
     if(n==='view'&&!['now','ring'].includes(a.view))commandFail('Неизвестный вид');
     if(n==='school_day'&&(a.day<0||a.day>6||!state.timetable.days[a.day]))commandFail('Неизвестный день');
     if(n==='fatigue'&&(a.level<0||a.level>4))commandFail('Неверный уровень');
+    if(n==='preset_create'){
+      if(a.name.length>60||state.presets.length>=20||presetList().some(function(x){return x.name.trim().toLowerCase()===a.name.trim().toLowerCase();}))commandFail('Имя занято или достигнут лимит пресетов');
+      var blocks=a.blocks.map(function(b){if(!['school','homework','exam','rest','other'].includes(b.cat)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.end)||toMin(b.start)>=toMin(b.end))commandFail('Проверь время и категорию');return {start:toMin(b.start),end:toMin(b.end),cat:b.cat};}).sort(function(a,b){return a.start-b.start;});
+      if(blocks.filter(function(b){return b.cat==='school';}).length>1||blocks.some(function(b,i){return i&&blocks[i-1].end>b.start;}))commandFail('Блоки пересекаются или больше одного школьного блока');
+      return 'Создать пресет «'+a.name.trim()+'»: '+a.blocks.map(function(b){return b.title+' '+b.start+'–'+b.end;}).join('; ');
+    }
     if(n==='preset_save'&&(a.name.length>60||state.presets.length>=20))commandFail('Проверь имя и лимит пресетов');
     if(/^(preset_select|preset_adapt|preset_assign|routine_add)$/.test(n)){pp=commandPreset(a.id);if(!pp)commandFail('Пресет не найден');if(!state.presets.some(function(x){return x.id===a.id;})&&state.presets.length>=20&&/assign|routine/.test(n))commandFail('Лимит пресетов');}
     if(n==='routine_add'&&(!commandDate(a.from)||!commandDate(a.to)||a.from>a.to||!NP.cleanRoutineRanges([{preset:a.id,from:a.from,to:a.to,days:a.days}],state.presets.concat([pp])).length))commandFail('Некорректный период рутины');
@@ -1781,6 +1788,7 @@
       case 'fatigue':if(state.fatigue!==a.level)return call('fatigue',{i:a.level});return;
       case 'buffer':if(!!state.tomorrow.buffer!==a.on)return call('buffer');return;
       case 'restore_tomorrow':return call('restoreAll');
+      case 'preset_create':state.presets.push({id:NP.newId('p'),name:a.name.trim(),tasks:a.blocks.map(function(b){return {id:NP.newId('u'),title:b.title.trim(),cat:b.cat,start:toMin(b.start),end:toMin(b.end),fixedPresetSchool:b.cat==='school',status:'pending',shiftedBy:0};})});save();return call('openPresets');
       case 'preset_save':call('openPresets');set('preset-name',a.name);return call('savePreset');
       case 'preset_select':return call('selectPreset',a);
       case 'preset_adapt':return call('adaptPreset',a);

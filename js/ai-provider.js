@@ -95,7 +95,12 @@ function selectTools(q){
  return [];
 }
 function getData(names,q){var data={};names.forEach(function(n){data[n]=readTool(n,q);});return data;}
-function controlIntent(q){return /открой|покажи|включ|выключ|отключ|установ|поменя|измени|настрой|запуст|останов|начн|начат|заверш|закончи|отметь|удал|сброс|верни|отмен|сохран|назнач|создай|добав|переключ|постав|сдвин|продолж|пауза|приостанов|подготов|закрой|сделал|готов|прогресс|поставь|сделай/.test(q);}
+function controlIntent(q){return /открой|покажи|включ|выключ|отключ|установ|поменя|измени|настрой|запуст|останов|начн|начат|заверш|закончи|отметь|удал|сброс|верни|отмен|сохран|назнач|создай|создат|добав|переключ|постав|сдвин|продолж|пауза|приостанов|подготов|закрой|сделал|готов|прогресс|поставь|сделай/.test(q);}
+function followControl(q,history){
+ if(!history||history.length<2||/^(привет|спасибо|пока|забудь|отмена)/.test(q))return false;
+ var user=history[history.length-2],reply=history[history.length-1];
+ return user.role==='user'&&reply.role==='assistant'&&controlIntent(norm(user.text))&&(/(?:имя|название|время|дата|данн|уточн|како|каки|что|параметр|расписан)/.test(norm(reply.text)))&&(/имя|название|уроки|школа|^\d|с \d|до \d|^\s*["«]|^\s*(да|нет)\b/.test(q));
+}
 function buildPrompt(text,q,names,history,allowTool){
  var action=/добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q);
  var simple=/^(привет|здравствуй|что ты умеешь|кто ты|как дела)[!?.\s]*$/i.test(q);
@@ -103,10 +108,11 @@ function buildPrompt(text,q,names,history,allowTool){
  var p='Ты НеОпоздай. Ответь кратко по-русски, только по данным. JSON {"answer":"текст","actions":[]}.';
  if(action)p+=' Добавить: {"type":"add","title":"Название задачи","cat":"homework","start":"16:00","end":"16:40"}; перенести: {"type":"move","id":"id","start":"18:00","end":"18:40"}. Только сегодня, без пересечений, не меняй школу/экзамены/начатое, сохраняй длительность. cat homework,exam,rest,other.';
  if(allowTool)p+=' Если нужны недостающие данные, вместо ответа верни {"need":"free"}; допустимые need: free (окна), task (совпадающая задача), today (план), stats (статистика), exams (экзамены). Запроси только один инструмент.';
- if(NP.appControl&&controlIntent(q))p+=NP.appControl.prompt(q);
+ var follow=followControl(q,history);
+ if(NP.appControl&&(controlIntent(q)||follow))p+=NP.appControl.prompt(follow?norm(history[history.length-2].text)+' '+q:q);
  if(names.length)p+='\nДанные (tasks/matches: id,название,начало,конец,категория; slots: начало,конец): '+JSON.stringify(getData(names,q));
  // Only include history for explicit follow-up references, not every request.
- if(/^(а\s|и\s|тогда|еще|её|ее|его|это|так же|давай|перенеси ее|перенеси его)/.test(q)&&history&&history.length)p+='\nПоследние реплики: '+JSON.stringify(history.slice(-2).map(function(x){return [x.role,String(x.text).slice(0,120)];}));
+ if((follow||/^(а\s|и\s|тогда|еще|её|ее|его|это|так же|давай|перенеси ее|перенеси его)/.test(q))&&history&&history.length)p+='\nПоследние реплики: '+JSON.stringify(history.slice(-2).map(function(x){return [x.role,String(x.text).slice(0,400)];}));
  return p+'\nЗапрос: '+text;
 }
 function parsed(s){return JSON.parse(s.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));}
@@ -130,7 +136,7 @@ async function respond(text,opts){
   var used=names.map(function(n){return TOOL_NAMES[n];});
   if(!raw||typeof raw.answer!=='string'||!raw.answer.trim()||!Array.isArray(raw.actions))throw Error('Неверный формат');
   if(snapshot()!==base)throw Error('Расписание изменилось');
-  if(raw.actions.some(function(a){return a&&a.type==='control';})){if(!NP.appControl||!controlIntent(q)||raw.actions.length!==1)throw Error('Команда приложения не разрешена');return {answer:'Предлагаю выполнить команду. Проверь и подтверди.',source:'cloud',proposal:NP.appControl.propose(raw.actions[0]),dataUsed:used};}
+  if(raw.actions.some(function(a){return a&&a.type==='control';})){if(!NP.appControl||!(controlIntent(q)||followControl(q,history))||raw.actions.length!==1)throw Error('Команда приложения не разрешена');return {answer:'Предлагаю выполнить команду. Проверь и подтверди.',source:'cloud',proposal:NP.appControl.propose(raw.actions[0]),dataUsed:used};}
   if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'cloud',dataUsed:used};
   if(!/добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
   var p=propose(raw.actions);
