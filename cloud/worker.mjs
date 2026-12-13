@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-const MODEL="@cf/meta/llama-3.1-8b-instruct-fp8-fast";
+// This model is explicitly listed as supporting Workers AI JSON Mode.
+const MODEL="@cf/meta/llama-3.1-8b-instruct";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const DAILY=100,PER_IP=10;
 export class Budget extends DurableObject {
