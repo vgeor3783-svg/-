@@ -22,6 +22,8 @@ jobs:
         run: |
           node --check js/ai-provider.js
           node --check js/ui.js
+          node --check js/app-control.js
+          node tests/app-control.test.cjs
           node tests/cloud-chat.test.cjs
       - name: Install SDK
         run: |
@@ -34,12 +36,12 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -tq "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.giga'"
-          cp "$APK" Neopozdai-GigaChat-Test.apk
-          sha256sum Neopozdai-GigaChat-Test.apk > Neopozdai-GigaChat-Test.apk.sha256
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
+          cp "$APK" Neopozdai-GigaChat-Control.apk
+          sha256sum Neopozdai-GigaChat-Control.apk > Neopozdai-GigaChat-Control.apk.sha256
       - name: Publish direct APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="gigachat-3.1-test-$GITHUB_RUN_NUMBER"
-          gh release create "$TAG" Neopozdai-GigaChat-Test.apk Neopozdai-GigaChat-Test.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай GigaChat 3.1 — личный тест" --notes "Закрытый тест 18+. Ввод личного ключа AI Studio на устройстве. Реальное соединение проверяется на телефоне. Без Cloudflare и Firebase." --prerelease
+          TAG="gigachat-3.2-control-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" Neopozdai-GigaChat-Control.apk Neopozdai-GigaChat-Control.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай GigaChat 3.2 — управление приложением" --notes "Закрытый тест 18+. Ввод личного ключа AI Studio на устройстве. Реальное соединение проверяется на телефоне. Без Cloudflare и Firebase." --prerelease

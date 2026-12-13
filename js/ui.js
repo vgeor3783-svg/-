@@ -454,7 +454,7 @@
     var msg=betaChat.map(function(x,i){
       var proposal=x.proposal, changes=proposal&&proposal.changes||[];
       return '<article class="qchat-msg '+(x.role==='user'?'qchat-user':'qchat-assistant')+'"><b>'+esc(x.role==='user'?'Ты':(x.source==='local'?'Локальный алгоритм':'Облачный ИИ'))+'</b><p>'+esc(x.text)+'</p>'+(x.dataUsed&&x.dataUsed.length?'<small class="fine">Данные: '+esc(x.dataUsed.join(', '))+'</small>':'')+
-      (changes.length?'<div class="qchat-changes"><b>Предлагаемые изменения</b>'+changes.map(function(c){return '<div class="qchat-change"><span>'+esc(c.title)+'</span><small>'+esc(c.before?fmt(c.before.start)+'–'+fmt(c.before.end)+' → ':'Добавить · ')+fmt(c.start)+'–'+fmt(c.end)+'</small></div>';}).join('')+
+      (changes.length?'<div class="qchat-changes"><b>Предлагаемые изменения</b>'+changes.map(function(c){return '<div class="qchat-change"><span>'+esc(c.title)+'</span><small>'+(c.detail?esc(c.detail):esc(c.before?fmt(c.before.start)+'–'+fmt(c.before.end)+' → ':'Добавить · ')+fmt(c.start)+'–'+fmt(c.end))+'</small></div>';}).join('')+
       (x.status?'<small>'+esc(x.status)+'</small>':'<button type="button" class="btn btn-primary btn-block" data-act="qChatApply" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>Применить изменения</button><button type="button" class="btn btn-ghost btn-block" data-act="qChatDismiss" data-i="'+i+'">Отклонить</button>')+'</div>':'')+'</article>';
     }).join('');
     return '<section class="composer glass qchat" data-tour="ai"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>НеОпоздай AI · GigaChat</h2><p class="lead">'+(NP.aiProvider.available()?'Облачный ИИ включён':NP.aiProvider.configured()?'Облачный ИИ выключен':'Ключ GigaChat не подключён')+'</p></div></div>'+
@@ -1373,6 +1373,7 @@
     qChatApply:function(d){
       var m=betaChat[Number(d.i)];if(ai.busy||!m||m.status||!m.proposal)return;
       try{
+        if(m.proposal.kind==='control'){m.status='Команда обработана. Проверь результат или открытое окно.';NP.appControl.apply(m.proposal);return;}
         var next=NP.aiProvider.apply(m.proposal);
         NP.takeSnapshot();state.tasks=next;save();
         m.status='Применено в расписании';render();toast('Расписание обновлено',true);
@@ -1653,6 +1654,157 @@
       toast(t('toast.credit'), false);
     }
   };
+
+
+  // Explicit capability registry. No arbitrary DOM clicks, JS evaluation or privileged actions.
+  var controlCatalog={
+    page:{label:'Открыть раздел home/plan/ai/stats',fields:{page:'string'}},
+    open:{label:'Открыть окно settings,timetable,exams,journal,reports,presets,routine,rewards,alarm,calendar,profile,guide,add,remove',fields:{screen:'string'}},
+    task_start:{label:'Начать учёт времени задачи',fields:{id:'string'}},
+    task_done:{label:'Завершить задачу',fields:{id:'string'}},
+    task_early:{label:'Завершить раньше на минуты',fields:{id:'string',minutes:'number'}},
+    task_late:{label:'Завершить позже на 10/20/30 минут',fields:{id:'string',minutes:'number'}},
+    task_reopen:{label:'Вернуть выполненную задачу',fields:{id:'string'}},
+    task_delete:{label:'Удалить обычную незавершённую задачу',fields:{id:'string'}},
+    task_progress:{label:'Установить процент выполнения без этапов',fields:{id:'string',percent:'number'}},
+    task_shift:{label:'Сдвинуть задачу и последующие на минуты',fields:{id:'string',minutes:'number'}},
+    focus_start:{label:'Запустить фокус-таймер',fields:{id:'string'}},
+    focus_pause:{label:'Пауза или продолжение фокуса',fields:{paused:'boolean'}},
+    focus_skip:{label:'Следующий этап фокуса',fields:{}},
+    focus_stop:{label:'Остановить фокус',fields:{}},
+    exam_add:{label:'Добавить экзамен, дата YYYY-MM-DD',fields:{subject:'string',date:'string'}},
+    exam_delete:{label:'Удалить экзамен',fields:{id:'string'}},
+    exam_start:{label:'Запустить таймер экзамена для задачи',fields:{id:'string',minutes:'number'}},
+    exam_pause:{label:'Пауза/продолжение экзамена',fields:{paused:'boolean'}},
+    exam_finish:{label:'Остановить таймер и открыть завершение экзамена',fields:{id:'string'}},
+    theme:{label:'Тема acid/electric/blood/rust/blush/default',fields:{theme:'string'}},
+    hue:{label:'Цвет 0–360',fields:{hue:'number'}},
+    language:{label:'Язык ru/en/es',fields:{lang:'string'}},
+    sound:{label:'Звуки вкл/выкл',fields:{on:'boolean'}},
+    notifications:{label:'Уведомления вкл/выкл (разрешение вручную)',fields:{on:'boolean'}},
+    task_notifications:{label:'Уведомления задач вкл/выкл',fields:{on:'boolean'}},
+    view:{label:'Главный экран now/ring',fields:{view:'string'}},
+    school:{label:'Школьное расписание вкл/выкл',fields:{on:'boolean'}},
+    school_day:{label:'Учебный день 0=вс,1=пн,...6=сб',fields:{day:'number',on:'boolean'}},
+    fatigue:{label:'Усталость: индекс 0..2',fields:{level:'number'}},
+    buffer:{label:'Буфер завтра вкл/выкл',fields:{on:'boolean'}},
+    restore_tomorrow:{label:'Вернуть удалённые задачи завтра',fields:{}},
+    preset_save:{label:'Сохранить сегодняшний план как пресет',fields:{name:'string'}},
+    preset_select:{label:'Открыть назначение пресета',fields:{id:'string'}},
+    preset_adapt:{label:'Предложить адаптацию пресета',fields:{id:'string'}},
+    preset_assign:{label:'Назначить пресет на дни 0=вс..6=сб',fields:{id:'string',days:'days'}},
+    routine_add:{label:'Рутина пресета на период YYYY-MM-DD',fields:{id:'string',from:'string',to:'string',days:'days'}},
+    report:{label:'Открыть отчёт за 1,7,30 дней',fields:{days:'number'}},
+    alarm:{label:'Подготовить будильник HH:MM, подтверждение в системе вручную',fields:{time:'string',days:'days'}},
+    undo:{label:'Отменить последнее изменение плана',fields:{}},
+    music:{label:'Открыть настроенный плеер категории',fields:{category:'string'}},
+    music_close:{label:'Закрыть плеер',fields:{}}
+  };
+  var controlScreens={settings:'openSettings',timetable:'openTimetable',exams:'openExams',journal:'openJournal',reports:'openReports',presets:'openPresets',routine:'openRoutine',rewards:'openRewards',alarm:'openAlarm',calendar:'openCalendar',profile:'openProfile',guide:'openGuide',add:'openAdd',remove:'openRemove'};
+  function commandFail(s){throw Error(s);}
+  function commandDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;}
+  function commandPreset(id){return presetList().find(function(x){return x.id===id;});}
+  function commandValidate(n,a){
+    var tk,ex,pp;
+    if(/^task_|^focus_start$|^exam_start$|^exam_finish$/.test(n)){
+      tk=findTask(a.id);if(!tk)commandFail('Задача не найдена');
+      if(n==='task_reopen'){if(tk.status!=='done')commandFail('Задача не завершена');}
+      else if(n!=='exam_finish'&&tk.status==='done')commandFail('Задача уже завершена');
+      if(['task_delete','task_shift','task_early','task_late'].includes(n)&&(tk.cat==='school'||tk.cat==='exam'))commandFail('Школа и экзамены защищены');
+      if(n==='task_delete'&&tk.actualStart)commandFail('Начатая задача защищена');
+      if(n==='task_start'&&tk.actualStart)commandFail('Учёт уже запущен');
+      if(n==='task_early'&&(a.minutes<1||a.minutes>=tk.end-tk.start))commandFail('Недопустимое время');
+      if(n==='task_late'&&![10,20,30].includes(a.minutes))commandFail('Выбери 10, 20 или 30 минут');
+      if(n==='task_shift'){
+        if(a.minutes<1||a.minutes>120||tk.start<=nowMin()||tk.actualStart)commandFail('Нельзя сдвинуть задачу');
+        var shifted=planShift(state.tasks,a.id,a.minutes);
+        if(pastBed(shifted)||shifted.some(function(x){var old=findTask(x.id);return x.end>1440||old&&(old.cat==='school'||old.cat==='exam'||old.status==='done'||old.actualStart||old.start<=nowMin())&&(old.start!==x.start||old.end!==x.end);}))commandFail('Сдвиг затрагивает защищённые задачи или выходит за отбой');
+      }
+      if(n==='task_progress'&&(a.percent<0||a.percent>100||(tk.stages||[]).length))commandFail('Для задачи с этапами используй ручное окно прогресса');
+      if(n==='exam_start'&&(tk.cat!=='exam'||a.minutes<1||a.minutes>300||examSession&&examRemaining()>0))commandFail('Нельзя запустить экзамен');
+      if(n==='exam_finish'&&(!examSession||examSession.id!==a.id))commandFail('Нет такого активного экзамена');
+    }
+    if(n==='page'&&!['home','plan','ai','stats'].includes(a.page))commandFail('Неизвестная страница');
+    if(n==='open'&&!Object.prototype.hasOwnProperty.call(controlScreens,a.screen))commandFail('Неизвестное окно');
+    if(/^focus_(pause|skip|stop)$/.test(n)&&!focus.id)commandFail('Фокус не запущен');
+    if(n==='exam_pause'&&(!examSession||!examRemaining()))commandFail('Экзамен не запущен');
+    if(n==='exam_add'&&(!commandDate(a.date)||a.date<NP.dayKey(new Date())||a.subject.length>30||state.exams.length>=NP.MAX_EXAMS))commandFail('Проверь предмет, дату и лимит экзаменов');
+    if(n==='exam_delete'){ex=state.exams.find(function(x){return x.id===a.id;});if(!ex)commandFail('Экзамен не найден');}
+    if(n==='theme'&&!NP.THEMES.concat('default').includes(a.theme))commandFail('Неизвестная тема');
+    if(n==='hue'&&(a.hue<0||a.hue>360))commandFail('Цвет вне диапазона');
+    if(n==='language'&&!['ru','en','es'].includes(a.lang))commandFail('Неизвестный язык');
+    if(n==='view'&&!['now','ring'].includes(a.view))commandFail('Неизвестный вид');
+    if(n==='school_day'&&(a.day<0||a.day>6||!state.timetable.days[a.day]))commandFail('Неизвестный день');
+    if(n==='fatigue'&&(a.level<0||a.level>2))commandFail('Неверный уровень');
+    if(n==='preset_save'&&(a.name.length>60||state.presets.length>=20))commandFail('Проверь имя и лимит пресетов');
+    if(/^(preset_select|preset_adapt|preset_assign|routine_add)$/.test(n)){pp=commandPreset(a.id);if(!pp)commandFail('Пресет не найден');if(!state.presets.some(function(x){return x.id===a.id;})&&state.presets.length>=20&&/assign|routine/.test(n))commandFail('Лимит пресетов');}
+    if(n==='routine_add'&&(!commandDate(a.from)||!commandDate(a.to)||a.from>a.to||!NP.cleanRoutineRanges([{preset:a.id,from:a.from,to:a.to,days:a.days}],state.presets.concat([pp])).length))commandFail('Некорректный период рутины');
+    if(n==='report'&&![1,7,30].includes(a.days))commandFail('Выбери 1, 7 или 30 дней');
+    if(n==='alarm'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time))commandFail('Неверное время');
+    if(n==='music'&&!['school','homework','exam','rest','other'].includes(a.category))commandFail('Неизвестная категория');
+    var values=Object.keys(a).filter(function(k){return k!=='id';}).map(function(k){return k+': '+String(a[k]);}).join(', ');
+    return controlCatalog[n].label+(tk?' — '+taskTitle(tk):ex?' — '+ex.subject:pp?' — '+pp.name:'')+(values?' ('+values+')':'');
+  }
+  function commandExecute(n,a){
+    function call(name,d){return A[name](d||{});}
+    function set(id,value){var el=document.getElementById(id);if(!el)commandFail('Поле не найдено: '+id);el.value=value;}
+    function days(sel,ds){document.querySelectorAll(sel).forEach(function(e){e.checked=ds.includes(+e.value);});}
+    switch(n){
+      case 'page':return call('betaPage',{page:a.page});
+      case 'open':return call(controlScreens[a.screen]);
+      case 'task_start':return call('trackStart',a);
+      case 'task_done':return call('finish',{id:a.id,freed:0});
+      case 'task_early':return call('finish',{id:a.id,freed:a.minutes});
+      case 'task_late':return call('finishLate',{id:a.id,m:a.minutes});
+      case 'task_reopen':return call('undone',a);
+      case 'task_delete':return call('del',a);
+      case 'task_progress':call('betaProgress',a);set('beta-percent',a.percent);return call('betaProgressSave');
+      case 'task_shift':return call('confirmShift',{id:a.id,m:a.minutes});
+      case 'focus_start':return call('focusStart',a);
+      case 'focus_pause':if(focus.paused!==a.paused)return call('focusPause');return;
+      case 'focus_skip':return call('focusSkip');
+      case 'focus_stop':return call('focusStop');
+      case 'exam_add':call('openExams');set('ex-subj',a.subject);set('ex-date',a.date);return call('exAdd');
+      case 'exam_delete':return call('exDel',a);
+      case 'exam_start':call('extraExam',a);set('extra-exam-min',a.minutes);return call('extraExamStart',a);
+      case 'exam_pause':if((!examSession.end)!==a.paused)return call('extraExamPause');return;
+      case 'exam_finish':return call('extraExamFinish',a);
+      case 'theme':return call('setTheme',{t:a.theme});
+      case 'hue':return call('setHue',{h:a.hue});
+      case 'language':return call('setLang',{l:a.lang});
+      case 'sound':if((state.settings.sound!==false)!==a.on)return call('toggleSound');return;
+      case 'notifications':if(!!state.settings.notify!==a.on)return call('toggleNotify');return;
+      case 'task_notifications':if((state.settings.notifyTasks!==false)!==a.on)return call('toggleNotifyTasks');return;
+      case 'view':return call('setView',a);
+      case 'school':if(state.timetable.on!==a.on)return call('ttToggle');return;
+      case 'school_day':if(state.timetable.days[a.day].on!==a.on)return call('ttDay',{d:a.day});return;
+      case 'fatigue':if(state.fatigue!==a.level)return call('fatigue',{i:a.level});return;
+      case 'buffer':if(!!state.tomorrow.buffer!==a.on)return call('buffer');return;
+      case 'restore_tomorrow':return call('restoreAll');
+      case 'preset_save':call('openPresets');set('preset-name',a.name);return call('savePreset');
+      case 'preset_select':return call('selectPreset',a);
+      case 'preset_adapt':return call('adaptPreset',a);
+      case 'preset_assign':call('selectPreset',a);days('[data-preset-day]',a.days);return call('assignPreset',a);
+      case 'routine_add':call('openRoutine');set('routine-preset',a.id);set('routine-from',a.from);set('routine-to',a.to);days('[data-routine-day]',a.days);return call('saveRoutine');
+      case 'report':call('openReports');call('reportPeriod',{n:a.days});return call('requestReport');
+      case 'alarm':call('openAlarm');set('alarm-time',a.time);days('[data-alarm-day]',a.days);return; // system alarm must be confirmed by user
+      case 'undo':return call('undo');
+      case 'music':return call('playMusic',{cat:a.category});
+      case 'music_close':return call('playerClose');
+      default:commandFail('Неизвестная команда');
+    }
+  }
+  NP.appControl=NP.createAppControl({
+    catalog:controlCatalog,validate:commandValidate,execute:commandExecute,
+    snapshot:function(){return JSON.stringify([state,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
+    context:function(q){
+      var d={today:NP.dayKey(new Date())};
+      if(/задач|урок|домаш|фокус|таймер|удал|заверш|перен|начн|начат|готов|прогресс|сделал|экзамен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
+      if(/экзамен/.test(q))d.exams=state.exams.map(function(x){return [x.id,x.subject,x.date];});
+      if(/пресет|шаблон|рутин/.test(q))d.presets=presetList().map(function(x){return [x.id,x.name];});
+      return d;
+    }
+  });
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');

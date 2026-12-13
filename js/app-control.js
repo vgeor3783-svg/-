@@ -1,0 +1,18 @@
+(function(w){
+'use strict';
+var NP=w.NP;
+NP.createAppControl=function(opts){
+ var own=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);};
+ function check(a){
+  if(!a||a.type!=='control'||typeof a.name!=='string'||!own(opts.catalog,a.name)||!a.args||typeof a.args!=='object'||Array.isArray(a.args))throw Error('Неизвестная команда приложения');
+  var spec=opts.catalog[a.name], keys=Object.keys(a.args);
+  if(keys.some(function(k){return !own(spec.fields,k);})||Object.keys(spec.fields).some(function(k){return !own(a.args,k);}))throw Error('Неверные параметры команды');
+  Object.keys(spec.fields).forEach(function(k){var v=a.args[k],t=spec.fields[k];if(t==='string'&&(typeof v!=='string'||!v.trim()||v.length>120)||t==='number'&&(!Number.isInteger(v)||Math.abs(v)>10000)||t==='boolean'&&typeof v!=='boolean'||t==='days'&&(!Array.isArray(v)||!v.length||v.length>7||v.some(function(x){return !Number.isInteger(x)||x<0||x>6;})||new Set(v).size!==v.length))throw Error('Неверный параметр: '+k);});
+  return opts.validate(a.name,a.args);
+ }
+ function propose(a){var label=check(a);return {kind:'control',base:opts.snapshot(),command:JSON.parse(JSON.stringify(a)),changes:[{title:label,detail:'Команда приложения'}]};}
+ function apply(p){if(!p||p.kind!=='control'||p.base!==opts.snapshot())throw Error('Состояние приложения изменилось. Повторите запрос.');check(p.command);return opts.execute(p.command.name,p.command.args);}
+ function prompt(q){return '\nКоманды приложения: actions:[{"type":"control","name":"имя","args":{...}}]. Только одна команда за ответ, только по явной просьбе. Не смешивай с add/move. Не утверждай, что действие уже выполнено. Не выдумывай ID. Если данных не хватает, спроси. Каталог: '+JSON.stringify(Object.entries(opts.catalog).map(function(e){return [e[0],e[1].label,e[1].fields];}))+'\nНужные данные: '+JSON.stringify(opts.context(q));}
+ return {propose:propose,apply:apply,prompt:prompt};
+};
+})(window);
