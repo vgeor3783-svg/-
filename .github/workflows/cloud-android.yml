@@ -1,21 +1,14 @@
-name: Cloud Android beta
+name: GigaChat Android test
 on:
   push:
-    branches: [neopozdai-3.0-cloudflare]
+    branches: [neopozdai-3.1-gigachat]
   workflow_dispatch:
-    inputs:
-      worker_url:
-        description: HTTPS workers.dev URL ending in /chat
-        required: true
-        type: string
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NP_WORKER_URL: ${{ inputs.worker_url || vars.NP_WORKER_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -25,52 +18,28 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Check JavaScript
+      - name: Check planner
         run: |
           node --check js/ai-provider.js
           node --check js/ui.js
-          node --check cloud/worker.mjs
-          diff -u <(sed 's|main = "worker.mjs"|main = "cloud/worker.mjs"|' cloud/wrangler.toml) wrangler.toml
           node tests/cloud-chat.test.cjs
-          node tests/cloud-worker.test.cjs
-      - name: Install Android SDK
+      - name: Install SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
-      - name: Verify configured gateway
-        if: env.NP_WORKER_URL != ''
-        run: |
-          [[ "$NP_WORKER_URL" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/chat$ ]]
-          curl --fail --max-time 20 "${NP_WORKER_URL%/chat}/health"
-          curl --fail --max-time 45 -H 'Content-Type: application/json' --data '{"prompt":"Верни JSON {\"answer\":\"OK\",\"actions\":[]}"}' "$NP_WORKER_URL" | python3 -c 'import json,sys; v=json.loads(json.load(sys.stdin)["response"]); assert isinstance(v["answer"],str) and v["actions"]==[]'
-      - name: Assemble
+      - name: Build standalone APK
         run: |
           bash android/prepare.sh
           gradle -p android --no-daemon assembleDebug
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -tq "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.cloud'"
-          cp "$APK" Neopozdai-Cloud.apk
-      - name: Publish direct APK (no Actions artifact storage)
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.giga'"
+          cp "$APK" Neopozdai-GigaChat-Test.apk
+          sha256sum Neopozdai-GigaChat-Test.apk > Neopozdai-GigaChat-Test.apk.sha256
+      - name: Publish direct APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ -n "$NP_WORKER_URL" ]]; then
-            TAG="cloud-3.0-build-$GITHUB_RUN_NUMBER"
-            TITLE="НеОпоздай 3.0 Cloud Beta"
-            NOTES="Закрытая бета 18+. Живой запрос к шлюзу проверен CI. Требуется интернет и согласие."
-            APK=Neopozdai-Cloud.apk
-          else
-            TAG="cloud-3.0-offline-test-$GITHUB_RUN_NUMBER"
-            TITLE="НеОпоздай 3.0 — тест установки (без облачного ИИ)"
-            NOTES="ТОЛЬКО проверка установки и локального планировщика. Облачный шлюз не подключён; это не готовая облачная версия."
-            APK=Neopozdai-Offline-Test.apk
-            mv Neopozdai-Cloud.apk "$APK"
-          fi
-          sha256sum "$APK" > "$APK.sha256"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
-          else
-            gh release create "$TAG" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --prerelease
-          fi
+          TAG="gigachat-3.1-test-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" Neopozdai-GigaChat-Test.apk Neopozdai-GigaChat-Test.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай GigaChat 3.1 — личный тест" --notes "Закрытый тест 18+. Ввод личного ключа AI Studio на устройстве. Реальное соединение проверяется на телефоне. Без Cloudflare и Firebase." --prerelease

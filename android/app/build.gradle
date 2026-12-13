@@ -1,10 +1,7 @@
 plugins { id 'com.android.application' }
-def endpoint = System.getenv('NP_WORKER_URL') ?: ''
-if (endpoint && !(endpoint ==~ /https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev\/chat/)) throw new GradleException('NP_WORKER_URL must be an HTTPS workers.dev /chat endpoint')
 android {
  namespace 'ru.neopozdai.test'
  compileSdk 35
- buildFeatures { buildConfig true }
- defaultConfig { applicationId 'ru.neopozdai.cloud'; minSdk 26; targetSdk 34; versionCode 1; versionName '3.0-cloud-beta'; buildConfigField 'String', 'CLOUD_URL', '"' + endpoint + '"' }
+ defaultConfig { applicationId 'ru.neopozdai.giga'; minSdk 26; targetSdk 34; versionCode 1; versionName '3.1-gigachat-test' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

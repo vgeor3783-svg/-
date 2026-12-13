@@ -1,60 +1,106 @@
 package ru.neopozdai.test;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.text.InputType;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import org.json.JSONObject;
+import android.widget.EditText;
+import android.widget.Toast;
+import org.json.*;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLHandshakeException;
 
 public final class CloudBridge {
- private final Activity host;
- private final WebView web;
+ private static final String BASE="https://api.aistudio.giga.chat/v1", ALIAS="np_giga_key_v1";
+ private final Activity host; private final WebView web; private final SharedPreferences prefs;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final AtomicBoolean running=new AtomicBoolean(false);
  private volatile boolean closed=false,cancelled=false;
- private volatile HttpURLConnection connection;
- CloudBridge(Activity host,WebView web){this.host=host;this.web=web;}
- @JavascriptInterface public boolean ready(){return !closed&&!BuildConfig.CLOUD_URL.isEmpty();}
- private void reply(String id,String data,String error){host.runOnUiThread(()->{
-  if(!closed&&"file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("window.__npCloudResult("+JSONObject.quote(id)+","+JSONObject.quote(data)+","+JSONObject.quote(error)+")",null);
+ private volatile HttpsURLConnection connection;
+ CloudBridge(Activity host,WebView web){this.host=host;this.web=web;this.prefs=host.getSharedPreferences("giga_private",0);}
+ private javax.crypto.SecretKey secret() throws Exception {
+  KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+  if(!ks.containsAlias(ALIAS)){KeyGenerator kg=KeyGenerator.getInstance("AES","AndroidKeyStore");kg.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());kg.generateKey();}
+  return (javax.crypto.SecretKey)ks.getKey(ALIAS,null);
+ }
+ private String key() throws Exception {
+  String stored=prefs.getString("cipher",""); if(stored.isEmpty())return "";
+  String[] p=stored.split(":");if(p.length!=2)throw new IOException("Invalid storage");
+  Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,secret(),new GCMParameterSpec(128,Base64.decode(p[0],Base64.NO_WRAP)));
+  return new String(c.doFinal(Base64.decode(p[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
+ }
+ private void save(String key,String model) throws Exception {
+  Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,secret());
+  String stored=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(key.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
+  if(!prefs.edit().putString("cipher",stored).putString("model",model).commit())throw new IOException("Storage");
+ }
+ @JavascriptInterface public boolean ready(){return !closed&&!prefs.getString("cipher","").isEmpty()&&!prefs.getString("model","").isEmpty();}
+ private boolean page(){return !closed&&"file:///android_asset/neopozdai.html".equals(web.getUrl());}
+ private void reply(String id,String data,String error){host.runOnUiThread(()->{if(page())web.evaluateJavascript("window.__npCloudResult("+JSONObject.quote(id)+","+JSONObject.quote(data)+","+JSONObject.quote(error)+")",null);});}
+ private void notice(String s){host.runOnUiThread(()->{if(!closed)Toast.makeText(host,s,Toast.LENGTH_LONG).show();});}
+ @JavascriptInterface public void configure(){host.runOnUiThread(()->{
+  if(!page()||running.get())return;
+  EditText field=new EditText(host);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setHint("API-ключ AI Studio");field.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+  AlertDialog.Builder b=new AlertDialog.Builder(host).setTitle("GigaChat AI Studio").setMessage("Личный тест 18+. Ключ хранится зашифрованным на этом устройстве и отправляется только в AI Studio. При проверке будет отправлен один тестовый запрос.").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Проверить", (d,w)->{String k=field.getText().toString().trim();field.setText("");if(k.isEmpty()||k.length()>4096||k.matches("(?s).*\\s.*")){notice("Введите API-ключ без пробелов");return;}setup(k);});
+  if(ready())b.setNeutralButton("Удалить ключ",(d,w)->{prefs.edit().clear().apply();if(page())web.reload();});
+  AlertDialog dialog=b.create();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
  });}
+ private void setup(String k){
+  if(!running.compareAndSet(false,true))return;cancelled=false;notice("Проверяю ключ и список моделей…");
+  worker.execute(()->{try{
+   JSONArray data=request("/models",k,null).getJSONArray("data");String model=null;int best=-1;
+   for(int i=0;i<data.length();i++){String id=data.getJSONObject(i).optString("id");String s=id.toLowerCase(java.util.Locale.ROOT);if(!s.contains("giga")||s.matches(".*(embed|audio|vision|image|rerank|speech|tts|asr).*"))continue;int rank=(s.contains("37b")?100:0)+(s.contains("gigachat")?20:0)+(s.contains("lite")?10:0);if(rank>best){best=rank;model=id;}}
+   if(model==null)throw new IOException("Нет подходящей текстовой модели GigaChat в списке");
+   String answer=completion(k,model,"Ответь одним JSON: {\"answer\":\"OK\",\"actions\":[]}");
+   JSONObject test=new JSONObject(clean(answer));if(!test.has("answer")||test.getJSONArray("actions").length()!=0)throw new IOException("Модель не вернула тестовый JSON");
+   if(closed||cancelled)return;save(k,model);notice("GigaChat подключён: "+model);host.runOnUiThread(()->{if(page())web.reload();});
+  }catch(Exception e){notice(error(e));}finally{running.set(false);}});
+ }
+ private static String clean(String s){return s.trim().replaceFirst("(?i)^```(?:json)?\\s*","").replaceFirst("\\s*```$","");}
+ private static String error(Exception e){
+  if(e instanceof SSLHandshakeException)return "Ошибка TLS: сертификат AI Studio не доверен. Проверка TLS не отключается.";
+  if(e instanceof java.net.SocketTimeoutException)return "AI Studio не ответил вовремя";
+  if(e instanceof ApiError)return e.getMessage();
+  if(e instanceof JSONException)return "AI Studio вернул неожиданный формат ответа";
+  if(e instanceof IOException&&e.getMessage()!=null&&(e.getMessage().startsWith("Нет подходящей")||e.getMessage().startsWith("Модель не")))return e.getMessage();
+  return "Не удалось подключиться к GigaChat или сохранить ключ. Проверьте интернет и повторите.";
+ }
+ private static class ApiError extends IOException{ApiError(String s){super(s);}}
+ private JSONObject request(String path,String key,JSONObject body)throws Exception{
+  if(closed||cancelled)throw new IOException("Cancelled");
+  HttpsURLConnection c=(HttpsURLConnection)new URL(BASE+path).openConnection();connection=c;
+  try{
+   c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(35000);
+   c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/json");
+   if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
+   int status=c.getResponseCode();
+   if(status!=200){String msg=status==401?"Неверный или просроченный API-ключ":status==403?"Доступ запрещён: проверьте права ключа и регион":status==429?"Лимит AI Studio исчерпан":status==402?"Требуется оплата или недостаточно средств":"AI Studio: HTTP "+status;throw new ApiError(msg);}
+   try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>262144)throw new IOException("Response too large");out.write(buf,0,n);}return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}
+  }finally{c.disconnect();connection=null;}
+ }
+ private String completion(String key,String model,String prompt)throws Exception{
+  JSONArray messages=new JSONArray().put(new JSONObject().put("role","system").put("content","Ты помощник по планированию. Отвечай по-русски одним JSON-объектом без Markdown. Не утверждай, что изменил расписание.")).put(new JSONObject().put("role","user").put("content",prompt));
+  JSONObject body=new JSONObject().put("model",model).put("messages",messages).put("temperature",0.2).put("max_tokens",512).put("stream",false);
+  return request("/chat/completions",key,body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+ }
  @JavascriptInterface public void generate(String id,String prompt){
   if(closed||id==null||!id.matches("[0-9]{1,12}")||prompt==null||prompt.length()>8000)return;
-  if(!ready()){reply(id,"","Шлюз не настроен");return;}
-  if(!running.compareAndSet(false,true)){reply(id,"","Шлюз занят");return;}
-  cancelled=false;
-  try{worker.execute(()->{
-   String data="",err="";HttpURLConnection c=null;
-   try{
-    if(cancelled)return;
-    c=(HttpURLConnection)new URL(BuildConfig.CLOUD_URL).openConnection();connection=c;
-    c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(35000);
-    c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
-    byte[] body=new JSONObject().put("prompt",prompt).toString().getBytes(StandardCharsets.UTF_8);
-    c.setFixedLengthStreamingMode(body.length);if(cancelled)return;
-    try(OutputStream out=c.getOutputStream()){out.write(body);}
-    int status=c.getResponseCode();
-    if(status==429)err="Бесплатный лимит исчерпан. Попробуйте позже.";
-    else if(status==400)err="Запрос отклонён. Уберите личные данные и попробуйте ещё раз.";
-    else if(status==413)err="Запрос слишком большой. Сократите сообщение.";
-    else if(status==502)err="Модель вернула некорректный ответ. Попробуйте ещё раз.";
-    else if(status==503)err="Облачный ИИ временно недоступен или исчерпан лимит сервиса.";
-    else if(status!=200)err="Облачный сервис недоступен ("+status+")";
-    else{
-     try(InputStream in=c.getInputStream();ByteArrayOutputStream buf=new ByteArrayOutputStream()){
-      byte[] chunk=new byte[4096];int n;while((n=in.read(chunk))!=-1){if(buf.size()+n>32000)throw new IOException("Response too large");buf.write(chunk,0,n);}
-      JSONObject result=new JSONObject(new String(buf.toByteArray(),StandardCharsets.UTF_8));data=result.getString("response");
-     }
-    }
-   }catch(Exception e){err="Нет соединения с облачным ИИ";}
-   finally{if(c!=null)c.disconnect();connection=null;running.set(false);}
-   if(!cancelled)reply(id,data,err);
-  });}catch(RejectedExecutionException e){running.set(false);reply(id,"","Шлюз закрыт");}
+  if(!ready()){reply(id,"","Подключите GigaChat");return;}
+  if(!running.compareAndSet(false,true)){reply(id,"","GigaChat занят");return;}cancelled=false;
+  try{worker.execute(()->{String data="",err="";try{data=completion(key(),prefs.getString("model",""),prompt);}catch(Exception e){err=error(e);}finally{running.set(false);}if(!cancelled)reply(id,data,err);});}catch(RejectedExecutionException e){running.set(false);}
  }
- @JavascriptInterface public void cancel(){cancelled=true;HttpURLConnection c=connection;if(c!=null)workerCancel(c);}
- private void workerCancel(HttpURLConnection c){new Thread(()->c.disconnect()).start();}
+ @JavascriptInterface public void cancel(){cancelled=true;HttpsURLConnection c=connection;if(c!=null)new Thread(()->c.disconnect()).start();}
  void close(){closed=true;cancel();worker.shutdownNow();}
 }
