@@ -38,6 +38,10 @@ public final class CloudBridge {
     try(OutputStream out=c.getOutputStream()){out.write(body);}
     int status=c.getResponseCode();
     if(status==429)err="Бесплатный лимит исчерпан. Попробуйте позже.";
+    else if(status==400)err="Запрос отклонён. Уберите личные данные и попробуйте ещё раз.";
+    else if(status==413)err="Запрос слишком большой. Сократите сообщение.";
+    else if(status==502)err="Модель вернула некорректный ответ. Попробуйте ещё раз.";
+    else if(status==503)err="Облачный ИИ временно недоступен или исчерпан лимит сервиса.";
     else if(status!=200)err="Облачный сервис недоступен ("+status+")";
     else{
      try(InputStream in=c.getInputStream();ByteArrayOutputStream buf=new ByteArrayOutputStream()){

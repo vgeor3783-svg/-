@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {webcrypto}=require('node:crypto');
+const source=fs.readFileSync('cloud/worker.mjs','utf8').replace('import { DurableObject } from "cloudflare:workers";','class DurableObject { constructor(ctx){this.ctx=ctx;} }').replace('export class Budget','class Budget').replace('export default {','const handler={')+'\nthis.handler=handler;this.Budget=Budget;';
+const ctx={Response,Request,URL,TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,Date,JSON};vm.runInNewContext(source,ctx);
+const store=new Map(),budget=new ctx.Budget({storage:{transaction:async fn=>fn({get:async k=>store.get(k),put:async(k,v)=>store.set(k,v)})}});
+let calls=0,response={answer:'OK',actions:[]};
+const env={BUDGET:{idFromName:x=>x,get:()=>({fetch:(url,opts)=>budget.fetch(new Request(url,opts))})},AI:{run:async()=>{calls++;return {response};}}};
+const send=(prompt,ip='192.0.2.1')=>ctx.handler.fetch(new Request('https://example.test/chat',{method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({prompt})}),env);
+(async()=>{
+ assert.equal((await ctx.handler.fetch(new Request('https://example.test/health'),env)).status,200);
+ assert.equal((await send('a'.repeat(8001))).status,400);
+ assert.equal((await send('email a@example.com')).status,400);
+ assert.equal(calls,0);
+ let r=await send('Привет');assert.equal(r.status,200);assert.equal(JSON.parse((await r.json()).response).answer,'OK');
+ response='not json';assert.equal((await send('Привет')).status,502);
+ response={need:'all'};assert.equal((await send('Привет')).status,502);
+ response={need:'free'};assert.equal((await send('Привет')).status,200);
+ response={answer:'OK',actions:[]};for(let i=0;i<6;i++)assert.equal((await send('Привет')).status,200);
+ assert.equal((await send('Привет')).status,429);assert.equal(calls,10);
+ for(let i=2;i<=10;i++)for(let j=0;j<10;j++)assert.equal((await send('Привет','192.0.2.'+i)).status,200);
+ assert.equal((await send('Привет','192.0.2.11')).status,429);assert.equal(calls,100);
+ console.log('Cloud worker tests passed (mock AI, validation, per-IP and total quotas)');
+})().catch(e=>{console.error(e);process.exitCode=1;});

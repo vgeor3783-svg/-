@@ -31,6 +31,7 @@ jobs:
           node --check js/ui.js
           node --check cloud/worker.mjs
           node tests/cloud-chat.test.cjs
+          node tests/cloud-worker.test.cjs
       - name: Install Android SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
@@ -48,13 +49,27 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           unzip -tq "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.cloud'"
           cp "$APK" Neopozdai-Cloud.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: neopozdai-cloud-beta
-          path: Neopozdai-Cloud.apk
-      - name: Publish configured APK
-        if: env.NP_WORKER_URL != ''
+      - name: Publish direct APK (no Actions artifact storage)
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "cloud-3.0-build-$GITHUB_RUN_NUMBER" Neopozdai-Cloud.apk --target "$GITHUB_SHA" --title "НеОпоздай 3.0 Cloud Beta" --notes "Закрытая облачная бета 18+. Требуется интернет и согласие. Отдельная установка." --prerelease
+        run: |
+          if [[ -n "$NP_WORKER_URL" ]]; then
+            TAG="cloud-3.0-build-$GITHUB_RUN_NUMBER"
+            TITLE="НеОпоздай 3.0 Cloud Beta"
+            NOTES="Закрытая бета 18+. Живой запрос к шлюзу проверен CI. Требуется интернет и согласие."
+            APK=Neopozdai-Cloud.apk
+          else
+            TAG="cloud-3.0-offline-test-$GITHUB_RUN_NUMBER"
+            TITLE="НеОпоздай 3.0 — тест установки (без облачного ИИ)"
+            NOTES="ТОЛЬКО проверка установки и локального планировщика. Облачный шлюз не подключён; это не готовая облачная версия."
+            APK=Neopozdai-Offline-Test.apk
+            mv Neopozdai-Cloud.apk "$APK"
+          fi
+          sha256sum "$APK" > "$APK.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --prerelease
+          fi
