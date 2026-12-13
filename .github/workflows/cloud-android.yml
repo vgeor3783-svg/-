@@ -30,6 +30,7 @@ jobs:
           node --check js/ai-provider.js
           node --check js/ui.js
           node --check cloud/worker.mjs
+          diff -u <(sed 's|main = "worker.mjs"|main = "cloud/worker.mjs"|' cloud/wrangler.toml) wrangler.toml
           node tests/cloud-chat.test.cjs
           node tests/cloud-worker.test.cjs
       - name: Install Android SDK
