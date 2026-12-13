@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 // This model is explicitly listed as supporting Workers AI JSON Mode.
-const MODEL="@cf/meta/llama-3.1-8b-instruct";
+const DEFAULT_MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const json=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const DAILY=100,PER_IP=10;
 export class Budget extends DurableObject {
@@ -21,7 +21,7 @@ export class Budget extends DurableObject {
 export default {
  async fetch(req,env){
   const url=new URL(req.url);
-  if(req.method==="GET"&&url.pathname==="/health")return json({ok:true,service:"neopozdai-cloud"});
+  if(req.method==="GET"&&url.pathname==="/health")return json({ok:true,service:"neopozdai-cloud",model:env.AI_MODEL||DEFAULT_MODEL});
   if(req.method!=="POST"||url.pathname!=="/chat")return json({error:"not_found"},404);
   if(!req.headers.get("content-type")?.startsWith("application/json"))return json({error:"content_type"},415);
   if(Number(req.headers.get("content-length")||0)>24000)return json({error:"too_large"},413);
@@ -38,7 +38,7 @@ export default {
    const quota=await env.BUDGET.get(env.BUDGET.idFromName("global")).fetch("https://budget.internal/",{method:"POST",body:key});
    if(quota.status===429)return json({error:"daily_limit"},429);
    if(!quota.ok)return json({error:"budget_unavailable"},503);
-   const result=await env.AI.run(MODEL,{messages:[{role:"system",content:"Ты русскоязычный помощник НеОпоздай. Отвечай только одним JSON-объектом без Markdown. Не утверждай, что изменил приложение. Не раскрывай личные данные. Ограничивайся планированием и обучением."},{role:"user",content:prompt}],max_tokens:512,temperature:0.2,response_format:{type:"json_object"}});
+   const result=await env.AI.run(env.AI_MODEL||DEFAULT_MODEL,{messages:[{role:"system",content:"Ты русскоязычный помощник НеОпоздай. Отвечай только одним JSON-объектом без Markdown. Не утверждай, что изменил приложение. Не раскрывай личные данные. Ограничивайся планированием и обучением."},{role:"user",content:prompt}],max_tokens:512,temperature:0.2,response_format:{type:"json_object"}});
    let response=result.response;
    if(response&&typeof response==="object")response=JSON.stringify(response);
    if(typeof response!=="string"||response.length>16000)return json({error:"model_response"},502);
