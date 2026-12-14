@@ -91,8 +91,8 @@ public final class CloudBridge {
   }finally{c.disconnect();connection=null;}
  }
  private String completion(String key,String model,String prompt)throws Exception{
-  JSONArray messages=new JSONArray().put(new JSONObject().put("role","system").put("content","Ты помощник по планированию. Отвечай по-русски одним JSON-объектом без Markdown. Не утверждай, что изменил расписание.")).put(new JSONObject().put("role","user").put("content",prompt));
-  JSONObject body=new JSONObject().put("model",model).put("messages",messages).put("temperature",0.2).put("max_tokens",512).put("stream",false);
+  JSONArray messages=new JSONArray().put(new JSONObject().put("role","system").put("content","Ты помощник по планированию. Отвечай по-русски одним JSON-объектом без Markdown. Формат: непустая строка answer и массив actions, либо need. При уточнении actions пустой. Не утверждай, что изменил расписание.")).put(new JSONObject().put("role","user").put("content",prompt));
+  JSONObject body=new JSONObject().put("model",model).put("messages",messages).put("temperature",0.2).put("max_tokens",768).put("stream",false);
   return request("/chat/completions",key,body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
  }
  @JavascriptInterface public void generate(String id,String prompt){

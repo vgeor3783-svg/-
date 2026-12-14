@@ -501,7 +501,7 @@
     }
     if(tk.category) chips += '<span class="chip">'+esc(tk.category)+'</span>';
     if(!isDone) actions += '<button type="button" class="btn btn-ghost btn-block" data-tour="beta-stages" data-act="betaProgress" data-id="'+esc(tk.id)+'">'+esc(extra('Прогресс и этапы','Progress and stages','Progreso y etapas'))+' · '+Math.round(tk.progress||0)+'%</button>';
-    if(tk.cat!=='school') actions += '<button type="button" class="btn btn-ghost task-delete btn-block" data-act="confirmDelete" data-id="'+esc(tk.id)+'">'+I('trash')+esc(extra('Удалить задачу','Delete task','Eliminar tarea'))+'</button>';
+    actions += '<button type="button" class="btn btn-ghost task-delete btn-block" data-act="confirmDelete" data-id="'+esc(tk.id)+'">'+I('trash')+esc(extra('Удалить задачу','Delete task','Eliminar tarea'))+'</button>';
     var thumbs = imgs.length ? '<div class="thumbs">' + imgs.map(function (i) {
       return '<button type="button" class="thumb" data-act="openImg" data-ref="task" data-id="' + esc(tk.id) + '" data-img="' + esc(i) + '" aria-label="' + esc(t('img.open')) + '"><img data-img-src="' + esc(i) + '" alt=""></button>';
     }).join('') + '</div>' : '';
@@ -539,6 +539,7 @@
       h += '<div class="day">' + tasks.map(function (x, i) { return taskCard(x, now, i === 0); }).join('') + '</div>';
     }
 
+    if(state.schoolSkip&&state.schoolSkip.date===state.date)h+='<div class="card glass pad"><p>'+esc(extra('Сегодня без школы','No school today','Hoy sin clases'))+'</p><button class="btn btn-ghost btn-block" data-act="restoreSchool">'+esc(extra('Вернуть школу','Restore school','Restaurar clases'))+'</button></div>';
     h += examBlock();
     if(page==='home') return h+betaPlanLinks()+ydayBlock()+betaHomeLinks();
     }
@@ -1328,11 +1329,12 @@
 
     undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.progress=0;(tk.stages||[]).forEach(function(z){z.done=false;});tk.actualEnd=null;} }, null); },
     undo: undo,
-    confirmDelete:function(d){var tk=findTask(d.id);if(!tk||tk.cat==='school')return;if(window.confirm(extra('Удалить задачу «','Delete task “','¿Eliminar tarea «')+taskTitle(tk)+extra('»?','”?','»?')))A.del(d);},
+    restoreSchool:function(){try{mutate(function(){NP.restoreSchoolToday();},null);toast(extra('Школа восстановлена','School restored','Clases restauradas'),true);}catch(e){toast(e.message,false);}},
+    confirmDelete:function(d){var tk=findTask(d.id);if(!tk)return;if(window.confirm(tk.cat==='school'?extra('Убрать школу только на сегодня? Расписание других дней сохранится.','Remove school for today only?','¿Quitar clases solo hoy?'):extra('Удалить задачу «','Delete task “','¿Eliminar tarea «')+taskTitle(tk)+extra('»?','”?','»?')))A.del(d);},
     del: function (d) {
       var title = '';
       if(focus.id===d.id)closeFocus();if(examSession&&examSession.id===d.id)examSession=null;
-      mutate(function () { var tk = findTask(d.id); title = tk ? taskTitle(tk) : ''; state.tasks = state.tasks.filter(function (x) { return x.id !== d.id; }); }, null);
+      mutate(function () { var tk = findTask(d.id); title = tk ? taskTitle(tk) : ''; if(tk&&tk.cat==='school')NP.skipSchoolToday();else state.tasks = state.tasks.filter(function (x) { return x.id !== d.id; }); }, null);
       toast(t('toast.deleted', { title: title }), true);
     },
 
@@ -1667,7 +1669,9 @@
     task_early:{label:'Завершить раньше на минуты',fields:{id:'string',minutes:'number'}},
     task_late:{label:'Завершить позже на 10/20/30 минут',fields:{id:'string',minutes:'number'}},
     task_reopen:{label:'Вернуть выполненную задачу',fields:{id:'string'}},
-    task_delete:{label:'Удалить обычную незавершённую задачу',fields:{id:'string'}},
+    school_skip:{label:'Убрать школу ТОЛЬКО сегодня, не менять учебную неделю',fields:{}},
+    school_restore:{label:'Вернуть школу сегодня',fields:{}},
+    task_delete:{label:'Удалить задачу (школу только сегодня)',fields:{id:'string'}},
     task_progress:{label:'Установить процент выполнения без этапов',fields:{id:'string',percent:'number'}},
     task_shift:{label:'Продлить задачу и при необходимости сдвинуть последующие',fields:{id:'string',minutes:'number'}},
     focus_start:{label:'Запустить фокус-таймер',fields:{id:'string'}},
@@ -1692,6 +1696,14 @@
     buffer:{label:'Буфер завтра вкл/выкл',fields:{on:'boolean'}},
     restore_tomorrow:{label:'Вернуть удалённые задачи завтра',fields:{}},
     preset_create:{label:'Создать новый пресет с явно заданными блоками, не копировать текущий день',fields:{name:'string',blocks:'blocks'}},
+    preset_create_assign:{label:'Создать новый пресет с блоками и назначить дни 0=вс..6=сб',fields:{name:'string',blocks:'blocks',days:'days'}},
+    preset_rename:{label:'Переименовать сохранённый пресет',fields:{id:'string',name:'string'}},
+    preset_edit:{label:'Заменить блоки сохранённого пресета полным новым списком',fields:{id:'string',blocks:'blocks'}},
+    preset_delete:{label:'Удалить сохранённый пресет и его назначения',fields:{id:'string'}},
+    preset_today:{label:'Применить пресет сегодня, сохраняя выполненные и начатые задачи',fields:{id:'string'}},
+    preset_clear_week:{label:'Сбросить назначения пресетов недели',fields:{}},
+    routine_remove:{label:'Удалить период рутины по индексу',fields:{index:'number'}},
+    school_hours:{label:'Задать время учебного дня недели, 0=вс..6=сб, HH:MM',fields:{day:'number',start:'string',end:'string'}},
     preset_save:{label:'Сохранить сегодняшний план как пресет',fields:{name:'string'}},
     preset_select:{label:'Открыть назначение пресета',fields:{id:'string'}},
     preset_adapt:{label:'Предложить адаптацию пресета',fields:{id:'string'}},
@@ -1712,9 +1724,9 @@
     if(/^task_|^focus_start$|^exam_start$|^exam_finish$/.test(n)){
       tk=findTask(a.id);if(!tk)commandFail('Задача не найдена');
       if(n==='task_reopen'){if(tk.status!=='done')commandFail('Задача не завершена');}
-      else if(n!=='exam_finish'&&tk.status==='done')commandFail('Задача уже завершена');
-      if(['task_delete','task_shift','task_early','task_late'].includes(n)&&(tk.cat==='school'||tk.cat==='exam'))commandFail('Школа и экзамены защищены');
-      if(n==='task_delete'&&tk.actualStart)commandFail('Начатая задача защищена');
+      else if(n!=='exam_finish'&&n!=='task_delete'&&tk.status==='done')commandFail('Задача уже завершена');
+      if(['task_shift','task_early','task_late'].includes(n)&&(tk.cat==='school'||tk.cat==='exam'))commandFail('Школа и экзамены защищены');
+      if(n==='task_delete'&&tk.actualStart&&tk.status!=='done'&&tk.cat!=='school')commandFail('Начатая задача защищена');
       if(n==='task_start'&&tk.actualStart)commandFail('Учёт уже запущен');
       if(n==='task_early'&&(a.minutes<1||a.minutes>=tk.end-tk.start))commandFail('Недопустимое время');
       if(n==='task_late'&&![10,20,30].includes(a.minutes))commandFail('Выбери 10, 20 или 30 минут');
@@ -1739,15 +1751,23 @@
     if(n==='view'&&!['now','ring'].includes(a.view))commandFail('Неизвестный вид');
     if(n==='school_day'&&(a.day<0||a.day>6||!state.timetable.days[a.day]))commandFail('Неизвестный день');
     if(n==='fatigue'&&(a.level<0||a.level>4))commandFail('Неверный уровень');
-    if(n==='preset_create'){
-      if(a.name.length>60||state.presets.length>=20||presetList().some(function(x){return x.name.trim().toLowerCase()===a.name.trim().toLowerCase();}))commandFail('Имя занято или достигнут лимит пресетов');
+    if(n==='school_skip'&&!state.tasks.some(function(x){return x.cat==='school';}))commandFail('Школы сегодня уже нет');
+    if(n==='school_restore'&&(!state.schoolSkip||state.schoolSkip.date!==state.date))commandFail('Школа сегодня не удалена');
+    if(n==='school_restore'&&state.tasks.some(function(x){var b=state.schoolSkip.task;return x.id===b.id||x.status!=='done'&&x.start<b.end&&b.start<x.end;}))commandFail('Время школы занято');
+    if(n==='school_hours'&&(a.day<0||a.day>6||!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.end)||toMin(a.start)>=toMin(a.end)))commandFail('Проверь день и время');
+    if(/^(preset_rename|preset_edit|preset_delete)$/.test(n)){pp=state.presets.find(function(x){return x.id===a.id;});if(!pp)commandFail('Сохранённый пресет не найден');}
+    if(n==='preset_rename'&&(a.name.length>60||presetList().some(function(x){return x.id!==a.id&&x.name.trim().toLowerCase()===a.name.trim().toLowerCase();})))commandFail('Имя занято или слишком длинное');
+    if(n==='routine_remove'&&(a.index<0||a.index>=state.routineRanges.length))commandFail('Период не найден');
+    if(n==='preset_create'||n==='preset_create_assign'||n==='preset_edit'){
+      if(n!=='preset_edit'&&(a.name.length>60||state.presets.length>=20||presetList().some(function(x){return x.name.trim().toLowerCase()===a.name.trim().toLowerCase();})))commandFail('Имя занято или достигнут лимит пресетов');
       var blocks=a.blocks.map(function(b){if(!['school','homework','exam','rest','other'].includes(b.cat)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.end)||toMin(b.start)>=toMin(b.end))commandFail('Проверь время и категорию');return {start:toMin(b.start),end:toMin(b.end),cat:b.cat};}).sort(function(a,b){return a.start-b.start;});
       if(blocks.filter(function(b){return b.cat==='school';}).length>1||blocks.some(function(b,i){return i&&blocks[i-1].end>b.start;}))commandFail('Блоки пересекаются или больше одного школьного блока');
-      return 'Создать пресет «'+a.name.trim()+'»: '+a.blocks.map(function(b){return b.title+' '+b.start+'–'+b.end;}).join('; ');
+      return (n==='preset_edit'?'Изменить пресет «'+pp.name:'Создать пресет «'+a.name.trim())+'»: '+a.blocks.map(function(b){return b.title+' '+b.start+'–'+b.end;}).join('; ')+(n==='preset_create_assign'?' · '+a.days.map(NP.weekdayLong).join(', '):'');
     }
     if(n==='preset_save'&&(a.name.length>60||state.presets.length>=20))commandFail('Проверь имя и лимит пресетов');
-    if(/^(preset_select|preset_adapt|preset_assign|routine_add)$/.test(n)){pp=commandPreset(a.id);if(!pp)commandFail('Пресет не найден');if(!state.presets.some(function(x){return x.id===a.id;})&&state.presets.length>=20&&/assign|routine/.test(n))commandFail('Лимит пресетов');}
+    if(/^(preset_select|preset_adapt|preset_assign|preset_today|routine_add)$/.test(n)){pp=commandPreset(a.id);if(!pp)commandFail('Пресет не найден');if(!state.presets.some(function(x){return x.id===a.id;})&&state.presets.length>=20&&/assign|routine/.test(n))commandFail('Лимит пресетов');}
     if(n==='routine_add'&&(!commandDate(a.from)||!commandDate(a.to)||a.from>a.to||!NP.cleanRoutineRanges([{preset:a.id,from:a.from,to:a.to,days:a.days}],state.presets.concat([pp])).length))commandFail('Некорректный период рутины');
+    if(n==='preset_today'){var retained=state.tasks.filter(function(x){return x.status==='done'||x.actualStart;});var additions=NP.presetTasks(pp,new Date()).filter(function(x){return !retained.some(function(y){return y.id===x.id||y.cat===x.cat&&taskTitle(y)===taskTitle(x);});});if(additions.some(function(x,i){return retained.concat(additions.slice(0,i)).some(function(y){return x.start<y.end&&y.start<x.end;});}))commandFail('Пресет пересекается с существующими или начатыми задачами');}
     if(n==='report'&&![1,7,30].includes(a.days))commandFail('Выбери 1, 7 или 30 дней');
     if(n==='alarm'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time))commandFail('Неверное время');
     if(n==='music'&&!['school','homework','exam','rest','other'].includes(a.category))commandFail('Неизвестная категория');
@@ -1766,6 +1786,8 @@
       case 'task_early':return call('finish',{id:a.id,freed:a.minutes});
       case 'task_late':return call('finishLate',{id:a.id,m:a.minutes});
       case 'task_reopen':return call('undone',a);
+      case 'school_skip':return call('del',{id:state.tasks.find(function(x){return x.cat==='school';}).id});
+      case 'school_restore':return call('restoreSchool');
       case 'task_delete':return call('del',a);
       case 'task_progress':call('betaProgress',a);set('beta-percent',a.percent);return call('betaProgressSave');
       case 'task_shift':return call('confirmShift',{id:a.id,m:a.minutes});
@@ -1790,7 +1812,19 @@
       case 'fatigue':if(state.fatigue!==a.level)return call('fatigue',{i:a.level});return;
       case 'buffer':if(!!state.tomorrow.buffer!==a.on)return call('buffer');return;
       case 'restore_tomorrow':return call('restoreAll');
-      case 'preset_create':state.presets.push({id:NP.newId('p'),name:a.name.trim(),tasks:a.blocks.map(function(b){return {id:NP.newId('u'),title:b.title.trim(),cat:b.cat,start:toMin(b.start),end:toMin(b.end),fixedPresetSchool:b.cat==='school',status:'pending',shiftedBy:0};})});save();return call('openPresets');
+      case 'preset_create':
+      case 'preset_create_assign':
+      case 'preset_edit':
+        var tasks=a.blocks.map(function(b){return {id:NP.newId('u'),title:b.title.trim(),cat:b.cat,start:toMin(b.start),end:toMin(b.end),fixedPresetSchool:b.cat==='school',status:'pending',shiftedBy:0};});
+        if(n==='preset_edit')state.presets.find(function(x){return x.id===a.id;}).tasks=tasks;
+        else{var id=NP.newId('p');state.presets.push({id:id,name:a.name.trim(),tasks:tasks});if(n==='preset_create_assign')a.days.forEach(function(d){state.presetWeek[d]=id;});}
+        save();return call('openPresets');
+      case 'preset_rename':state.presets.find(function(x){return x.id===a.id;}).name=a.name.trim();save();return call('openPresets');
+      case 'preset_delete':state.presets=state.presets.filter(function(x){return x.id!==a.id;});Object.keys(state.presetWeek).forEach(function(d){if(state.presetWeek[d]===a.id)delete state.presetWeek[d];});state.routineRanges=state.routineRanges.filter(function(x){return x.preset!==a.id;});save();return call('openPresets');
+      case 'preset_today':var pp=commandPreset(a.id);mutate(function(){var keep=state.tasks.filter(function(x){return x.status==='done'||x.actualStart;});state.tasks=keep.concat(NP.presetTasks(pp,new Date()).filter(function(x){return !keep.some(function(y){return y.id===x.id||y.cat===x.cat&&taskTitle(y)===taskTitle(x);});}));if(!state.tasks.some(function(x){return x.cat==='school';})&&!state.schoolSkip&&pp.tasks.every(function(x){return x.cat!=='school';})){/* no-school preset is handled by today's plan; do not alter the weekly timetable */}});return;
+      case 'preset_clear_week':state.presetWeek={};save();return call('openPresets');
+      case 'routine_remove':return call('removeRoutine',{i:a.index});
+      case 'school_hours':var day=state.timetable.days[a.day];day.start=toMin(a.start);day.end=toMin(a.end);state.timetable.on=true;NP.refreshToday();save();render();return;
       case 'preset_save':call('openPresets');set('preset-name',a.name);return call('savePreset');
       case 'preset_select':return call('selectPreset',a);
       case 'preset_adapt':return call('adaptPreset',a);
@@ -1806,12 +1840,12 @@
   }
   NP.appControl=NP.createAppControl({
     catalog:controlCatalog,validate:commandValidate,execute:commandExecute,
-    snapshot:function(){return JSON.stringify([state.date,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
+    snapshot:function(){return JSON.stringify([state.date,state.schoolSkip,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
     context:function(q){
-      var d={today:NP.dayKey(new Date())};
-      if(/задач|урок|домаш|фокус|таймер|удал|заверш|перен|начн|начат|готов|прогресс|сделал|экзамен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
+      var d={today:NP.dayKey(new Date()),schoolRemoved:!!state.schoolSkip};
+      if(/задач|школ|урок|домаш|фокус|таймер|удал|заверш|перен|начн|начат|готов|прогресс|сделал|экзамен|работ|смен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
       if(/экзамен/.test(q))d.exams=state.exams.map(function(x){return [x.id,x.subject,x.date];});
-      if(/пресет|шаблон|рутин/.test(q))d.presets=presetList().map(function(x){return [x.id,x.name];});
+      if(/пресет|шаблон|рутин/.test(q)){d.presets=presetList().map(function(x){return [x.id,x.name];});var matching=presetList().filter(function(x){return q.includes(x.name.toLowerCase());});if(matching.length===1)d.presetBlocks=matching[0].tasks.slice(0,20).map(function(b){return {title:taskTitle(b).slice(0,45),cat:b.cat,start:fmt(b.start),end:fmt(b.end)};});d.week=state.presetWeek;if(/рутин|период/.test(q))d.routines=state.routineRanges.slice(0,15).map(function(x,i){return [i,x.preset,x.from,x.to,x.days];});}
       return d;
     }
   });

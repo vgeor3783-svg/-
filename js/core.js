@@ -114,6 +114,7 @@
       t.push({ id: x.id, title: x.title, start: x.start, end: x.end, cat: x.cat, status: 'pending', shiftedBy: 0 });
     });
     if(!bare&&state&&state.presets&&state.presetWeek){var pp=state.presets.find(function(p){return p.id===presetForDate(date);});if(pp){t=presetTasks(pp,date).filter(function(x){return removed.indexOf(x.id)<0;});if(ex.active){t=t.filter(function(x){return x.cat!=='exam';});if(ex.task)t.push(ex.task);}}}
+    if(!bare&&state&&state.schoolSkip&&state.schoolSkip.date===dayKey(date))t=t.filter(function(x){return x.cat!=='school';});
     t.sort(byStart);
     if (buffer) {
       for (var i = 0; i < t.length; i++) {
@@ -157,6 +158,7 @@
       date: dayKey(new Date()),
       tasks: buildPlan([], false, null, true),
       timetable: defaultTimetable(),
+      schoolSkip: null,
       exams: [],
       fatigue: null,
       savedAt: 0,
@@ -299,7 +301,7 @@
   function cleanRoutineRanges(a,p){return (Array.isArray(a)?a:[]).slice(-100).filter(function(x){return x&&validDay(x.from)&&validDay(x.to)&&x.from<=x.to&&daysBetween(dateFromKey(x.from),x.to)<=366&&p.some(function(v){return v.id===x.preset;})&&Array.isArray(x.days)&&x.days.some(function(d){return Number.isInteger(d)&&d>=0&&d<=6;});}).map(function(x){return {from:x.from,to:x.to,preset:x.preset,days:x.days.filter(function(d){return Number.isInteger(d)&&d>=0&&d<=6;}).slice(0,7)};});}
   function presetForDate(date){var key=dayKey(date),wd=date.getDay(),ranges=state.routineRanges||[];for(var i=ranges.length-1;i>=0;i--){var r=ranges[i];if(key>=r.from&&key<=r.to&&r.days.indexOf(wd)>=0)return r.preset;}return state.presetWeek[wd];}
   function routinePreview(from,to){if(!validDay(from)||!validDay(to)||from>to||daysBetween(dateFromKey(from),to)>366)return [];var out=[],d=dateFromKey(from);while(dayKey(d)<=to){var id=presetForDate(d),p=state.presets.find(function(x){return x.id===id;});out.push({date:dayKey(d),preset:p?p.name:null,tasks:p?presetTasks(p,d):buildPlan([],false,d)});d.setDate(d.getDate()+1);}return out;}
-  function presetTasks(p,date){var sch=schoolFor(date);return p.tasks.filter(function(x){return x.cat!=='school'||x.fixedPresetSchool||sch;}).map(function(x,i){var y=clone(x);y.id=x.cat==='school'?'t1':'p_'+p.id+'_'+i;y.title=taskTitle(x);y.start=x.cat==='school'&&!x.fixedPresetSchool?sch.start:x.start;y.end=x.cat==='school'&&!x.fixedPresetSchool?sch.end:x.end;y.status='pending';y.progress=0;y.pauseReason='';(y.stages||[]).forEach(function(z){z.done=false;});y.shiftedBy=0;y.imgs=[];y.actualStart=null;y.actualEnd=null;y.originalStart=y.start;y.originalEnd=y.end;return y;}).sort(byStart);}
+  function presetTasks(p,date){var sch=schoolFor(date);return p.tasks.filter(function(x){return x.cat!=='school'||(!(state.schoolSkip&&state.schoolSkip.date===dayKey(date))&&(x.fixedPresetSchool||sch));}).map(function(x,i){var y=clone(x);y.id=x.cat==='school'?'t1':'p_'+p.id+'_'+i;y.title=taskTitle(x);y.start=x.cat==='school'&&!x.fixedPresetSchool?sch.start:x.start;y.end=x.cat==='school'&&!x.fixedPresetSchool?sch.end:x.end;y.status='pending';y.progress=0;y.pauseReason='';(y.stages||[]).forEach(function(z){z.done=false;});y.shiftedBy=0;y.imgs=[];y.actualStart=null;y.actualEnd=null;y.originalStart=y.start;y.originalEnd=y.end;return y;}).sort(byStart);}
   function reportRows(n){var today=new Date(),from=new Date(today);if(n==='month')from=new Date(today.getFullYear(),today.getMonth(),1);else if(n==='year')from=new Date(today.getFullYear(),0,1);else from.setDate(from.getDate()-Number(n)+1);var key=dayKey(today);return state.history.filter(function(h){return h.date>=dayKey(from)&&h.date<key;}).concat([daySummary(key)]);}
   function streak(){var rows=reportRows(366),set={};rows.forEach(function(h){if(h.done>0)set[h.date]=true;});var d=new Date(),current=0,best=0,run=0;if(!set[dayKey(d)])d.setDate(d.getDate()-1);while(set[dayKey(d)]){current++;d.setDate(d.getDate()-1);}var start=new Date();start.setDate(start.getDate()-365);for(var i=0;i<366;i++){run=set[dayKey(start)]?run+1:0;best=Math.max(best,run);start.setDate(start.getDate()+1);}return {current:current,best:Math.max(best,state.streakRecord||0),rows:reportRows(84)};}
   function aiReport(n){return NP.aiProvider.report(n);}
@@ -320,6 +322,7 @@
     if (s && Array.isArray(s.tasks)) {
       base.date = /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) ? s.date : base.date;
       base.tasks = s.tasks.map(cleanTask).filter(Boolean);
+      if(s.schoolSkip&&s.schoolSkip.date===base.date){var skipped=cleanTask(s.schoolSkip.task);if(skipped&&skipped.cat==='school'){base.schoolSkip={date:base.date,task:skipped};base.tasks=base.tasks.filter(function(x){return x.cat!=='school';});}}
       base.history = cleanHistory(s.history);
       base.presets = cleanPresets(s.presets); base.presetWeek = cleanPresetWeek(s.presetWeek,base.presets); base.routineRanges=cleanRoutineRanges(s.routineRanges,base.presets); base.streakRecord=Math.floor(clamp(s.streakRecord,0,100000,0)); base.mascotChoice=['classic','pixel','gpt','orbit','spark','wave','qwen','nova'].indexOf(s.mascotChoice)>=0?s.mascotChoice:'classic';
       base.guideSeen = !!s.guideSeen;
@@ -372,11 +375,12 @@
     NP.i18n.setLang(state.settings.lang);
   }
   function resetState() { replaceState(freshState()); snapshot = null; }
-  function takeSnapshot() { snapshot = JSON.stringify({ tasks: state.tasks, fatigue: state.fatigue, tomorrow: state.tomorrow }); }
+  function takeSnapshot() { snapshot = JSON.stringify({ date:state.date, tasks: state.tasks, fatigue: state.fatigue, tomorrow: state.tomorrow,schoolSkip:state.schoolSkip }); }
   function restoreSnapshot() {
     if (!snapshot) return false;
     var s = JSON.parse(snapshot);
-    state.tasks = s.tasks; state.fatigue = s.fatigue; state.tomorrow = s.tomorrow;
+    if(s.date!==state.date){snapshot=null;return false;}
+    state.tasks = s.tasks; state.fatigue = s.fatigue; state.tomorrow = s.tomorrow;state.schoolSkip=s.schoolSkip||null;
     snapshot = null;
     return true;
   }
@@ -393,6 +397,7 @@
     if (state.date !== today) {
       if (state.profile) recordDay(state.date);
       state.date = today;
+      state.schoolSkip=null;snapshot=null;
       state.exams = cleanExams(state.exams);
       state.tasks = buildPlan(state.tomorrow.removed, state.tomorrow.buffer);
       state.tomorrow = { buffer: false, removed: [] };
@@ -438,9 +443,23 @@
   }
   /* после правки расписания или экзаменов обновляем сегодняшний план: только то, что ещё не сделано и не сдвигалось */
   function isPrep(x) { return x.id === 't4' || /^e_/.test(x.id); }
+  function skipSchoolToday(){
+    var tk=state.tasks.find(function(x){return x.cat==='school';});
+    if(!tk)return false;
+    state.schoolSkip={date:state.date,task:clone(tk)};
+    state.tasks=state.tasks.filter(function(x){return x.cat!=='school';});
+    return true;
+  }
+  function restoreSchoolToday(){
+    if(!state.schoolSkip||state.schoolSkip.date!==state.date)throw Error('Школа сегодня не удалена');
+    var task=clone(state.schoolSkip.task);
+    if(state.tasks.some(function(x){return x.id===task.id||x.status!=='done'&&x.start<task.end&&task.start<x.end;}))throw Error('Время школы занято другой задачей');
+    state.tasks.push(task);state.schoolSkip=null;return true;
+  }
   function refreshToday() {
     var fresh = buildPlan([], false, new Date());
     var sch = fresh.filter(function (x) { return x.cat === 'school'; })[0];
+    if(state.schoolSkip&&state.schoolSkip.date===state.date)state.tasks=state.tasks.filter(function(x){return x.cat!=='school';});
     var cur = state.tasks.filter(function (x) { return x.id === 't1'; })[0];
     if (cur && cur.status !== 'done' && !cur.fixedPresetSchool) {
       if (sch) { cur.start = sch.start; cur.end = sch.end; }
@@ -982,6 +1001,7 @@
   NP.packData = packData; NP.unpackData = unpackData; NP.parseIcs = parseIcs;
   NP.localPlan = localPlan; NP.aiPrompt = aiPrompt; NP.aiClean = aiClean;
   NP.schoolFor = schoolFor; NP.examList = examList; NP.dayText = dayText; NP.journal = journal;
+  NP.skipSchoolToday=skipSchoolToday;NP.restoreSchoolToday=restoreSchoolToday;
   NP.refreshToday = refreshToday; NP.usedImageIds = usedImageIds; NP.newId = newId;
   NP.weekdayLong = weekdayLong; NP.cleanSubjects = cleanSubjects; NP.DAYS_ORDER = DAYS_ORDER; NP.MAX_EXAMS = MAX_EXAMS;
   NP.dateFromKey = dateFromKey;

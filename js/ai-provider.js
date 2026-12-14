@@ -86,7 +86,9 @@ function readTool(name,q){
 }
 function selectTools(q){
  q=norm(q);
+ if(/пресет|шаблон|рутин/.test(q))return [];
  if(/перенес|перенос|сдвин|перестав/.test(q))return ['task'];
+ if(scheduleIntent(q)&&!controlIntent(q))return ['today'];
  if(/распланир|состав.*(?:план|день)|оптимизир|распредел|освободи|план.*сегодня|расписани.*сегодня|что.*сегодня/.test(q))return ['today'];
  if(/добав|запланир|поставь|найди.*время/.test(q))return /экзамен/.test(q)?['free','exams']:['free'];
  if(/экзамен/.test(q))return ['exams'];
@@ -95,18 +97,39 @@ function selectTools(q){
  return [];
 }
 function getData(names,q){var data={};names.forEach(function(n){data[n]=readTool(n,q);});return data;}
-function controlIntent(q){return /открой|покажи|включ|выключ|отключ|установ|поменя|измени|настрой|запуст|останов|начн|начат|заверш|закончи|отметь|удал|сброс|верни|отмен|сохран|назнач|создай|создат|добав|переключ|постав|сдвин|продолж|пауза|приостанов|подготов|закрой|сделал|готов|прогресс|поставь|сделай/.test(q);}
+function controlIntent(q){return /убери|убрать|переимен|редактир|нет уроков|нет школы|без школы|не иду в школу|открой|покажи|включ|выключ|отключ|установ|поменя|измени|настрой|запуст|останов|начн|начат|заверш|закончи|отметь|удал|сброс|верни|отмен|сохран|назнач|создай|создат|добав|переключ|постав|сдвин|продолж|пауза|приостанов|подготов|закрой|сделал|готов|прогресс|поставь|сделай/.test(q);}
 function followControl(q,history){
  if(!history||history.length<2||/^(привет|спасибо|пока|забудь|отмена)/.test(q))return false;
  var user=history[history.length-2],reply=history[history.length-1];
  return user.role==='user'&&reply.role==='assistant'&&controlIntent(norm(user.text))&&(/(?:имя|название|время|дата|данн|уточн|како|каки|что|параметр|расписан)/.test(norm(reply.text)))&&(/имя|название|уроки|школа|^\d|с \d|до \d|^\s*["«]|^\s*(да|нет)\b/.test(q));
 }
+function scheduleIntent(q){
+ if(/[?]|^(когда|во сколько|сколько|почему|что|как|есть ли|можно ли)/.test(q)||/не (?:добав|планир|ставь|записывай)|завтра|послезавтра|на следующ|пресет|шаблон/.test(q))return false;
+ return /добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q)||(/(?:сегодня|мне|у меня|я)\s/.test(q)&&/(?:с\s*\d{1,2}(?::\d{2})?\s*(?:до|[-–—])\s*\d{1,2}|в\s+\d{1,2}:\d{2})/.test(q)&&/работ|смен|трениров|заняти|встреч|прием|репетитор|домаш|урок|дела|секци|отдых/.test(q));
+}
+function workReply(q,history){
+ var pattern=/^(?:(?:добавь|запланируй|поставь)\s+)?(?:(?:мне|у меня|я)\s+)?(?:сегодня\s+)?(?:на работу|на работе|работа|работу|работаю|смена|смену)(?:\s+сегодня)?\s+с\s*(\d{1,2})(?::([0-5]\d))?\s*(?:до|[-–—])\s*(\d{1,2})(?::([0-5]\d))?\s*(утра|утром|вечера|вечером)?[.!]?\s*$/;
+ var v=q.match(pattern),offset=null;
+ if(!v&&history&&history.length>=2&&String(history[history.length-1].text).startsWith('Уточни время работы:')&&history[history.length-2].role==='user'&&history[history.length-1].role==='assistant'){
+   if(/^(вечером|вечер|2|второй вариант)[.!]?$/.test(q))offset=720;
+   if(/^(утром|утро|1|первый вариант)[.!]?$/.test(q))offset=0;
+   if(offset!==null)v=norm(history[history.length-2].text).match(pattern);
+   else v=('работа с '+q.replace(/^с\s+/, '')).match(pattern);
+ }
+ if(!v)return null;
+ var a=+v[1],b=+v[3],lo=a>=1&&a<=11&&b>=1&&b<=11;
+ if(a>23||b>23||b*60+(+v[4]||0)<=a*60+(+v[2]||0))return {answer:'Укажи начало и конец в пределах одного дня.',source:'local'};
+ var start=a*60+(+v[2]||0),end=b*60+(+v[4]||0);
+ if(offset===null&&lo&&!v[5]&&!(v[1][0]==='0'&&v[2]&&v[3][0]==='0'&&v[4]))return {answer:'Уточни время работы: '+NP.fmt(start)+'–'+NP.fmt(end)+' утром или '+NP.fmt(start+720)+'–'+NP.fmt(end+720)+' вечером?',source:'local'};
+ if(lo&&(offset===720||/вечер/.test(v[5]||''))){start+=720;end+=720;}
+ try{return {answer:'Предлагаю добавить работу. Подтверди изменение.',source:'local',proposal:propose([{type:'add',title:'Работа',cat:'other',start:NP.fmt(start),end:NP.fmt(end)}])};}catch(e){return {answer:'Работу пока не добавил: '+e.message+'.',source:'local'};}
+}
 function buildPrompt(text,q,names,history,allowTool){
- var action=/добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q);
+ var action=scheduleIntent(q);
  var simple=/^(привет|здравствуй|что ты умеешь|кто ты|как дела)[!?.\s]*$/i.test(q);
  if(simple)return 'Ты НеОпоздай, помощник по расписанию и задачам. Кратко ответь на русском. JSON {"answer":"текст","actions":[]}. Запрос: '+text;
  var p='Ты НеОпоздай. Ответь кратко по-русски, только по данным. JSON {"answer":"текст","actions":[]}.';
- if(action)p+=' Добавить: {"type":"add","title":"Название задачи","cat":"homework","start":"16:00","end":"16:40"}; перенести: {"type":"move","id":"id","start":"18:00","end":"18:40"}. Только сегодня, без пересечений, не меняй школу/экзамены/начатое, сохраняй длительность. cat homework,exam,rest,other.';
+ if(action)p+=' Обычная фраза о сегодняшнем событии может быть просьбой добавить его. Уточни неоднозначные часы. Добавить: {"type":"add","title":"Название задачи","cat":"homework","start":"16:00","end":"16:40"}; перенести: {"type":"move","id":"id","start":"18:00","end":"18:40"}. Только сегодня, без пересечений, не меняй школу/экзамены/начатое, сохраняй длительность. cat homework,exam,rest,other.';
  if(allowTool)p+=' Если нужны недостающие данные, вместо ответа верни {"need":"free"}; допустимые need: free (окна), task (совпадающая задача), today (план), stats (статистика), exams (экзамены). Запроси только один инструмент.';
  var follow=followControl(q,history);
  if(NP.appControl&&(controlIntent(q)||follow))p+=NP.appControl.prompt(follow?norm(history[history.length-2].text)+' '+q:q);
@@ -119,12 +142,14 @@ function parsed(s){return JSON.parse(s.trim().replace(/^\x60\x60\x60(?:json)?\s*
 async function respond(text,opts){
  opts=opts||{};var q=norm(text),answer=readOnly(q);
  if(answer!==null)return {answer:answer,source:'local'};
+ var work=workReply(q,opts.history||[]);if(work)return work;
+ if(NP.appControl&&/^(?:(?:у меня )?сегодня (?:нет школы|нет уроков|без школы|не иду в школу)|(?:убери|удали) школу(?: сегодня| на сегодня)?|(?:верни|восстанови) школу(?: сегодня| на сегодня)?)[.!]?$/.test(q)){try{return {answer:'Предлагаю изменить только сегодняшний план. Подтверди.',source:'local',proposal:NP.appControl.propose({type:'control',name:/верни|восстанови/.test(q)?'school_restore':'school_skip',args:{}})};}catch(e){return {answer:e.message,source:'local'};}}
  if(/(анализ|проанализируй|отчет|статистика)/.test(q)&&/недел|7 дней/.test(q))return {answer:await report(7),source:'local'};
  if(!NP.appControl&&/удали|отмени|отметь.*готов|завтра|на следующую неделю|скан|фото/.test(q))return {answer:'В этой версии могу менять только сегодняшние задачи: добавлять и переносить. Удаление, сканы и изменение других дней пока не подключены.',source:'local'};
  var base=snapshot();
  try{
   var names=selectTools(q),history=opts.history||[];
-  function ask(allowTool){return generate(buildPrompt(text,q,names,history,allowTool).replace(/<\|[^>]*\|>/g,''),opts).then(parsed);}
+  var calls=0;async function ask(allowTool,repair){calls++;var prompt=buildPrompt(text,q,names,history,allowTool).replace(/<\|[^>]*\|>/g,'');if(repair)prompt+='\nВерни строго JSON с непустой строкой answer и массивом actions, пустым при уточнении.';var result=await generate(prompt,opts);try{return parsed(result);}catch(e){return null;}}
   // Known intents use a single inference; unclear requests may request one extra tool.
   var raw=await ask(true);
   if(raw&&typeof raw.need==='string'){
@@ -133,12 +158,14 @@ async function respond(text,opts){
    if(snapshot()!==base)throw Error('Расписание изменилось');
    raw=await ask(false);
   }
+  function valid(v){return v&&typeof v.answer==='string'&&v.answer.trim()&&Array.isArray(v.actions);}
+  if(!valid(raw)&&calls<2)raw=await ask(false,true);
   var used=names.map(function(n){return TOOL_NAMES[n];});
-  if(!raw||typeof raw.answer!=='string'||!raw.answer.trim()||!Array.isArray(raw.actions))throw Error('Неверный формат');
+  if(!valid(raw))return {answer:'GigaChat не вернул корректный ответ даже после повтора. Расписание не изменено.',source:'cloud',dataUsed:used};
   if(snapshot()!==base)throw Error('Расписание изменилось');
   if(raw.actions.some(function(a){return a&&a.type==='control';})){if(!NP.appControl||!(controlIntent(q)||followControl(q,history))||raw.actions.length!==1)throw Error('Команда приложения не разрешена');return {answer:'Предлагаю выполнить команду. Проверь и подтверди.',source:'cloud',proposal:NP.appControl.propose(raw.actions[0]),dataUsed:used};}
   if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'cloud',dataUsed:used};
-  if(!/добав|перенес|перенос|сдвин|освободи|запланир|поставь|состав|распредел|распланир|оптимизир|планируй/.test(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
+  if(!scheduleIntent(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
   var p=propose(raw.actions);
   return {answer:raw.answer.slice(0,1200),source:'cloud',proposal:p,dataUsed:used};
  }catch(e){
