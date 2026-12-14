@@ -250,12 +250,12 @@
     if (school) chips += '<span class="pill warm">' + te('chip.leave', { time: fmt(school.start - state.settings.travel) }) + '</span>';
     if (shifted) chips += '<span class="pill warm">' + te('chip.shifted', { n: shifted }) + '</span>';
     /* во время обучения всегда показываем кольцо: подсказки рассказывают про него */
-    var view = state.settings.homeView === 'now' && !NP.tour.active() ? 'now' : 'ring';
+    var view = 'ring';
     function vbtn(v, icon) {
       return '<button type="button" class="vs' + (view === v ? ' on' : '') + '" data-act="setView" data-view="' + v + '" aria-pressed="' + (view === v) + '" aria-label="' + esc(t('view.' + v)) + '">' + I(icon) + '</button>';
     }
     return '<section class="hero glass" data-tour="ring"><div class="hero-top"><div style="min-width:0"><h1>' + greeting() + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div></div>' +
-      '<div class="view-switch" role="group" aria-label="' + esc(t('view.group')) + '">' + vbtn('ring', 'target') + vbtn('now', 'clock') + '</div></div>' +
+      '</div>' +
       (view === 'now' ? nowCard(tasks, now, done)
         : '<div class="ring" role="img" aria-label="' + esc(t('ring.aria', { done: done, total: tasks.length })) + '">' + dayRing(tasks, now) +
           '<div class="ring-num">' + done + '/' + tasks.length + '<small>' + te('ring.done') + '</small></div></div>') +
@@ -477,8 +477,7 @@
     if (late) chips += '<span class="chip late">' + te('chip.late') + '</span>';
     var imgs = tk.imgs || [];
     var cam = NP.img.supported && imgs.length < 3 ? '<button type="button" class="icon-btn" style="margin-top:-4px" data-act="addImg" data-ref="task" data-id="' + esc(tk.id) + '" aria-label="' + esc(t('img.add.aria')) + '">' + I('image') + '</button>' : '';
-    var right = '<span class="task-tools">' + cam + (isDone ? '<span class="done-mark">' + I('checkc') + '</span>'
-      : (tk.cat !== 'school' ? '<button type="button" class="icon-btn" style="margin:-4px -4px 0 0" data-act="del" data-id="' + esc(tk.id) + '" aria-label="' + esc(t('task.delete')) + '">' + I('trash') + '</button>' : '')) + '</span>';
+    var right = '<span class="task-tools">' + cam + (isDone ? '<span class="done-mark">' + I('checkc') + '</span>' : '') + '</span>';
     var actions;
     if (isDone) {
       actions = '<div class="actions"><button type="button" class="btn btn-link" data-act="undone" data-id="' + esc(tk.id) + '">' + te('task.undone') + '</button></div>';
@@ -502,6 +501,7 @@
     }
     if(tk.category) chips += '<span class="chip">'+esc(tk.category)+'</span>';
     if(!isDone) actions += '<button type="button" class="btn btn-ghost btn-block" data-tour="beta-stages" data-act="betaProgress" data-id="'+esc(tk.id)+'">'+esc(extra('Прогресс и этапы','Progress and stages','Progreso y etapas'))+' · '+Math.round(tk.progress||0)+'%</button>';
+    if(tk.cat!=='school') actions += '<button type="button" class="btn btn-ghost task-delete btn-block" data-act="confirmDelete" data-id="'+esc(tk.id)+'">'+I('trash')+esc(extra('Удалить задачу','Delete task','Eliminar tarea'))+'</button>';
     var thumbs = imgs.length ? '<div class="thumbs">' + imgs.map(function (i) {
       return '<button type="button" class="thumb" data-act="openImg" data-ref="task" data-id="' + esc(tk.id) + '" data-img="' + esc(i) + '" aria-label="' + esc(t('img.open')) + '"><img data-img-src="' + esc(i) + '" alt=""></button>';
     }).join('') + '</div>' : '';
@@ -526,7 +526,7 @@
     var f = state.fatigue;
     var s = state.settings, bed = bedtime();
 
-    var h = ''; if(page==='home') return heroBlock(tasks)+ydayBlock()+betaHomeLinks(); if(page==='ai') return aiCard()+betaInsightsCard(); if(page==='stats') h=weekBlock(); else if(!page) h=heroBlock(tasks)+ydayBlock()+weekBlock()+aiCard();
+    var h = ''; if(page==='plan')page='home'; if(page==='home')h=heroBlock(tasks); if(page==='ai') return aiCard()+betaInsightsCard(); if(page==='stats') h=weekBlock(); else if(!page) h=heroBlock(tasks)+ydayBlock()+weekBlock()+aiCard();
     if(page!=='stats'){
     if (late) {
       h += '<div class="banner">' + I('warn') + '<div>' + te('banner.late', { title: taskTitle(late), end: fmt(late.end), bed: fmt(bed) }) + '</div></div>';
@@ -540,7 +540,7 @@
     }
 
     h += examBlock();
-    if(page==='plan') return h+betaPlanLinks();
+    if(page==='home') return h+betaPlanLinks()+ydayBlock()+betaHomeLinks();
     }
 
     /* вечерний итог */
@@ -999,8 +999,8 @@
     fab.setAttribute('aria-label', t('fab.aria'));
     document.getElementById('who').setAttribute('aria-label', t('set.title'));
   }
-  function betaNav(){var items=[['home','clock',extra('Главная','Home','Inicio')],['plan','plan',extra('План','Plan','Plan')],['ai','spark','ИИ',''],['stats','target',extra('Статистика','Stats','Estadísticas')]];return '<nav class="beta-nav glass" data-tour="beta-nav" aria-label="'+esc(extra('Разделы','Sections','Secciones'))+'">'+items.map(function(x){return '<button type="button" data-act="betaPage" data-page="'+x[0]+'" aria-current="'+((ui.page||'home')===x[0]?'page':'false')+'">'+I(x[1])+'<span>'+esc(x[0]==='ai'?extra('ИИ','AI','IA'):x[2])+'</span></button>';}).join('')+'<button type="button" data-act="openSettings">'+I('palette')+'<span>'+esc(extra('Настройки','Settings','Ajustes'))+'</span></button></nav>';}
-  function betaHomeLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-primary btn-block" data-act="betaPage" data-page="plan">'+esc(extra('План на сегодня','Today’s plan','Plan de hoy'))+'</button><button class="btn btn-ghost btn-block" data-act="betaPage" data-page="ai">'+esc(extra('Спросить ИИ','Ask AI','Preguntar a IA'))+'</button><button class="btn btn-ghost btn-block" data-act="openCalendar">'+esc(extra('Напоминания и календарь','Reminders and calendar','Recordatorios y calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="betaOverview">'+esc(extra('Полный обзор дня','Full day overview','Vista completa del día'))+'</button></div>';}
+  function betaNav(){var items=[['home','clock',extra('Главная','Home','Inicio')],['ai','spark','ИИ',''],['stats','target',extra('Статистика','Stats','Estadísticas')]];return '<nav class="beta-nav glass" data-tour="beta-nav" aria-label="'+esc(extra('Разделы','Sections','Secciones'))+'">'+items.map(function(x){return '<button type="button" data-act="betaPage" data-page="'+x[0]+'" aria-current="'+(((ui.page==='plan'?'home':ui.page)||'home')===x[0]?'page':'false')+'">'+I(x[1])+'<span>'+esc(x[0]==='ai'?extra('ИИ','AI','IA'):x[2])+'</span></button>';}).join('')+'<button type="button" data-act="openSettings">'+I('palette')+'<span>'+esc(extra('Настройки','Settings','Ajustes'))+'</span></button></nav>';}
+  function betaHomeLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="betaPage" data-page="ai">'+esc(extra('Спросить ИИ','Ask AI','Preguntar a IA'))+'</button><button class="btn btn-ghost btn-block" data-act="openCalendar">'+esc(extra('Напоминания и календарь','Reminders and calendar','Recordatorios y calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="betaOverview">'+esc(extra('Полный обзор дня','Full day overview','Vista completa del día'))+'</button></div>';}
   function betaPlanLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost btn-block" data-act="openRoutine">'+esc(extra('Календарь','Calendar','Calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="openTimetable">'+esc(extra('Расписание занятий','Class timetable','Horario de clases'))+'</button></div>';}
   function renderMain() {
     var reg = !state.profile;
@@ -1261,7 +1261,7 @@
     betaProgress:function(d){ui.sheet={type:'betaProgress',id:d.id};renderSheet();},
     betaProgressSave:function(){var tk=findTask(ui.sheet.id);if(!tk)return;NP.takeSnapshot();var v=Number(document.getElementById('beta-percent').value);if(!Number.isFinite(v))return;(tk.stages||[]).forEach(function(z,i){var c=document.querySelector('[data-beta-stage="'+i+'"]');if(c)z.done=c.checked;});var total=(tk.stages||[]).reduce(function(a,z){return a+z.minutes;},0);tk.progress=total?Math.round(100*tk.stages.reduce(function(a,z){return a+(z.done?z.minutes:0);},0)/total):Math.max(0,Math.min(100,v));tk.pauseReason=document.getElementById('beta-reason').value.trim();if(tk.progress===100){tk.status='done';tk.actualEnd=Date.now();}ui.sheet=null;save();render();},
     betaFold:function(d,el){var group=el.parentElement;var open=group.classList.toggle('beta-open');el.setAttribute('aria-expanded',String(open));},
-    betaPage:function(d){if(['home','plan','ai','stats'].indexOf(d.page)<0)return;ui.page=d.page;ui.fullOverview=false;ui.sheet=null;render();window.scrollTo(0,0);},
+    betaPage:function(d){if(['home','plan','ai','stats'].indexOf(d.page)<0)return;ui.page=d.page==='plan'?'home':d.page;ui.fullOverview=false;ui.sheet=null;render();window.scrollTo(0,0);},
     betaOverview:function(){ui.fullOverview=true;render();window.scrollTo(0,0);},
     openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
     closeSheet: function () { ui.sheet = null; render(); },
@@ -1328,8 +1328,10 @@
 
     undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.progress=0;(tk.stages||[]).forEach(function(z){z.done=false;});tk.actualEnd=null;} }, null); },
     undo: undo,
+    confirmDelete:function(d){var tk=findTask(d.id);if(!tk||tk.cat==='school')return;if(window.confirm(extra('Удалить задачу «','Delete task “','¿Eliminar tarea «')+taskTitle(tk)+extra('»?','”?','»?')))A.del(d);},
     del: function (d) {
       var title = '';
+      if(focus.id===d.id)closeFocus();if(examSession&&examSession.id===d.id)examSession=null;
       mutate(function () { var tk = findTask(d.id); title = tk ? taskTitle(tk) : ''; state.tasks = state.tasks.filter(function (x) { return x.id !== d.id; }); }, null);
       toast(t('toast.deleted', { title: title }), true);
     },

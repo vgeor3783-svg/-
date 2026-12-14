@@ -22,6 +22,8 @@ jobs:
         run: |
           node --check js/ai-provider.js
           node --check js/ui.js
+          node --check js/tour.js
+          node tests/unified-home.test.cjs
           node --check js/core.js
           node --check js/app-control.js
           node tests/app-control.test.cjs
@@ -44,5 +46,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="gigachat-3.2.1-control-$GITHUB_RUN_NUMBER"
-          gh release create "$TAG" Neopozdai-GigaChat-Control.apk Neopozdai-GigaChat-Control.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай GigaChat 3.2.1 — управление приложением" --notes "Закрытый тест 18+. Ввод личного ключа AI Studio на устройстве. Реальное соединение проверяется на телефоне. Без Cloudflare и Firebase." --prerelease
+          TAG="gigachat-3.2.3-home-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" Neopozdai-GigaChat-Control.apk Neopozdai-GigaChat-Control.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай GigaChat 3.2.3 — единая главная" --notes "Закрытый тест 18+. Ввод личного ключа AI Studio на устройстве. Реальное соединение проверяется на телефоне. Без Cloudflare и Firebase." --prerelease

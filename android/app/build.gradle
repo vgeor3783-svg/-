@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
  namespace 'ru.neopozdai.test'
  compileSdk 35
- defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode 2; versionName '3.2.1-gigachat-control' }
+ defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode 3; versionName '3.2.3-unified-home' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
