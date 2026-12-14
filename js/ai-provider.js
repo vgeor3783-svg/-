@@ -146,7 +146,7 @@ async function respond(text,opts){
  if(NP.appControl&&/^(?:(?:у меня )?сегодня (?:нет школы|нет уроков|без школы|не иду в школу)|(?:убери|удали) школу(?: сегодня| на сегодня)?|(?:верни|восстанови) школу(?: сегодня| на сегодня)?)[.!]?$/.test(q)){try{return {answer:'Предлагаю изменить только сегодняшний план. Подтверди.',source:'local',proposal:NP.appControl.propose({type:'control',name:/верни|восстанови/.test(q)?'school_restore':'school_skip',args:{}})};}catch(e){return {answer:e.message,source:'local'};}}
  if(/(анализ|проанализируй|отчет|статистика)/.test(q)&&/недел|7 дней/.test(q))return {answer:await report(7),source:'local'};
  if(!NP.appControl&&/удали|отмени|отметь.*готов|завтра|на следующую неделю|скан|фото/.test(q))return {answer:'В этой версии могу менять только сегодняшние задачи: добавлять и переносить. Удаление, сканы и изменение других дней пока не подключены.',source:'local'};
- var base=snapshot();
+ var base=snapshot(),controlBase=NP.appControl&&NP.appControl.revision?NP.appControl.revision():null;
  try{
   var names=selectTools(q),history=opts.history||[];
   var calls=0;async function ask(allowTool,repair){calls++;var prompt=buildPrompt(text,q,names,history,allowTool).replace(/<\|[^>]*\|>/g,'');if(repair)prompt+='\nВерни строго JSON с непустой строкой answer и массивом actions, пустым при уточнении.';var result=await generate(prompt,opts);try{return parsed(result);}catch(e){return null;}}
@@ -163,7 +163,7 @@ async function respond(text,opts){
   var used=names.map(function(n){return TOOL_NAMES[n];});
   if(!valid(raw))return {answer:'GigaChat не вернул корректный ответ даже после повтора. Расписание не изменено.',source:'cloud',dataUsed:used};
   if(snapshot()!==base)throw Error('Расписание изменилось');
-  if(raw.actions.some(function(a){return a&&a.type==='control';})){if(!NP.appControl||!(controlIntent(q)||followControl(q,history))||raw.actions.length!==1)throw Error('Команда приложения не разрешена');return {answer:'Предлагаю выполнить команду. Проверь и подтверди.',source:'cloud',proposal:NP.appControl.propose(raw.actions[0]),dataUsed:used};}
+  if(raw.actions.some(function(a){return a&&a.type==='control';})){if(controlBase!==null&&controlBase!==NP.appControl.revision())throw Error('Настройки или пресеты изменились. Повтори запрос.');if(!NP.appControl||!(controlIntent(q)||followControl(q,history))||raw.actions.length!==1)throw Error('Команда приложения не разрешена');return {answer:'Предлагаю выполнить команду. Проверь и подтверди.',source:'cloud',proposal:NP.appControl.propose(raw.actions[0]),dataUsed:used};}
   if(!raw.actions.length)return {answer:raw.answer.slice(0,1200),source:'cloud',dataUsed:used};
   if(!scheduleIntent(q))return {answer:'Модель предложила изменение без явной команды. Расписание оставлено без изменений.',source:'local'};
   var p=propose(raw.actions);
