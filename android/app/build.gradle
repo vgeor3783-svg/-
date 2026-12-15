@@ -1,0 +1,7 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'ru.neopozdai.test'
+ compileSdk 35
+ defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode 4; versionName '3.3-gigachat-agent' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

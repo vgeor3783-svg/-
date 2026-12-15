@@ -1,4 +1,4 @@
-﻿# системные файлы
+# системные файлы
 Thumbs.db
 .DS_Store
 desktop.ini
@@ -10,3 +10,17 @@ desktop.ini
 # секреты: ключи никогда не коммитим
 .env
 *.key
+
+# Build outputs, downloaded models and local secrets
+*.apk
+*.aab
+*.gguf
+*.litertlm
+*.tflite
+*.safetensors
+*.jks
+*.keystore
+.env.*
+!.env.example
+local.properties
+node_modules/

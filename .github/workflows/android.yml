@@ -1,0 +1,52 @@
+name: Android — test and build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Check planner
+        run: |
+          node --check js/ai-provider.js
+          node --check js/ui.js
+          node --check js/tour.js
+          node tests/unified-home.test.cjs
+          node --check js/core.js
+          node tests/school-skip.test.cjs
+          node --check js/app-control.js
+          node tests/app-control.test.cjs
+          node tests/cloud-chat.test.cjs
+      - name: Install SDK
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build standalone APK
+        run: |
+          bash android/prepare.sh
+          gradle -p android --no-daemon assembleDebug
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          unzip -tq "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
+          cp "$APK" Neopozdai-GigaChat-Control.apk
+          sha256sum Neopozdai-GigaChat-Control.apk > Neopozdai-GigaChat-Control.apk.sha256
+      - name: Publish direct APK (manual)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="gigachat-3.3-main-$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" Neopozdai-GigaChat-Control.apk Neopozdai-GigaChat-Control.apk.sha256 --target "$GITHUB_SHA" --title "НеОпоздай GigaChat 3.3 — агент и свободный день" --notes "Закрытый тест 18+. Ввод личного ключа AI Studio на устройстве. Реальное соединение проверяется на телефоне. Без Cloudflare и Firebase." --prerelease

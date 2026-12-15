@@ -1,0 +1,6 @@
+/.gradle/
+/vendor/
+/app/build/
+/app/.cxx/
+/app/src/main/assets/
+/local.properties
