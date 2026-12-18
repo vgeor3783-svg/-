@@ -9,3 +9,7 @@
 - [Паспорт проекта A4](https://drive.google.com/file/d/19oysQRbyYdcLIjv1Tqx12jf8dFkMI8Cy/view)
 
 Файлы хранятся на Google Диске; доступ зависит от разрешений аккаунта. HTML необходимо скачать и открыть в браузере.
+
+## Android — последняя опубликованная тестовая сборка
+
+[Скачать APK 3.3 Agent №13](https://github.com/vgeor3783-svg/-/releases/download/gigachat-3.3-agent-13/Neopozdai-GigaChat-Control.apk) · [Релиз](https://github.com/vgeor3783-svg/-/releases/tag/gigachat-3.3-agent-13), 16.12.2026. Закрытый репозиторий: необходим доступ. APK не скопирован на Drive; добавлена ссылка. Облачный ИИ — личный тест 18+.
