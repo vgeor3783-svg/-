@@ -153,6 +153,7 @@
     return late.length ? late[late.length - 1] : null;
   }
 
+  function guestProfile(){return {guest:true,name:'Гость',nick:'guest',age:0};}
   function freshState() {
     return {
       date: dayKey(new Date()),
@@ -162,7 +163,7 @@
       exams: [],
       fatigue: null,
       savedAt: 0,
-      profile: null,
+      profile: guestProfile(),
       tomorrow: { buffer: false, removed: [] },
       history: [], presets: [], presetWeek: {}, routineRanges: [], streakRecord: 0, mascotChoice: 'classic',
       guideSeen: false,
@@ -352,7 +353,8 @@
         bg: validImgId(s.settings.bg) ? s.settings.bg : null,
         avatar: validImgId(s.settings.avatar) ? s.settings.avatar : null
       };
-      if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
+      if(s.profile&&s.profile.guest===true) base.profile=guestProfile();
+      else if (s.profile && s.profile.name && s.profile.nick) base.profile = { name: String(s.profile.name).slice(0, 30), nick: String(s.profile.nick).slice(0, 20), age: clamp(s.profile.age, 5, 99, 15) };
       if (base.settings.schoolEnd <= base.settings.schoolStart) { base.settings.schoolStart = TEMPLATE[0].start; base.settings.schoolEnd = TEMPLATE[0].end; }
     }
     return base;

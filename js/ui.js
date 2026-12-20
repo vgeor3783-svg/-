@@ -173,7 +173,7 @@
   function greeting() {
     var h = new Date().getHours();
     var key = h < 5 ? 'hi.night' : h < 12 ? 'hi.morning' : h < 18 ? 'hi.day' : 'hi.evening';
-    return te(key, { name: state.profile.name });
+    return state.profile.guest?esc(extra('Твой день','Your day','Tu día')):te(key, { name: state.profile.name });
   }
 
   /* кольцо дня: полный круг = от подъёма до отбоя; каждая задача — своя дуга (длина по времени, цвет по типу) */
@@ -254,12 +254,14 @@
     function vbtn(v, icon) {
       return '<button type="button" class="vs' + (view === v ? ' on' : '') + '" data-act="setView" data-view="' + v + '" aria-pressed="' + (view === v) + '" aria-label="' + esc(t('view.' + v)) + '">' + I(icon) + '</button>';
     }
-    return '<section class="hero glass" data-tour="ring"><div class="hero-top"><div style="min-width:0"><h1>' + greeting() + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div></div>' +
+    return '<section class="hero glass studio-hero" data-tour="ring"><div class="hero-top"><div style="min-width:0"><h1>' + greeting() + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div></div>' +
       '</div>' +
+      '<div class="studio-bento">'+
       (view === 'now' ? nowCard(tasks, now, done)
         : '<div class="ring" role="img" aria-label="' + esc(t('ring.aria', { done: done, total: tasks.length })) + '">' + dayRing(tasks, now) +
           '<div class="ring-num">' + done + '/' + tasks.length + '<small>' + te('ring.done') + '</small></div></div>') +
-      '<div class="hero-chips">' + chips + '</div></section>';
+      '<div class="studio-metrics"><div class="studio-metric"><small>'+esc(extra('Сейчас','Now','Ahora'))+'</small><b>'+fmt(now)+'</b></div><div class="studio-metric"><small>'+esc(extra('Отбой','Bedtime','Dormir'))+'</small><b>'+fmt(bedtime())+'</b></div><div class="studio-metric"><small>'+esc(extra('Осталось задач','Tasks left','Pendientes'))+'</small><b>'+(tasks.length-done)+'</b></div></div></div>'+ 
+      '<div class="hero-chips">' + chips + '</div></section><div class="studio-actions"><button class="studio-action" data-act="openAdd">'+I('plus')+'<b>'+esc(extra('Задача','Task','Tarea'))+'</b></button><button class="studio-action" data-act="openPresets">'+I('plan')+'<b>'+esc(extra('Пресеты','Presets','Plantillas'))+'</b></button><button class="studio-action studio-ai" data-act="betaPage" data-page="ai">'+I('spark')+'<b>'+esc(extra('Спросить ИИ','Ask AI','Preguntar'))+'</b></button></div>';
   }
 
   function weekBlock() {
@@ -456,7 +458,7 @@
       (changes.length?'<div class="qchat-changes"><b>Предлагаемые изменения</b>'+changes.map(function(c){return '<div class="qchat-change"><span>'+esc(c.title)+'</span><small>'+(c.detail?esc(c.detail):esc(c.before?fmt(c.before.start)+'–'+fmt(c.before.end)+' → ':'Добавить · ')+fmt(c.start)+'–'+fmt(c.end))+'</small></div>';}).join('')+
       (x.status?'<small>'+esc(x.status)+'</small>':'<button type="button" class="btn btn-primary btn-block" data-act="qChatApply" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>Применить изменения</button><button type="button" class="btn btn-ghost btn-block" data-act="qChatDismiss" data-i="'+i+'">Отклонить</button>')+'</div>':'')+'</article>';
     }).join('');
-    return '<section class="composer glass qchat" data-tour="ai"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>НеОпоздай AI · GigaChat</h2><p class="lead">'+(NP.aiProvider.available()?'Облачный ИИ включён':NP.aiProvider.configured()?'Облачный ИИ выключен':'Ключ GigaChat не подключён')+'</p></div></div>'+
+    return '<section class="composer glass qchat" data-tour="ai"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>НеОпоздай AI</h2><span class="studio-provider">GIGACHAT / CLOUD.RU</span><p class="lead">'+(NP.aiProvider.available()?'Облачный ИИ включён':NP.aiProvider.configured()?'Облачный ИИ выключен':'Ключ GigaChat не подключён')+'</p></div></div>'+
       '<p class="fine">Облачный ИИ передаёт запрос и нужные части расписания в Cloud.ru Foundation Models. Закрытая бета 18+. Не вводите личные данные.</p><button class="btn btn-primary btn-block" data-act="toggleExternal" '+(ai.busy?'disabled':'')+'>'+(NP.aiProvider.consent()?'Отключить облачный ИИ':NP.aiProvider.configured()?'Подключить облачный ИИ':'Настроить GigaChat')+'</button>'+
       '<div class="qchat-tools"><button type="button" class="btn btn-ghost" data-act="aiDiagnostic" '+(ai.busy?'disabled':'')+'>Тест ИИ</button><button type="button" class="btn btn-ghost" data-act="aiClearChat" '+(ai.busy?'disabled':'')+'>Очистить чат</button></div>'+
       '<div class="qchat-log" id="qchat-log" role="log" aria-live="polite">'+(msg||'<p class="fine">Привет! Найду свободное время, проанализирую неделю, добавлю или перенесу задачи.</p>')+
@@ -673,12 +675,12 @@
     var travelOpts = [5, 10, 15, 20, 25, 30, 40, 50, 60].map(function (v) { return '<option value="' + v + '"' + (v === s.travel ? ' selected' : '') + '>' + esc(t('unit.min', { n: v })) + '</option>'; }).join('');
     var d = ui.exportDays;
     var rs = R.status();
-    var h = '<h2>' + te('set.title') + '</h2>' +
+    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.1 · CLOUD.RU</p>' +
       '<div class="me" style="margin-top:10px">' +
       (NP.img.supported ? '<button type="button" class="avatar-btn" data-act="addImg" data-ref="avatar" aria-label="' + esc(t('avatar.change')) + '">' + avatarHtml(true) + '<span class="avatar-cam">' + I('image') + '</span></button>' : avatarHtml(true)) +
-      '<div style="min-width:0;flex:1"><b>' + esc(pr.name) + '</b><small>@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) }) + '</small>' +
+      '<div style="min-width:0;flex:1"><b>' + esc(pr.guest?extra('Локальный режим','Local mode','Modo local'):pr.name) + '</b><small>'+(pr.guest?esc(extra('Без регистрации · данные на устройстве','No registration · on-device data','Sin registro · datos locales')):'@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) })) + '</small>' +
       (s.avatar ? '<button type="button" class="btn btn-link" style="padding:0;min-height:28px" data-act="clearAvatar">' + te('avatar.clear') + '</button>' : '') + '</div>' +
-      '<button type="button" class="btn btn-ghost" data-act="openProfile">' + te('btn.edit') + '</button></div>';
+      (pr.guest?'':'<button type="button" class="btn btn-ghost" data-act="openProfile">' + te('btn.edit') + '</button>')+'</div>';
 
     /* внешний вид: язык и цвет */
     h += '<div class="set-group"><div class="set-title">' + te('set.look') + '</div><div class="set-card">' +
@@ -936,6 +938,8 @@
         }).join('') + '</div>' +
         (warn ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>' + te('confirm.warn', { title: taskTitle(warn), end: fmt(warn.end), bed: fmt(bedtime()) }) + '</div></div>' : '') +
         '<button type="button" class="btn btn-primary btn-block" data-act="confirmShift" data-id="' + esc(tk.id) + '" data-m="' + sh.m + '" style="margin-bottom:8px">' + te('confirm.yes') + '</button>' + closeBtn();
+    } else if(sh.type==='guestAdult'){
+      body='<h2>Облачный ИИ · 18+</h2><p class="sub">Планировщик доступен без регистрации. Для подключения Cloud.ru действует ограничение закрытой беты: только совершеннолетние. Возраст не отправляется в облако.</p><label class="row"><input type="checkbox" id="guest-adult-check"><span>Подтверждаю, что мне исполнилось 18 лет</span></label><button class="btn btn-primary btn-block" data-act="guestAdultConfirm">Продолжить</button>'+closeBtn();
     } else if(sh.type==='cloudConsent'){
       body='<h2>Подключение облачного ИИ</h2><p>Закрытая тестовая версия 18+. Текст запроса, выбранные задачи и сводная статистика передаются в Cloud.ru Foundation Models. Не отправляйте имена, адреса, контакты, пароли и фото. Изменения расписания подтверждаются отдельно. Отключить ИИ можно в любой момент.</p><button class="btn btn-primary btn-block" data-act="cloudConsentAccept">Согласен, подключить</button><button class="btn btn-block" data-act="gigaSettings">Изменить или удалить ключ</button>'+closeBtn();
     } else if(sh.type==='betaGuide'){
@@ -993,7 +997,7 @@
   }
   /* тексты, которые лежат прямо в HTML-странице, а не рисуются скриптом */
   function applyStatic() {
-    document.getElementById('brand-tag').textContent = t('app.tag');
+    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.1';
     var fab = document.getElementById('fab');
     fab.innerHTML = I('plus') + te('fab');
     fab.setAttribute('aria-label', t('fab.aria'));
@@ -1003,7 +1007,8 @@
   function betaHomeLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="betaPage" data-page="ai">'+esc(extra('Спросить ИИ','Ask AI','Preguntar a IA'))+'</button><button class="btn btn-ghost btn-block" data-act="openCalendar">'+esc(extra('Напоминания и календарь','Reminders and calendar','Recordatorios y calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="betaOverview">'+esc(extra('Полный обзор дня','Full day overview','Vista completa del día'))+'</button></div>';}
   function betaPlanLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost btn-block" data-act="openRoutine">'+esc(extra('Календарь','Calendar','Calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="openTimetable">'+esc(extra('Расписание занятий','Class timetable','Horario de clases'))+'</button></div>';}
   function renderMain() {
-    var reg = !state.profile;
+    if(!state.profile){state.profile={guest:true,name:'Гость',nick:'guest',age:0};save();}
+    var reg = false;
     var who = document.getElementById('who');
     var main = document.getElementById('main');
     NP.i18n.setLang(state.settings.lang);
@@ -1019,7 +1024,7 @@
     if (reg) who.hidden = true;
     else {
       who.hidden = false;
-      who.innerHTML = avatarHtml(false) + '<span>@' + esc(state.profile.nick) + '</span>';
+      who.innerHTML = state.profile.guest?I('palette')+'<span>'+esc(extra('Локально','Local','Local'))+'</span>':avatarHtml(false) + '<span>@' + esc(state.profile.nick) + '</span>';
     }
     main.className = ui.enter ? 'enter' : '';
     if(!legalAccepted){who.hidden=true;document.getElementById('fab').hidden=true;main.innerHTML=legalPanel();return;}
@@ -1228,8 +1233,9 @@
   var A = {
     acceptLegal:function(){if(!document.getElementById('legal-accept').checked||!document.getElementById('privacy-read').checked){document.getElementById('legal-error').textContent=extra('Отметь оба пункта','Check both boxes','Marca ambas casillas');return;}legalAccepted=true;writeFlag(legalKey,true);render();},
     openLegal:function(){ui.sheet={type:'legal'};render();},
-    toggleExternal:function(){if(!NP.aiProvider.eligible()){toast('Закрытая бета только 18+',false);return;}if(!NP.aiProvider.configured()){if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();else toast('Настройка доступна в Android APK',false);return;}if(NP.aiProvider.consent()){NP.aiProvider.setConsent(false);betaChat=[];ai.draft='';render();return;}ui.sheet={type:'cloudConsent'};render();},
-    gigaSettings:function(){if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();},
+    toggleExternal:function(){if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(!NP.aiProvider.configured()){if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();else toast('Настройка доступна в Android APK',false);return;}if(NP.aiProvider.consent()){NP.aiProvider.setConsent(false);betaChat=[];ai.draft='';render();return;}ui.sheet={type:'cloudConsent'};render();},
+    gigaSettings:function(){if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();},
+    guestAdultConfirm:function(){var ck=document.getElementById('guest-adult-check');if(!ck||!ck.checked)return;NP.aiProvider.confirmGuestAdult();ui.sheet=null;render();A.toggleExternal();},
     cloudConsentAccept:function(){if(!NP.aiProvider.eligible()){toast(extra('Закрытая бета только 18+','Adult-only closed beta','Beta solo adultos'),false);return;}if(!NP.aiProvider.configured()){toast('Ключ GigaChat не подключён',false);return;}NP.aiProvider.setConsent(true);ui.sheet=null;render();},
     applyPhoto:function(){if(!photoPreview)return;photoPreview.forEach(function(d){state.timetable.days[d.day]={on:true,start:d.start,end:d.end,subjects:d.subjects};});state.timetable.on=true;photoPreview=null;NP.refreshToday();save();ui.sheet={type:'timetable'};render();},
     extraExam:function(d){if(examSession&&examSession.id!==d.id&&examRemaining()>0){toast(extra('Сначала заверши текущий экзамен','Finish the current exam first','Termina el examen actual'),false);return;}if(examSession&&examSession.id!==d.id)examSession=null;ui.sheet={type:'extraExam',id:d.id};render();examDraw();},
@@ -1431,7 +1437,7 @@
       render();
       toast(t('toast.pro'), false);
     },
-    openProfile: function () { ui.sheet = { type: 'profile' }; render(); },
+    openProfile: function () { if(state.profile.guest){A.openSettings();return;}ui.sheet = { type: 'profile' }; render(); },
     saveProfile: function () {
       var r = readProfile(), err = document.getElementById('form-err');
       if (r.err) { FX.play('warn'); err.textContent = r.err; return; }
@@ -1439,7 +1445,7 @@
     },
     openLogout: function () { ui.sheet = { type: 'logout' }; render(); },
     doLogout: function () {
-      NP.aiProvider.setConsent(false);if(ai.ctl)ai.ctl.abort();ai.ctl=null;ai.busy=false;betaChat=[];ai.draft='';examSession=null;photoPreview=null;
+      NP.aiProvider.clearGuestAdult();if(ai.ctl)ai.ctl.abort();ai.ctl=null;ai.busy=false;betaChat=[];ai.draft='';examSession=null;photoPreview=null;
       var lang = state.settings.lang, hue = state.settings.hue, theme = state.settings.theme;
       NP.resetState(); ui = newUi();
       /* язык и цвет остаются: это не данные профиля */
@@ -1549,6 +1555,7 @@
     },
     doImport: function () {
       if (!ui.importData) return;
+      NP.aiProvider.clearGuestAdult();
       NP.applyImport(ui.importData.data);
       ui.importData = null; ui.sheet = null; ui.enter = true;
       render(); window.scrollTo(0, 0);

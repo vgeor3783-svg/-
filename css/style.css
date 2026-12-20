@@ -577,3 +577,50 @@ body {font-size:15px;letter-spacing:-.012em;}
 .qchat-assistant {background:var(--glass);}
 @media (prefers-color-scheme:dark) {:root:not([data-theme]) {--orb2:hsl(calc(var(--h) + 18) 65% 24%);--orb3:hsl(calc(var(--h) - 15) 55% 22%);}}
 @media (prefers-reduced-motion:reduce) {*,*::before,*::after {animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}}
+
+/* DAY STUDIO 4.1 — layout redesign, not just theme tuning. */
+:root:not([data-theme]) {--bg:#edf1f8;--glass:rgba(255,255,255,.72);--glass-strong:rgba(255,255,255,.94);--ink:#11182a;--muted:#58667a;--line:#233a6519;--glass-edge:#ffffffce;--glass-shadow:0 12px 32px #1c36541a;}
+body {padding-inline:14px;}
+.app {max-width:620px;padding-top:18px;padding-bottom:150px;}
+.topbar {position:relative;top:0;padding:4px 0 12px;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.brand-mark {width:44px;height:44px;border-radius:15px;box-shadow:0 6px 16px var(--accent-glow);}
+.brand-name {font-size:23px;font-weight:800;letter-spacing:-.06em;}
+.brand-tag,.studio-build,.studio-provider {font-size:10px;font-weight:750;letter-spacing:.13em;color:var(--muted);}
+.who {padding:8px 11px;gap:6px;border-radius:18px;min-height:44px;}
+.studio-hero {background:radial-gradient(ellipse at 10% 0%,#4a76c56e,transparent 58%),linear-gradient(145deg,#172e58,#101a31 75%);border:1px solid #ffffff3d;color:#f5f8ff;--ink:#f5f8ff;--muted:#c5d2e8;--accent-soft:#ffffff20;--glass-strong:#273c61;--line:#ffffff26;--c-school:#96bfff;--c-homework:#d1b3ff;--c-rest:#70e1c4;--c-exam:#ffac9f;--c-other:#c9d6ec;border-radius:32px;padding:20px;gap:15px;margin-top:8px;box-shadow:0 18px 38px #091a4033,inset 0 1px 0 #ffffff35;}
+.studio-hero h1 {font-size:32px;letter-spacing:-.055em;font-weight:800;}
+.studio-hero .date {font-size:13px;color:#c5d2e8;}
+.studio-bento {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.82fr);align-items:center;gap:12px;}
+.studio-hero .ring {width:100%;max-width:250px;}
+.studio-hero .ring-num {font-size:clamp(28px,9vw,54px);color:#fff;}
+.studio-hero .ring-num small {font-size:11px;color:#d0ddf3;}
+.studio-metrics {display:grid;gap:7px;min-width:0;}
+.studio-metric {padding:9px 10px;border:1px solid #ffffff20;background:#ffffff0b;border-radius:15px;min-width:0;}
+.studio-metric small {display:block;font-size:10px;color:#c6d3e9;white-space:normal;}
+.studio-metric b {display:block;font-size:clamp(18px,5.2vw,26px);font-weight:750;letter-spacing:-.045em;font-variant-numeric:tabular-nums;}
+.studio-hero .pill {background:#ffffff12;color:#e5eeff;border:1px solid #ffffff22;}
+.studio-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 18px;}
+.studio-action {min-height:84px;border-radius:22px;border:1px solid var(--glass-edge);background:var(--glass);color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:13px 10px;box-shadow:var(--glass-shadow);text-align:left;font-size:12px;gap:7px;overflow-wrap:anywhere;backdrop-filter:blur(16px);}
+.studio-action .ic {color:var(--accent);width:23px;height:23px;}
+.studio-action.studio-ai {background:linear-gradient(145deg,#426fec,#1d40a5);color:white;border-color:#ffffff30;}
+.studio-action.studio-ai .ic {color:white;}
+.section-title {font-size:19px;text-transform:none;letter-spacing:-.035em;color:var(--ink);margin:24px 2px 12px;font-weight:780;}
+.day {gap:12px;}
+.task {padding:17px;border-radius:24px;border-left:4px solid var(--cc,var(--accent));}
+.task-title {font-size:17px;}
+.task .actions .btn {min-height:39px;font-size:12px;padding:0 12px;}
+body.beta-navigation .beta-nav {position:fixed;left:50%;right:auto;transform:translateX(-50%);width:min(calc(100% - 24px),596px);margin:0;bottom:calc(10px + var(--player-h,0px) + var(--focus-h,0px) + env(safe-area-inset-bottom,0px));z-index:24;box-shadow:0 12px 38px #12264730,inset 0 1px 0 #ffffff45;padding:7px;border-radius:29px;background:var(--glass-strong);}
+.beta-nav button {min-height:55px;border-radius:22px;}
+.beta-nav button[aria-current="page"] {background:var(--accent-soft);color:var(--accent);}
+body.beta-navigation .fab {bottom:calc(89px + var(--player-h,0px) + var(--focus-h,0px) + env(safe-area-inset-bottom,0px));}
+.qchat {border-radius:29px;padding:18px;margin-top:8px;}
+.qchat .composer-head {padding-bottom:14px;border-bottom:1px solid var(--line);align-items:flex-start;}
+.qchat h2 {font-size:26px;letter-spacing:-.055em;}
+.qchat .spark {width:48px;height:48px;border-radius:18px;}
+.qchat .qchat-log {min-height:240px;padding:16px 0;max-height:54vh;}
+.qchat .qchat-user {background:var(--accent);color:var(--on-accent);border-color:transparent;border-bottom-right-radius:6px;}
+.qchat .qchat-assistant {background:var(--glass-strong);border-bottom-left-radius:6px;}
+.qchat .bubble {border-radius:27px;padding:8px 8px 8px 15px;box-shadow:var(--glass-shadow);}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--bg:#080e1a;--glass:#172338cf;--glass-strong:#19253a;--ink:#f1f5ff;--muted:#a9b9d1;--line:#ffffff19;--glass-edge:#ffffff21;--glass-shadow:0 12px 32px #0005;}}
+:root[data-theme] .studio-hero {background:linear-gradient(145deg,var(--t-card),var(--t-bg));}
+@media(max-width:350px){.studio-hero{padding:15px}.studio-bento{gap:7px}.studio-metric{padding:7px}.studio-action{padding:10px 8px}.brand-name{font-size:20px}}

@@ -1,7 +1,10 @@
 (function(w){
 'use strict';
 var NP=w.NP,pending=null,serial=0,consentKey='np-cloudru-consent-v2',issued=new WeakMap();
-function eligible(){return !!(NP.state.profile&&NP.state.profile.age>=18);}
+var guestAgeKey='np-guest-adult-attestation-v1';
+function eligible(){var p=NP.state.profile;if(!p)return false;if(!p.guest)return p.age>=18;try{return w.localStorage.getItem(guestAgeKey)==='adult-confirmed';}catch(e){return false;}}
+function confirmGuestAdult(){if(!NP.state.profile||NP.state.profile.guest!==true)throw Error('Только гостевой режим');w.localStorage.setItem(guestAgeKey,'adult-confirmed');}
+function clearGuestAdult(){w.localStorage.removeItem(guestAgeKey);setConsent(false);}
 function consent(){try{return eligible()&&w.localStorage.getItem(consentKey)==='yes';}catch(e){return false;}}
 function setConsent(value){if(value&&!eligible())throw Error('Закрытая бета 18+');if(value)w.localStorage.setItem(consentKey,'yes');else{w.localStorage.removeItem(consentKey);cancel();}}
 function configured(){try{return !!(w.NPCloud&&w.NPCloud.ready());}catch(e){return false;}}
@@ -178,5 +181,5 @@ async function respond(text,opts){
   return {answer:'Не удалось найти проверяемое решение: '+String(e.message||e).slice(0,180)+'. Расписание не изменено.',source:'local'};
  }
 }
-NP.aiProvider={available:available,selectTools:selectTools,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Облачный ИИ работает","actions":[]}',o)).slice(0,500);},consent:consent,eligible:eligible,setConsent:setConsent,configured:configured,model:{id:'Cloud.ru Foundation Models'},cloudEnabled:true};
+NP.aiProvider={available:available,selectTools:selectTools,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Облачный ИИ работает","actions":[]}',o)).slice(0,500);},consent:consent,eligible:eligible,confirmGuestAdult:confirmGuestAdult,clearGuestAdult:clearGuestAdult,setConsent:setConsent,configured:configured,model:{id:'Cloud.ru Foundation Models'},cloudEnabled:true};
 })(window);
