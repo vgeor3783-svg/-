@@ -17,4 +17,16 @@ jobs:
       - name: Scan Git history (redacted)
         run: |
           docker pull ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          docker run --rm --network none -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --config /repo/.gitleaks.toml --log-opts="--all" --redact=100 --no-banner
+          scan_dir="$(mktemp -d)"
+          chmod 777 "$scan_dir"
+          trap 'rm -rf "$scan_dir"' EXIT
+          status=0
+          docker run --rm --network none -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" -v "$scan_dir:/out" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --config /repo/.gitleaks.toml --log-opts="--all" --redact=100 --no-banner --report-format json --report-path /out/report.json || status=$?
+          if [ -f "$scan_dir/report.json" ]; then
+            python3 - "$scan_dir/report.json" <<'PY'
+          import json, sys
+          for finding in json.load(open(sys.argv[1])) or []:
+              print(json.dumps({k: finding.get(k) for k in ("RuleID", "File", "StartLine", "Commit")}, ensure_ascii=False))
+          PY
+          fi
+          exit "$status"

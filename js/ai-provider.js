@@ -12,7 +12,7 @@ function generate(prompt,opts){
  opts=opts||{};if(!consent())return Promise.reject(Error('Облачный ИИ отключён. Включите его в чате.'));
  if(!configured()||pending)return Promise.reject(Error('Облачный шлюз не настроен или занят'));
  if(prompt.length>8000)return Promise.reject(Error('Слишком большой запрос'));
- if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s()-]*){10,}|(?:пароль|паспорт|снилс|password|passport|api[_ -]?key)/i.test(prompt))return Promise.reject(Error('В запросе могут быть личные данные. Уберите их.'));
+ if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s()-]*){10,}|(?:пароль|паспорт|снилс|password|passport|api[_ -]?key)/i.test(prompt.replace(/"u\d{13}(?:_\d{1,3})?"/g,'"[task-id]"'))||/[A-Za-z0-9_-]{40,64}\.[a-fA-F0-9]{32}/.test(prompt))return Promise.reject(Error('В запросе могут быть личные данные. Уберите их.'));
  return new Promise(function(resolve,reject){
   var id=String(++serial),sig=opts.signal;if(sig&&sig.aborted){reject(Error('Отменено'));return;}
   var timer=setTimeout(function(){cancel('Сервер не ответил вовремя');},45000);
@@ -88,7 +88,7 @@ function readTool(name,q){
 function selectTools(q){
  q=norm(q);
  if(/пресет|шаблон|рутин/.test(q))return [];
- if(/перенес|перенос|сдвин|перестав/.test(q))return ['task'];
+ if(/перенес|перенос|сдвин|перестав|переимен/.test(q)&&!/сон|сна|спат|отбо|подъ[её]м/.test(q))return ['task'];
  if(scheduleIntent(q)&&!controlIntent(q))return ['today'];
  if(/распланир|состав.*(?:план|день)|оптимизир|распредел|освободи|план.*сегодня|расписани.*сегодня|что.*сегодня/.test(q))return ['today'];
  if(/добав|запланир|поставь|найди.*время/.test(q))return /экзамен/.test(q)?['free','exams']:['free'];
@@ -98,7 +98,7 @@ function selectTools(q){
  return [];
 }
 function getData(names,q){var data={};names.forEach(function(n){data[n]=readTool(n,q);});return data;}
-function controlIntent(q){return /убери|убрать|переимен|редактир|нет уроков|нет школы|без школы|не иду в школу|открой|покажи|включ|выключ|отключ|установ|поменя|измени|настрой|запуст|останов|начн|начат|заверш|закончи|отметь|удал|сброс|верни|отмен|сохран|назнач|создай|создат|добав|переключ|постав|сдвин|продолж|пауза|приостанов|подготов|закрой|сделал|готов|прогресс|поставь|сделай/.test(q);}
+function controlIntent(q){return (/(сон|сна|спат|отбо|подъ[её]м|просып|ложиться)/.test(q)&&/перенес|перенос|ложись|ложиться в|буди|просыпаться в|измени|поменяй|установи|поставь|сдвин/.test(q))||/убери|убрать|переимен|редактир|нет уроков|нет школы|без школы|не иду в школу|открой|покажи|включ|выключ|отключ|установ|поменя|измени|настрой|запуст|останов|начн|начат|заверш|закончи|отметь|удал|сброс|верни|отмен|сохран|назнач|создай|создат|добав|переключ|постав|сдвин|продолж|пауза|приостанов|подготов|закрой|сделал|готов|прогресс|поставь|сделай/.test(q);}
 function followControl(q,history){
  if(!history||history.length<2||/^(привет|спасибо|пока|забудь|отмена)/.test(q))return false;
  var user=history[history.length-2],reply=history[history.length-1];

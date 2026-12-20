@@ -1355,7 +1355,7 @@
       var category=document.getElementById('add-category').value.trim().slice(0,60);
       var stages=document.getElementById('add-stages').value.split(/\n/).slice(0,40).map(function(line){var a=line.split('|');return {title:a[0].trim().slice(0,100),minutes:Math.max(1,Math.min(1440,Number(a[1])||15)),done:false};}).filter(function(x){return x.title;});
       FX.play('add');
-      mutate(function () { state.tasks.push({ id: 'u' + Date.now(), title: title, start: toMin(s), end: toMin(e), cat: cat, category:category, stages:stages, progress:0, status: 'pending', shiftedBy: 0 }); }, null);
+      mutate(function () { state.tasks.push({ id: NP.newId('u'), title: title, start: toMin(s), end: toMin(e), cat: cat, category:category, stages:stages, progress:0, status: 'pending', shiftedBy: 0 }); }, null);
       ui.sheet = null; render(); toast(t('toast.added', { title: title }), true);
     },
 
@@ -1788,8 +1788,8 @@
       case 'page':return call('betaPage',{page:a.page});
       case 'open':return call(controlScreens[a.screen]);
       case 'task_rename':return mutate(function(){findTask(a.id).title=a.title.trim();},null);
-      case 'sleep_schedule':return mutate(function(){state.settings.wake=toMin(a.wake);state.settings.sleep=a.minutes/60;},null);
-      case 'bedtime':return mutate(function(){state.settings.sleep=((state.settings.wake-toMin(a.time)+1440)%1440)/60;},null);
+      case 'sleep_schedule':state.settings.wake=toMin(a.wake);state.settings.sleep=a.minutes/60;save();render();return;
+      case 'bedtime':state.settings.sleep=((state.settings.wake-toMin(a.time)+1440)%1440)/60;save();render();return;
       case 'task_start':return call('trackStart',a);
       case 'task_done':return call('finish',{id:a.id,freed:0});
       case 'task_early':return call('finish',{id:a.id,freed:a.minutes});
@@ -1852,7 +1852,7 @@
     snapshot:function(){return JSON.stringify([state.date,state.schoolSkip,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
     context:function(q){
       var d={today:NP.dayKey(new Date()),schoolRemoved:!!state.schoolSkip};if(/сон|сна|спат|отбо|подъ[её]м|просып|ложиться/.test(q))d.sleep={wake:fmt(state.settings.wake),bedtime:fmt(bedtime()),hours:state.settings.sleep};
-      if(/задач|школ|урок|домаш|фокус|таймер|удал|заверш|перен|начн|начат|готов|прогресс|сделал|экзамен|работ|смен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
+      if(/задач|школ|урок|домаш|фокус|таймер|удал|заверш|перен|переимен|редактир|начн|начат|готов|прогресс|сделал|экзамен|работ|смен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
       if(/экзамен/.test(q))d.exams=state.exams.map(function(x){return [x.id,x.subject,x.date];});
       if(/пресет|шаблон|рутин/.test(q)){d.presets=presetList().map(function(x){return [x.id,x.name];});var matching=presetList().filter(function(x){return q.includes(x.name.toLowerCase());});if(matching.length===1)d.presetBlocks=matching[0].tasks.slice(0,20).map(function(b){return {title:taskTitle(b).slice(0,45),cat:b.cat,start:fmt(b.start),end:fmt(b.end)};});d.week=state.presetWeek;if(/рутин|период/.test(q))d.routines=state.routineRanges.slice(0,15).map(function(x,i){return [i,x.preset,x.from,x.to,x.days];});}
       return d;
