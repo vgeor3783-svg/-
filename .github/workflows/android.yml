@@ -43,14 +43,14 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
           cp "$APK" Neopozdai-GigaChat-Control.apk
           sha256sum Neopozdai-GigaChat-Control.apk > Neopozdai-GigaChat-Control.apk.sha256
-      - name: Upload Cloud.ru test APK
+      - name: Publish Cloud.ru test APK
         if: github.ref == 'refs/heads/neopozdai-4.0-cloudru'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Neopozdai-Cloudru-Test
-          path: |
-            Neopozdai-GigaChat-Control.apk
-            Neopozdai-GigaChat-Control.apk.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp Neopozdai-GigaChat-Control.apk Neopozdai-Cloudru-Test.apk
+          sha256sum Neopozdai-Cloudru-Test.apk > Neopozdai-Cloudru-Test.apk.sha256
+          gh release create "cloudru-test-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" Neopozdai-Cloudru-Test.apk Neopozdai-Cloudru-Test.apk.sha256 --target "$GITHUB_SHA" --title "Неопоздай 4.0 — Cloud.ru Test" --notes "Закрытая тестовая сборка 18+. Личный API-ключ Cloud.ru вводится на устройстве. Подключение требует проверки." --prerelease
       - name: Publish direct APK (manual)
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         env:
