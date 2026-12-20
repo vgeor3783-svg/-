@@ -457,7 +457,7 @@
       (x.status?'<small>'+esc(x.status)+'</small>':'<button type="button" class="btn btn-primary btn-block" data-act="qChatApply" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>Применить изменения</button><button type="button" class="btn btn-ghost btn-block" data-act="qChatDismiss" data-i="'+i+'">Отклонить</button>')+'</div>':'')+'</article>';
     }).join('');
     return '<section class="composer glass qchat" data-tour="ai"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>НеОпоздай AI · GigaChat</h2><p class="lead">'+(NP.aiProvider.available()?'Облачный ИИ включён':NP.aiProvider.configured()?'Облачный ИИ выключен':'Ключ GigaChat не подключён')+'</p></div></div>'+
-      '<p class="fine">Облачный ИИ передаёт запрос и нужные части расписания в GigaChat AI Studio. Закрытая бета 18+. Не вводите личные данные.</p><button class="btn btn-primary btn-block" data-act="toggleExternal" '+(ai.busy?'disabled':'')+'>'+(NP.aiProvider.consent()?'Отключить облачный ИИ':NP.aiProvider.configured()?'Подключить облачный ИИ':'Настроить GigaChat')+'</button>'+
+      '<p class="fine">Облачный ИИ передаёт запрос и нужные части расписания в Cloud.ru Foundation Models. Закрытая бета 18+. Не вводите личные данные.</p><button class="btn btn-primary btn-block" data-act="toggleExternal" '+(ai.busy?'disabled':'')+'>'+(NP.aiProvider.consent()?'Отключить облачный ИИ':NP.aiProvider.configured()?'Подключить облачный ИИ':'Настроить GigaChat')+'</button>'+
       '<div class="qchat-tools"><button type="button" class="btn btn-ghost" data-act="aiDiagnostic" '+(ai.busy?'disabled':'')+'>Тест ИИ</button><button type="button" class="btn btn-ghost" data-act="aiClearChat" '+(ai.busy?'disabled':'')+'>Очистить чат</button></div>'+
       '<div class="qchat-log" id="qchat-log" role="log" aria-live="polite">'+(msg||'<p class="fine">Привет! Найду свободное время, проанализирую неделю, добавлю или перенесу задачи.</p>')+
       (ai.busy?'<div class="qchat-msg qchat-assistant"><b>Облачный ИИ</b><p id="qwen-progress">'+esc(ai.progress||'Подготовка запроса…')+'</p></div>':'')+'</div>'+
@@ -744,7 +744,7 @@
       '<button type="button" class="btn btn-ghost" data-act="pickIcs">' + te('ics.btn') + '</button></div></div>' +
       '<p class="note">' + te('data.note') + ' ' + te('store.note') + ' ' + te('img.note') + '</p></div>';
 
-    h += '<div class="set-group"><div class="set-title">GigaChat AI Studio</div><div class="set-card pad"><p>ИИ подключается через личный ключ и интернет. Планировщик работает без подключения к ИИ.</p></div></div>';
+    h += '<div class="set-group"><div class="set-title">Cloud.ru Foundation Models</div><div class="set-card pad"><p>ИИ подключается через личный ключ и интернет. Планировщик работает без подключения к ИИ.</p></div></div>';
     h += '<div class="set-group"><div class="set-title">' + te('set.help') + '</div><div class="set-card"><div class="row"><span class="row-ic">' + I('help') + '</span><div class="row-label">' + te('guide.row') + '<small>' + te('guide.row.sub') + '</small></div>' +
       '<button type="button" class="btn btn-ghost" data-act="openGuide">' + te('btn.show') + '</button></div></div></div>';
 
@@ -937,7 +937,7 @@
         (warn ? '<div class="banner" style="margin:0 0 14px">' + I('warn') + '<div>' + te('confirm.warn', { title: taskTitle(warn), end: fmt(warn.end), bed: fmt(bedtime()) }) + '</div></div>' : '') +
         '<button type="button" class="btn btn-primary btn-block" data-act="confirmShift" data-id="' + esc(tk.id) + '" data-m="' + sh.m + '" style="margin-bottom:8px">' + te('confirm.yes') + '</button>' + closeBtn();
     } else if(sh.type==='cloudConsent'){
-      body='<h2>Подключение облачного ИИ</h2><p>Закрытая тестовая версия 18+. Текст запроса, выбранные задачи и сводная статистика передаются в GigaChat AI Studio. Не отправляйте имена, адреса, контакты, пароли и фото. Изменения расписания подтверждаются отдельно. Отключить ИИ можно в любой момент.</p><button class="btn btn-primary btn-block" data-act="cloudConsentAccept">Согласен, подключить</button><button class="btn btn-block" data-act="gigaSettings">Изменить или удалить ключ</button>'+closeBtn();
+      body='<h2>Подключение облачного ИИ</h2><p>Закрытая тестовая версия 18+. Текст запроса, выбранные задачи и сводная статистика передаются в Cloud.ru Foundation Models. Не отправляйте имена, адреса, контакты, пароли и фото. Изменения расписания подтверждаются отдельно. Отключить ИИ можно в любой момент.</p><button class="btn btn-primary btn-block" data-act="cloudConsentAccept">Согласен, подключить</button><button class="btn btn-block" data-act="gigaSettings">Изменить или удалить ключ</button>'+closeBtn();
     } else if(sh.type==='betaGuide'){
       body='<h2>'+esc(extra('Обучение','Guide','Guía'))+'</h2><button class="btn btn-primary btn-block" data-act="betaGuideStart">'+esc(extra('Полное обучение','Full guide','Guía completa'))+'</button><button class="btn btn-ghost btn-block" data-act="betaGuideStart" data-mode="updated">'+esc(extra('Что нового в 2.0','What is new in 2.0','Novedades de 2.0'))+'</button>'+NP.tour.catalog().map(function(x){return '<button class="btn btn-ghost btn-block" data-act="betaGuideStart" data-chapter="'+esc(x.id)+'">'+esc(x.title)+'</button>';}).join('')+closeBtn();
     } else if (sh.type === 'betaProgress') {
