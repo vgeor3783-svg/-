@@ -104,7 +104,7 @@ public final class CloudBridge {
    JSONObject schema=new JSONObject().put("type","object").put("properties",properties).put("required",new JSONArray().put("answer").put("actions")).put("additionalProperties",false);
    format=new JSONObject().put("type","json_schema").put("json_schema",new JSONObject().put("name","connection_probe").put("strict",true).put("schema",schema));
   }
-  JSONObject body=new JSONObject().put("model",model).put("messages",messages).put("temperature",0).put("max_tokens",probe?256:1024).put("stream",false).put("response_format",format);
+  JSONObject body=new JSONObject().put("model",model).put("messages",messages).put("temperature",0).put("max_tokens",probe?256:2048).put("stream",false).put("response_format",format);
   JSONObject choice=request("/chat/completions",key,body).getJSONArray("choices").getJSONObject(0);
   if("length".equals(choice.optString("finish_reason")))throw new ApiError("Cloud.ru вернул обрезанный ответ. Повторите запрос.");
   Object content=choice.getJSONObject("message").opt("content");
@@ -112,7 +112,7 @@ public final class CloudBridge {
   return (String)content;
  }
  @JavascriptInterface public void generate(String id,String prompt){
-  if(closed||!trustedPage||id==null||!id.matches("[0-9]{1,12}")||prompt==null||prompt.length()>8000)return;
+  if(closed||!trustedPage||id==null||!id.matches("[0-9]{1,12}")||prompt==null||prompt.length()>18000)return;
   if(!ready()){reply(id,"","Подключите GigaChat");return;}
   if(!permit()){reply(id,"","Лимит: 12 запросов за минуту. Повторите позже.");return;}
   if(!running.compareAndSet(false,true)){reply(id,"","GigaChat занят");return;}cancelled=false;

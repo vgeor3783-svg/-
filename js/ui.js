@@ -12,7 +12,7 @@
   var R = NP.reminders;
   var t = NP.i18n.t, te = NP.i18n.te, pl = NP.i18n.pl;
 
-  function newUi() { return { sheet: null, enter: true, pop: null, exportDays: 30, importData: null, imgTarget: null, cal: { daily: true, school: true, tasks: true } }; }
+  function newUi() { return { sheet: null, enter: true, pop: null, dayOffset:0, expandedTask:null, exportDays: 30, importData: null, imgTarget: null, cal: { daily: true, school: true, tasks: true } }; }
   var ui = newUi();
   var toastTimer = null;
   function extra(ru,en,es){return NP.i18n.lang==='en'?en:NP.i18n.lang==='es'?es:ru;}
@@ -250,13 +250,13 @@
     if (school) chips += '<span class="pill warm">' + te('chip.leave', { time: fmt(school.start - state.settings.travel) }) + '</span>';
     if (shifted) chips += '<span class="pill warm">' + te('chip.shifted', { n: shifted }) + '</span>';
     /* во время обучения всегда показываем кольцо: подсказки рассказывают про него */
-    var view = 'ring';
+    var view = NP.tour.active()?'ring':state.settings.homeView;
     function vbtn(v, icon) {
       return '<button type="button" class="vs' + (view === v ? ' on' : '') + '" data-act="setView" data-view="' + v + '" aria-pressed="' + (view === v) + '" aria-label="' + esc(t('view.' + v)) + '">' + I(icon) + '</button>';
     }
     return '<section class="hero glass studio-hero" data-tour="ring"><div class="hero-top"><div style="min-width:0"><h1>' + greeting() + '</h1><div class="date">' + esc(dateLabel(new Date())) + '</div></div>' +
-      '</div>' +
-      '<div class="studio-bento">'+
+      '<div class="view-switch">'+vbtn('ring','clock')+vbtn('now','plan')+'</div></div>' +
+      '<div class="studio-bento '+(view==='now'?'studio-now':'')+'">'+
       (view === 'now' ? nowCard(tasks, now, done)
         : '<div class="ring" role="img" aria-label="' + esc(t('ring.aria', { done: done, total: tasks.length })) + '">' + dayRing(tasks, now) +
           '<div class="ring-num">' + done + '/' + tasks.length + '<small>' + te('ring.done') + '</small></div></div>') +
@@ -492,6 +492,7 @@
         (song && NP.musicEmbed(song) ? '<button type="button" class="btn btn-ghost" data-act="playMusic" data-cat="' + esc(tk.cat) + '" aria-label="' + esc(t('music.aria.play', { svc: NP.musicService(song) })) + '">' + I('music') + te(player.url === song ? 'music.playing' : 'music.btn') + '</button>'
           : song ? '<a class="btn btn-ghost" href="' + esc(song) + '" target="_blank" rel="noopener noreferrer" data-act="music" aria-label="' + esc(t('music.aria', { svc: NP.musicService(song) })) + '">' + I('music') + te('music.btn') + '</a>' : '') + '</div>';
     }
+    if(!isDone&&tk.actualStart)actions+='<button class="btn btn-ghost btn-block" data-act="taskPauseToggle" data-id="'+esc(tk.id)+'">'+(tk.pausedAt?'Продолжить задачу':'Пауза задачи')+'</button>';
     if(!isDone&&!tk.actualStart)actions+='<button class="btn btn-ghost btn-block" data-act="trackStart" data-id="'+esc(tk.id)+'">'+esc(extra('Начать задачу','Start task','Iniciar tarea'))+'</button>';
     if(!isDone&&tk.cat==='exam')actions+='<button type="button" class="btn btn-ghost btn-block" data-act="extraExam" data-id="'+esc(tk.id)+'">'+esc(extra('Пробный экзамен','Mock exam','Simulacro'))+'</button>';
     /* уроки дня из расписания: список предметов под названием школы */
@@ -512,6 +513,20 @@
       '<div class="chips">' + chips + '</div>' + thumbs + actions + '</article></div>';
   }
 
+  function dayPicker(){
+    var h='<div class="studio-days" role="group" aria-label="Дни недели">';
+    for(var i=0;i<7;i++){var d=new Date();d.setDate(d.getDate()+i);h+='<button data-act="selectDay" data-offset="'+i+'" aria-pressed="'+(ui.dayOffset===i)+'"><small>'+esc(i===0?extra('Сегодня','Today','Hoy'):i===1?extra('Завтра','Tomorrow','Mañana'):NP.weekdayLong(d.getDay()).slice(0,3))+'</small><b>'+d.getDate()+'</b></button>';}
+    return h+'</div>';
+  }
+  function compactTask(tk,now,first){
+    if(ui.expandedTask===tk.id||NP.tour.active())return '<div class="studio-expanded"><button class="btn btn-ghost btn-block" data-act="taskExpand" data-id="'+esc(tk.id)+'">Свернуть задачу</button>'+taskCard(tk,now,first)+'</div>';
+    var status=tk.status==='done'?'Готово':tk.pausedAt?'На паузе':tk.actualStart?'В работе':'';
+    return '<article class="compact-task glass cat-'+esc(tk.cat)+'"><button class="compact-open" data-act="taskExpand" data-id="'+esc(tk.id)+'"><span class="compact-time">'+fmt(tk.start)+'<small>'+fmt(tk.end)+'</small></span><span class="compact-title"><b>'+esc(taskTitle(tk))+'</b><small>'+esc(status||t('cat.'+tk.cat))+' · '+Math.round(tk.progress||0)+'%</small><i class="compact-progress"><i style="width:'+Math.max(0,Math.min(100,Number(tk.progress)||0))+'%"></i></i></span></button>'+(tk.status==='done'?'<button class="icon-btn" data-act="undone" data-id="'+esc(tk.id)+'" aria-label="Вернуть">'+I('checkc')+'</button>':'<button class="icon-btn" data-act="'+(tk.actualStart?'taskPauseToggle':'trackStart')+'" data-id="'+esc(tk.id)+'" aria-label="'+(tk.actualStart&&!tk.pausedAt?'Пауза':'Начать или продолжить')+'">'+(tk.actualStart&&!tk.pausedAt?'Ⅱ':'▶')+'</button><button class="icon-btn" data-act="betaProgress" data-id="'+esc(tk.id)+'" aria-label="Прогресс">%</button>')+'</article>';
+  }
+  function futurePlan(){
+    var d=new Date();d.setDate(d.getDate()+ui.dayOffset);var tomorrow=ui.dayOffset===1,tasks=sorted(buildPlan(tomorrow?state.tomorrow.removed:[],tomorrow&&state.tomorrow.buffer,d));
+    return '<div class="section-title"><span>'+esc(dateLabel(d))+'</span></div><p class="note">Предварительный план по расписанию и пресетам. Для редактирования будущих дней используй пресеты и рутину.</p><div class="glass future-plan">'+(tasks.length?tasks.map(function(tk){return '<div class="mini"><span class="mini-time">'+fmt(tk.start)+'–'+fmt(tk.end)+'</span><span class="mini-title">'+esc(taskTitle(tk))+'</span></div>';}).join(''):'<p class="pad">Нет задач</p>')+'</div><div class="studio-actions"><button class="studio-action" data-act="openPresets">Пресеты</button><button class="studio-action" data-act="openRoutine">Рутина</button><button class="studio-action" data-act="openTimetable">Расписание</button></div>';
+  }
   function sleepHint() {
     var a = state.profile ? state.profile.age : 0;
     if (a >= 5 && a <= 13) return '<small>' + te('sleep.kid') + '</small>';
@@ -527,7 +542,8 @@
     var f = state.fatigue;
     var s = state.settings, bed = bedtime();
 
-    var h = ''; if(page==='plan')page='home'; if(page==='home')h=heroBlock(tasks); if(page==='ai') return aiCard()+betaInsightsCard(); if(page==='stats') h=weekBlock(); else if(!page) h=heroBlock(tasks)+ydayBlock()+weekBlock()+aiCard();
+    var h = ''; if(page==='plan')page='home'; if(page==='home')h=heroBlock(tasks)+dayPicker(); if(page==='ai') return aiCard()+betaInsightsCard(); if(page==='stats') h=weekBlock(); else if(!page) h=heroBlock(tasks)+ydayBlock()+weekBlock()+aiCard();
+    if(page==='home'&&ui.dayOffset>0)return h+futurePlan();
     if(page!=='stats'){
     if (late) {
       h += '<div class="banner">' + I('warn') + '<div>' + te('banner.late', { title: taskTitle(late), end: fmt(late.end), bed: fmt(bed) }) + '</div></div>';
@@ -537,7 +553,7 @@
     if (!tasks.length) {
       h += '<div class="empty">' + sticker('sleepy') + te(ai.ready ? 'plan.empty.claude' : 'plan.empty.plain') + '</div>';
     } else {
-      h += '<div class="day">' + tasks.map(function (x, i) { return taskCard(x, now, i === 0); }).join('') + '</div>';
+      h += '<div class="day">' + tasks.map(function (x, i) { return page==='home'?compactTask(x,now,i===0):taskCard(x, now, i === 0); }).join('') + '</div>';
     }
 
     if(state.schoolSkip&&state.schoolSkip.date===state.date)h+='<div class="card glass pad"><p>'+esc(extra('Сегодня без школы','No school today','Hoy sin clases'))+'</p><button class="btn btn-ghost btn-block" data-act="restoreSchool">'+esc(extra('Вернуть школу','Restore school','Restaurar clases'))+'</button></div>';
@@ -675,7 +691,7 @@
     var travelOpts = [5, 10, 15, 20, 25, 30, 40, 50, 60].map(function (v) { return '<option value="' + v + '"' + (v === s.travel ? ' selected' : '') + '>' + esc(t('unit.min', { n: v })) + '</option>'; }).join('');
     var d = ui.exportDays;
     var rs = R.status();
-    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.1 · CLOUD.RU</p>' +
+    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.2 · CLOUD.RU</p>' +
       '<div class="me" style="margin-top:10px">' +
       (NP.img.supported ? '<button type="button" class="avatar-btn" data-act="addImg" data-ref="avatar" aria-label="' + esc(t('avatar.change')) + '">' + avatarHtml(true) + '<span class="avatar-cam">' + I('image') + '</span></button>' : avatarHtml(true)) +
       '<div style="min-width:0;flex:1"><b>' + esc(pr.guest?extra('Локальный режим','Local mode','Modo local'):pr.name) + '</b><small>'+(pr.guest?esc(extra('Без регистрации · данные на устройстве','No registration · on-device data','Sin registro · datos locales')):'@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) })) + '</small>' +
@@ -947,7 +963,7 @@
     } else if (sh.type === 'betaProgress') {
       var pt=findTask(sh.id); if(!pt)return '';
       body='<h2>'+esc(taskTitle(pt))+'</h2>'+ (pt.stages||[]).map(function(z,i){return '<label class="row"><input type="checkbox" data-beta-stage="'+i+'" '+(z.done?'checked':'')+'><span class="row-label">'+esc(z.title)+'</span><small>'+z.minutes+' min</small></label>';}).join('')+
-      '<div class="field"><label for="beta-percent">'+esc(extra('Выполнено, %','Completed, %','Completado, %'))+'</label><input id="beta-percent" class="input" type="number" min="0" max="100" value="'+(pt.progress||0)+'"></div><div class="field"><label for="beta-reason">'+esc(extra('Причина паузы (необязательно)','Pause reason (optional)','Motivo de pausa (opcional)'))+'</label><input id="beta-reason" class="input" maxlength="200" value="'+esc(pt.pauseReason||'')+'"></div><button class="btn btn-primary btn-block" data-act="betaProgressSave">'+te('common.save')+'</button>'+closeBtn();
+      '<div class="field"><label for="beta-percent">'+esc(extra('Выполнено, %','Completed, %','Completado, %'))+'</label><input id="beta-percent" class="input" type="number" min="0" max="100" value="'+(pt.progress||0)+'" '+((pt.stages||[]).length?'disabled':'')+'></div>'+((pt.stages||[]).length?'<p class="note">Прогресс рассчитывается по этапам.</p>':'<div class="percent-grid">'+Array.from({length:11},function(_,i){return '<button class="btn btn-ghost" data-act="quickPercent" data-percent="'+(i*10)+'" aria-pressed="'+((pt.progress||0)===i*10)+'">'+(i*10)+'%</button>';}).join('')+'</div>')+'<div class="field"><label for="beta-reason">'+esc(extra('Причина паузы (необязательно)','Pause reason (optional)','Motivo de pausa (opcional)'))+'</label><input id="beta-reason" class="input" maxlength="200" value="'+esc(pt.pauseReason||'')+'"></div><button class="btn btn-primary btn-block" data-act="betaProgressSave">'+te('common.save')+'</button>'+closeBtn();
     } else if (sh.type === 'add') {
       body = '<h2>' + te('add.title') + '</h2><p class="sub">' + te('add.sub') + '</p>' +
         '<div class="field"><label for="add-title">' + te('field.title') + '</label><input class="input" id="add-title" type="text" maxlength="60" autocomplete="off" placeholder="' + esc(t('add.ph')) + '"></div>' +
@@ -997,7 +1013,7 @@
   }
   /* тексты, которые лежат прямо в HTML-странице, а не рисуются скриптом */
   function applyStatic() {
-    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.1';
+    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.2';
     var fab = document.getElementById('fab');
     fab.innerHTML = I('plus') + te('fab');
     fab.setAttribute('aria-label', t('fab.aria'));
@@ -1020,7 +1036,7 @@
     playerLabels();
     focusDraw();
     FX.setEnabled(state.settings.sound !== false);
-    document.getElementById('fab').hidden = reg || !!ui.sheet;
+    document.getElementById('fab').hidden = reg || !!ui.sheet || (!ui.fullOverview&&['ai','stats'].includes(ui.page)) || ui.dayOffset>0;
     if (reg) who.hidden = true;
     else {
       who.hidden = false;
@@ -1053,7 +1069,7 @@
       sh.querySelectorAll('.beta-fold').forEach(function(x,i){if(folds[i]){x.classList.add('beta-open');x.querySelector('.beta-fold-toggle').setAttribute('aria-expanded','true');}});
       sh.scrollTop = top;
     }
-    document.getElementById('fab').hidden = !legalAccepted || !state.profile || !!ui.sheet || (!ui.fullOverview && ['ai','stats'].indexOf(ui.page)>=0);
+    document.getElementById('fab').hidden = !legalAccepted || !state.profile || !!ui.sheet || ui.dayOffset>0 || (!ui.fullOverview && ['ai','stats'].indexOf(ui.page)>=0);
     if (sh && !same) {
       /* новая шторка: фокус внутрь (в поле ввода или на саму шторку), чтобы клавиатура работала с ней */
       var f = /^(add|custom|profile)$/.test(ui.sheet.type) ? host.querySelector('input[type="text"]') : null;
@@ -1264,11 +1280,15 @@
     openReports:function(){reportText='';ui.sheet={type:'reports'};render();},
     reportPeriod:function(d){if(reportBusy)return;reportDays=['month','year'].indexOf(d.n)>=0?d.n:[1,7,30].indexOf(+d.n)>=0?+d.n:7;reportText='';render();},
     requestReport:function(){if(reportBusy)return;if(!NP.aiProvider.available()){reportText=extra('Облачный ИИ пока отключён','Cloud AI is disabled','IA desactivada');render();return;}reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=String(s).slice(0,8000);}).catch(function(){reportText=extra('Не удалось получить локальный отчёт','Local report failed','Error de informe local');}).finally(function(){reportBusy=false;render();});},
-    trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();save();render();}},
+    selectDay:function(d){var n=Number(d.offset);if(Number.isInteger(n)&&n>=0&&n<=6){ui.dayOffset=n;ui.expandedTask=null;ui.page='home';ui.fullOverview=false;render();}},
+    taskExpand:function(d){if(findTask(d.id)){ui.expandedTask=ui.expandedTask===d.id?null:d.id;render();}},
+    trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();t.pausedMs=0;t.pausedAt=null;save();render();}},
+    taskPauseToggle:function(d){var t=findTask(d.id);if(!t||!t.actualStart||t.status==='done')return;mutate(function(){NP.taskPause(t,!t.pausedAt);if(focus.id===t.id&&!focus.paused&&t.pausedAt)A.focusPause();},null);},
+    quickPercent:function(d){var el=document.getElementById('beta-percent');if(el){el.value=String(Number(d.percent));document.querySelectorAll('[data-act="quickPercent"]').forEach(function(b){b.setAttribute('aria-pressed',String(Number(b.dataset.percent)===Number(d.percent)));});}},
     betaProgress:function(d){ui.sheet={type:'betaProgress',id:d.id};renderSheet();},
-    betaProgressSave:function(){var tk=findTask(ui.sheet.id);if(!tk)return;NP.takeSnapshot();var v=Number(document.getElementById('beta-percent').value);if(!Number.isFinite(v))return;(tk.stages||[]).forEach(function(z,i){var c=document.querySelector('[data-beta-stage="'+i+'"]');if(c)z.done=c.checked;});var total=(tk.stages||[]).reduce(function(a,z){return a+z.minutes;},0);tk.progress=total?Math.round(100*tk.stages.reduce(function(a,z){return a+(z.done?z.minutes:0);},0)/total):Math.max(0,Math.min(100,v));tk.pauseReason=document.getElementById('beta-reason').value.trim();if(tk.progress===100){tk.status='done';tk.actualEnd=Date.now();}ui.sheet=null;save();render();},
+    betaProgressSave:function(){var tk=findTask(ui.sheet.id);if(!tk)return;NP.takeSnapshot();var v=Number(document.getElementById('beta-percent').value);if(!Number.isFinite(v))return;(tk.stages||[]).forEach(function(z,i){var c=document.querySelector('[data-beta-stage="'+i+'"]');if(c)z.done=c.checked;});var total=(tk.stages||[]).reduce(function(a,z){return a+z.minutes;},0);tk.progress=total?Math.round(100*tk.stages.reduce(function(a,z){return a+(z.done?z.minutes:0);},0)/total):Math.max(0,Math.min(100,v));tk.pauseReason=document.getElementById('beta-reason').value.trim();if(tk.progress===100){NP.taskFinishClock(tk,Date.now());tk.status='done';}ui.sheet=null;save();render();},
     betaFold:function(d,el){var group=el.parentElement;var open=group.classList.toggle('beta-open');el.setAttribute('aria-expanded',String(open));},
-    betaPage:function(d){if(['home','plan','ai','stats'].indexOf(d.page)<0)return;ui.page=d.page==='plan'?'home':d.page;ui.fullOverview=false;ui.sheet=null;render();window.scrollTo(0,0);},
+    betaPage:function(d){if(['home','plan','ai','stats'].indexOf(d.page)<0)return;ui.page=d.page==='plan'?'home':d.page;ui.fullOverview=false;ui.sheet=null;ui.dayOffset=0;render();window.scrollTo(0,0);},
     betaOverview:function(){ui.fullOverview=true;render();window.scrollTo(0,0);},
     openSettings: function () { ui.sheet = { type: 'settings' }; render(); },
     closeSheet: function () { ui.sheet = null; render(); },
@@ -1281,7 +1301,7 @@
       ui.pop = d.id; ui.sheet = null;
       mutate(function () {
         var tk = findTask(d.id); if (!tk) return;
-        if(tk.originalStart==null)tk.originalStart=tk.start;if(tk.originalEnd==null)tk.originalEnd=tk.end;tk.actualEnd=Date.now();tk.status = 'done';tk.progress=100;(tk.stages||[]).forEach(function(z){z.done=true;});
+        if(tk.originalStart==null)tk.originalStart=tk.start;if(tk.originalEnd==null)tk.originalEnd=tk.end;NP.taskFinishClock(tk,Date.now());tk.status = 'done';tk.progress=100;(tk.stages||[]).forEach(function(z){z.done=true;});
         if (freed > 0) { slot = { slotEnd: tk.end, slotStart: tk.end - freed }; tk.end -= freed; }
       }, null);
       FX.haptic(18);
@@ -1300,7 +1320,7 @@
       var lang=NP.i18n.lang, msg=lang==='es'?'¿Finalizar y ajustar el horario?':lang==='en'?'Finish and adjust the schedule?':'Завершить задачу и сдвинуть расписание?';
       if(!window.confirm(msg+(pastBed(after)?' ⚠':'')))return;
       ui.pop=d.id;ui.sheet=null;
-      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task){task.status='done';task.progress=100;(task.stages||[]).forEach(function(z){z.done=true;});task.actualEnd=Date.now();}},null);
+      mutate(function(){state.tasks=after;var task=findTask(d.id);if(task){task.status='done';task.progress=100;(task.stages||[]).forEach(function(z){z.done=true;});NP.taskFinishClock(task,Date.now());}},null);
       FX.play('done');FX.haptic(18);toast(t('toast.taskdone'),true);
     },
     freedRest: function () {
@@ -1333,7 +1353,7 @@
       ui.sheet = null; render(); toast(t('toast.shifted'), true);
     },
 
-    undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.progress=0;(tk.stages||[]).forEach(function(z){z.done=false;});tk.actualEnd=null;} }, null); },
+    undone: function (d) { mutate(function () { var tk = findTask(d.id); if (tk) {tk.status = 'pending';tk.progress=0;(tk.stages||[]).forEach(function(z){z.done=false;});tk.actualEnd=null;tk.actualStart=null;tk.pausedAt=null;tk.pausedMs=0;} }, null); },
     undo: undo,
     restoreSchool:function(){try{mutate(function(){NP.restoreSchoolToday();},null);toast(extra('Школа восстановлена','School restored','Clases restauradas'),true);}catch(e){toast(e.message,false);}},
     confirmDelete:function(d){var tk=findTask(d.id);if(!tk)return;if(window.confirm(tk.cat==='school'?extra('Убрать школу только на сегодня? Расписание других дней сохранится.','Remove school for today only?','¿Quitar clases solo hoy?'):extra('Удалить задачу «','Delete task “','¿Eliminar tarea «')+taskTitle(tk)+extra('»?','”?','»?')))A.del(d);},
@@ -1671,6 +1691,40 @@
   var controlCatalog={
     page:{label:'Открыть раздел home/plan/ai/stats',fields:{page:'string'}},
     open:{label:'Открыть окно settings,timetable,exams,journal,reports,presets,routine,rewards,alarm,calendar,profile,guide,add,remove',fields:{screen:'string'}},
+    add_task:{label:"Добавить задачу сегодня",fields:{"title":"string","cat":"string","start":"string","end":"string"}},
+    replace_time:{label:"Заменить пересекающиеся неначатые обычные задачи одним блоком",fields:{"title":"string","cat":"string","start":"string","end":"string"}},
+    edit_task:{label:"Изменить название, категорию и время задачи",fields:{"id":"string","title":"string","cat":"string","start":"string","end":"string"}},
+    task_pause:{label:"Пауза/продолжение учёта задачи",fields:{"id":"string","paused":"boolean"}},
+    day:{label:"Показать день 0 сегодня,1 завтра, до 6",fields:{"offset":"number"}},
+    overview:{label:"Полный обзор дня",fields:{}},
+    close_window:{label:"Закрыть окно",fields:{}},
+    travel:{label:"Время дороги в минутах",fields:{"minutes":"number"}},
+    education:{label:"Тип обучения school/college/university",fields:{"value":"string"}},
+    wake:{label:"Время подъёма HH:MM",fields:{"time":"string"}},
+    sleep:{label:"Длительность сна в минутах",fields:{"minutes":"number"}},
+    default_school_hours:{label:"Обычное время школы HH:MM",fields:{"start":"string","end":"string"}},
+    school_subjects:{label:"Предметы дня через запятую, 0 вс..6 сб",fields:{"day":"number","subjects":"string"}},
+    mascot:{label:"Маскот classic/pixel/gpt/orbit/spark/wave/qwen/nova если открыт",fields:{"id":"string"}},
+    player_min:{label:"Свернуть/развернуть плеер",fields:{"minimized":"boolean"}},
+    clear_background:{label:"Удалить фон",fields:{}},
+    clear_avatar:{label:"Удалить аватар",fields:{}},
+    notify_test:{label:"Тест уведомления",fields:{}},
+    export_data:{label:"Скачать локальную копию данных 7,30 или 0 все дни",fields:{"days":"number"}},
+    export_calendar:{label:"Скачать календарь ICS",fields:{"daily":"boolean","school":"boolean","tasks":"boolean"}},
+    import_data:{label:"Открыть выбор файла JSON",fields:{}},
+    import_calendar:{label:"Открыть выбор файла ICS",fields:{}},
+    image_picker:{label:"Открыть выбор фото bg/avatar/tt",fields:{"target":"string"}},
+    task_image:{label:"Открыть выбор фото задачи",fields:{"id":"string"}},
+    music_set:{label:"HTTPS-ссылка музыки категории или none",fields:{"category":"string","url":"string"}},
+    routine_preview:{label:"Просмотр периода YYYY-MM-DD",fields:{"from":"string","to":"string"}},
+    report_period:{label:"Отчёт day/week/30days/month/year",fields:{"period":"string"}},
+    guide_start:{label:"Начать обучение",fields:{}},
+    chat_clear:{label:"Очистить чат",fields:{}},
+    reset_plan:{label:"Открыть подтверждение сброса плана",fields:{}},
+    delete_data:{label:"Открыть подтверждение удаления данных",fields:{}},
+    tomorrow_remove:{label:"Убрать шаблонную задачу завтра",fields:{"id":"string"}},
+    task_expand:{label:"Раскрыть карточку задачи",fields:{"id":"string"}},
+    task_stage:{label:"Отметить этап задачи по номеру с 1",fields:{"id":"string","index":"number","done":"boolean"}},
     task_rename:{label:'Переименовать обычную задачу',fields:{id:'string',title:'string'}},
     sleep_schedule:{label:'Установить время подъёма и длительность сна в минутах (360–720)',fields:{wake:'string',minutes:'number'}},
     bedtime:{label:'Установить время отбоя HH:MM, сохранив время подъёма',fields:{time:'string'}},
@@ -1727,10 +1781,34 @@
   };
   var controlScreens={settings:'openSettings',timetable:'openTimetable',exams:'openExams',journal:'openJournal',reports:'openReports',presets:'openPresets',routine:'openRoutine',rewards:'openRewards',alarm:'openAlarm',calendar:'openCalendar',profile:'openProfile',guide:'openGuide',add:'openAdd',remove:'openRemove'};
   function commandFail(s){throw Error(s);}
+  function commandTime(s){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))commandFail('Время HH:MM');return toMin(s);}
   function commandDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;}
   function commandPreset(id){return presetList().find(function(x){return x.id===id;});}
   function commandValidate(n,a){
     var tk,ex,pp;
+    if(['add_task','replace_time','edit_task'].includes(n)){
+      var st=commandTime(a.start),en=commandTime(a.end);if(st>=en||a.title.length>60||!['homework','exam','rest','other'].includes(a.cat))commandFail('Проверь время, название и категорию');
+      var old=n==='edit_task'?findTask(a.id):null;if(n==='edit_task'&&(!old||old.status==='done'||old.actualStart||['school','exam'].includes(old.cat)))commandFail('Эта задача защищена');
+      var hits=state.tasks.filter(function(t){return (!old||t.id!==old.id)&&t.start<en&&st<t.end;});
+      if(n==='replace_time'){if(hits.some(function(t){return t.status==='done'||t.actualStart||['school','exam'].includes(t.cat);}))commandFail('Интервал содержит выполненную, начатую, школьную или экзаменационную задачу');return 'Заменить '+(hits.length?hits.map(function(t){return taskTitle(t)+' '+fmt(t.start)+'–'+fmt(t.end);}).join('; '):'свободный интервал')+' → '+a.title+' '+a.start+'–'+a.end;}
+      if(hits.some(function(t){return t.status!=='done';}))commandFail('Пересечение задач');return (old?'Изменить '+taskTitle(old)+' → ':'Добавить ')+a.title+' '+a.start+'–'+a.end;
+    }
+    if(n==='day'&&(a.offset<0||a.offset>6))commandFail('День вне недели');
+    if(n==='travel'&&(a.minutes<0||a.minutes>180))commandFail('Время дороги 0–180 минут');
+    if(n==='education'&&!['school','college','university'].includes(a.value))commandFail('Тип образования неизвестен');
+    if(n==='wake')commandTime(a.time);
+    if(n==='sleep'&&(a.minutes<360||a.minutes>720))commandFail('Сон 6–12 часов');
+    if(n==='default_school_hours'&&commandTime(a.start)>=commandTime(a.end))commandFail('Проверь время школы');
+    if(n==='school_subjects'&&(a.day<0||a.day>6))commandFail('Неизвестный день');
+    if(n==='mascot'&&!rewardMascots.some(function(m){return m.id===a.id&&NP.streak().best>=m.n;}))commandFail('Маскот недоступен');
+    if(n==='player_min'&&!player.url)commandFail('Плеер не запущен');
+    if(n==='export_data'&&![0,7,30].includes(a.days))commandFail('Период 0,7,30');
+    if(n==='export_calendar'&&!a.daily&&!a.school&&!a.tasks)commandFail('Выбери блоки календаря');
+    if(n==='image_picker'&&(!NP.img.supported||!['bg','avatar','tt'].includes(a.target)))commandFail('Неизвестное фото');
+    if(n==='music_set'&&(!NP.MUSIC_CATS.includes(a.category)||(a.url!=='none'&&(!NP.cleanUrl(a.url)||!a.url.startsWith('https://')))))commandFail('Нужна корректная HTTPS-ссылка');
+    if(n==='routine_preview'&&(!commandDate(a.from)||!commandDate(a.to)||a.from>a.to||Date.parse(a.to)-Date.parse(a.from)>366*86400000))commandFail('Проверь период');
+    if(n==='report_period'&&!['day','week','30days','month','year'].includes(a.period))commandFail('Период неизвестен');
+    if(n==='tomorrow_remove'&&!NP.TEMPLATE.some(function(t){return t.id===a.id;}))commandFail('Неизвестный шаблон');
     if(/^task_|^focus_start$|^exam_start$|^exam_finish$/.test(n)){
       tk=findTask(a.id);if(!tk)commandFail('Задача не найдена');
       if(n==='task_reopen'){if(tk.status!=='done')commandFail('Задача не завершена');}
@@ -1738,6 +1816,9 @@
       if(['task_shift','task_early','task_late'].includes(n)&&(tk.cat==='school'||tk.cat==='exam'))commandFail('Школа и экзамены защищены');
       if(n==='task_delete'&&tk.actualStart&&tk.status!=='done'&&tk.cat!=='school')commandFail('Начатая задача защищена');
       if(n==='task_rename'&&(tk.cat==='school'||tk.cat==='exam'||a.title.length>60))commandFail('Нельзя переименовать эту задачу');
+      if(n==='task_pause'&&!tk.actualStart)commandFail('Задача не начата');
+      if(n==='task_stage'&&(!tk.stages||a.index<1||a.index>tk.stages.length))commandFail('Этап не найден');
+      if(n==='task_image'&&(!NP.img.supported||(tk.imgs||[]).length>=3))commandFail('Фото недоступно или достигнут лимит');
       if(n==='task_start'&&tk.actualStart)commandFail('Учёт уже запущен');
       if(n==='task_early'&&(a.minutes<1||a.minutes>=tk.end-tk.start))commandFail('Недопустимое время');
       if(n==='task_late'&&![10,20,30].includes(a.minutes))commandFail('Выбери 10, 20 или 30 минут');
@@ -1792,6 +1873,38 @@
     function set(id,value){var el=document.getElementById(id);if(!el)commandFail('Поле не найдено: '+id);el.value=value;}
     function days(sel,ds){document.querySelectorAll(sel).forEach(function(e){e.checked=ds.includes(+e.value);});}
     switch(n){
+      case 'add_task':case 'edit_task':case 'replace_time':return mutate(function(){var st=toMin(a.start),en=toMin(a.end);if(n==='edit_task'){var tk=findTask(a.id);Object.assign(tk,{title:a.title.trim(),cat:a.cat,start:st,end:en,originalStart:st,originalEnd:en});return;}if(n==='replace_time')state.tasks=state.tasks.filter(function(t){return !(t.start<en&&st<t.end);});state.tasks.push({id:NP.newId('u'),title:a.title.trim(),cat:a.cat,start:st,end:en,status:'pending',progress:0,shiftedBy:0,originalStart:st,originalEnd:en});},null);
+      case 'task_pause':if(!!findTask(a.id).pausedAt!==a.paused)return call('taskPauseToggle',a);return;
+      case 'task_expand':ui.page='home';ui.dayOffset=0;ui.expandedTask=a.id;render();return;
+      case 'task_stage':return mutate(function(){var tk=findTask(a.id);tk.stages[a.index-1].done=a.done;var total=tk.stages.reduce(function(s,z){return s+z.minutes;},0);tk.progress=Math.round(100*tk.stages.reduce(function(s,z){return s+(z.done?z.minutes:0);},0)/total);if(tk.progress===100){NP.taskFinishClock(tk,Date.now());tk.status='done';}},null);
+      case 'day':return call('selectDay',a);
+      case 'overview':return call('betaOverview');
+      case 'close_window':return call('closeSheet');
+      case 'travel':state.settings.travel=a.minutes;save();render();return;
+      case 'education':state.settings.education=a.value;save();render();return;
+      case 'wake':state.settings.wake=toMin(a.time);save();render();return;
+      case 'sleep':state.settings.sleep=a.minutes/60;save();render();return;
+      case 'default_school_hours':state.settings.schoolStart=toMin(a.start);state.settings.schoolEnd=toMin(a.end);NP.refreshToday();save();render();return;
+      case 'school_subjects':state.timetable.days[a.day].subjects=NP.cleanSubjects(a.subjects.split(/[,;]+/));NP.refreshToday();save();render();return;
+      case 'mascot':return call('chooseMascot',a);
+      case 'player_min':if(player.mini!==a.minimized)return call('playerMin');return;
+      case 'clear_background':return call('clearBg');
+      case 'clear_avatar':return call('clearAvatar');
+      case 'notify_test':return call('testNotify');
+      case 'export_data':ui.exportDays=a.days;return call('doExport');
+      case 'export_calendar':ui.cal={daily:a.daily,school:a.school,tasks:a.tasks};return call('doIcs');
+      case 'import_data':return call('pickFile');
+      case 'import_calendar':return call('pickIcs');
+      case 'image_picker':return call('addImg',{ref:a.target});
+      case 'task_image':return call('addImg',{ref:'task',id:a.id});
+      case 'music_set':state.settings.music[a.category]=a.url==='none'?'':NP.cleanUrl(a.url);if(player.cat===a.category)closePlayer();save();render();return;
+      case 'routine_preview':call('openRoutine');set('routine-from',a.from);set('routine-to',a.to);return call('previewRoutine');
+      case 'report_period':call('openReports');call('reportPeriod',{n:({day:1,week:7,'30days':30,month:'month',year:'year'})[a.period]});return call('requestReport');
+      case 'guide_start':return call('betaGuideStart',{});
+      case 'chat_clear':return call('aiClearChat');
+      case 'reset_plan':return call('openReset');
+      case 'delete_data':return call('openLogout');
+      case 'tomorrow_remove':if(!state.tomorrow.removed.includes(a.id))return call('removeTomorrow',a);return;
       case 'page':return call('betaPage',{page:a.page});
       case 'open':return call(controlScreens[a.screen]);
       case 'task_rename':return mutate(function(){findTask(a.id).title=a.title.trim();},null);
@@ -1856,10 +1969,10 @@
   }
   NP.appControl=NP.createAppControl({
     catalog:controlCatalog,validate:commandValidate,execute:commandExecute,
-    snapshot:function(){return JSON.stringify([state.date,state.schoolSkip,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
+    snapshot:function(){return JSON.stringify([state.date,state.schoolSkip,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,ui.page,ui.dayOffset,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
     context:function(q){
-      var d={today:NP.dayKey(new Date()),schoolRemoved:!!state.schoolSkip};if(/сон|сна|спат|отбо|подъ[её]м|просып|ложиться/.test(q))d.sleep={wake:fmt(state.settings.wake),bedtime:fmt(bedtime()),hours:state.settings.sleep};
-      if(/задач|школ|урок|домаш|фокус|таймер|удал|заверш|перен|переимен|редактир|начн|начат|готов|прогресс|сделал|экзамен|работ|смен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
+      var d={today:NP.dayKey(new Date()),schoolRemoved:!!state.schoolSkip};if(/настрой|цвет|тем[ау]|звук|язык|уведом|дорог|учеб|кольц|вид|подъем|сон|отбой/.test(q))d.settings={theme:state.settings.theme,hue:state.settings.hue,lang:state.settings.lang,sound:state.settings.sound,notify:state.settings.notify,travel:state.settings.travel,education:state.settings.education,homeView:state.settings.homeView};if(/завтра/.test(q))d.tomorrow=NP.TEMPLATE.map(function(t){return [t.id,taskTitle(t)];});if(/сон|сна|спат|отбо|подъ[её]м|просып|ложиться/.test(q))d.sleep={wake:fmt(state.settings.wake),bedtime:fmt(bedtime()),hours:state.settings.sleep};
+      if(/задач|школ|урок|домаш|фокус|таймер|удал|заверш|перен|переимен|редактир|начн|начат|готов|прогресс|сделал|экзамен|работ|смен|замен|пауз|продолж|добав|этап/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
       if(/экзамен/.test(q))d.exams=state.exams.map(function(x){return [x.id,x.subject,x.date];});
       if(/пресет|шаблон|рутин/.test(q)){d.presets=presetList().map(function(x){return [x.id,x.name];});var matching=presetList().filter(function(x){return q.includes(x.name.toLowerCase());});if(matching.length===1)d.presetBlocks=matching[0].tasks.slice(0,20).map(function(b){return {title:taskTitle(b).slice(0,45),cat:b.cat,start:fmt(b.start),end:fmt(b.end)};});d.week=state.presetWeek;if(/рутин|период/.test(q))d.routines=state.routineRanges.slice(0,15).map(function(x,i){return [i,x.preset,x.from,x.to,x.days];});}
       return d;

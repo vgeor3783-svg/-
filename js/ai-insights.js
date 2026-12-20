@@ -6,7 +6,7 @@ function summary(period){
  rows.forEach(function(h){total+=h.total;done+=h.done;(h.details||[]).forEach(function(t){
  var key=t.cat,g=groups[key]||(groups[key]={count:0,plannedMinutes:0,measuredMinutes:0,measuredCount:0,overruns:0});
  var planned=t.originalEnd-t.originalStart;if(!(planned>0))return;g.count++;g.plannedMinutes+=planned;
- if(t.actualStart&&t.actualEnd&&t.actualEnd>=t.actualStart){var mins=(t.actualEnd-t.actualStart)/60000;if(mins<=1440){measured++;g.measuredCount++;g.measuredMinutes+=mins;if(mins>planned+5){g.overruns++;late++;}}}
+ if(t.actualStart&&t.actualEnd&&t.actualEnd>=t.actualStart){var mins=Math.max(0,t.actualEnd-t.actualStart-(t.pausedMs||0))/60000;if(mins<=1440){measured++;g.measuredCount++;g.measuredMinutes+=mins;if(mins>planned+5){g.overruns++;late++;}}}
  if(t.pauseReason){var reason=t.pauseReason.slice(0,200);reasons[reason]=(reasons[reason]||0)+1;}
  });});
  return {days:rows.length,total:total,done:done,measured:measured,measuredOverruns:late,categories:groups,userReportedReasons:Object.entries(reasons).sort(function(a,b){return b[1]-a[1];}).slice(0,10)};
