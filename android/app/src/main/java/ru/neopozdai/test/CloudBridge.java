@@ -23,13 +23,13 @@ import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLHandshakeException;
 
 public final class CloudBridge {
- private static final String BASE="https://api.aistudio.giga.chat/v1", ALIAS="np_giga_key_v1";
+ private static final String BASE="https://foundation-models.api.cloud.ru/v1", ALIAS="np_cloudru_key_v1";
  private final Activity host; private final WebView web; private final SharedPreferences prefs;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final AtomicBoolean running=new AtomicBoolean(false);
  private volatile boolean closed=false,cancelled=false;
  private volatile HttpsURLConnection connection;
- CloudBridge(Activity host,WebView web){this.host=host;this.web=web;this.prefs=host.getSharedPreferences("giga_private",0);}
+ CloudBridge(Activity host,WebView web){this.host=host;this.web=web;this.prefs=host.getSharedPreferences("cloudru_private",0);}
  private javax.crypto.SecretKey secret() throws Exception {
   KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
   if(!ks.containsAlias(ALIAS)){KeyGenerator kg=KeyGenerator.getInstance("AES","AndroidKeyStore");kg.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());kg.generateKey();}
@@ -52,8 +52,8 @@ public final class CloudBridge {
  private void notice(String s){host.runOnUiThread(()->{if(!closed)Toast.makeText(host,s,Toast.LENGTH_LONG).show();});}
  @JavascriptInterface public void configure(){host.runOnUiThread(()->{
   if(!page()||running.get())return;
-  EditText field=new EditText(host);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setHint("API-ключ AI Studio");field.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
-  AlertDialog.Builder b=new AlertDialog.Builder(host).setTitle("GigaChat AI Studio").setMessage("Личный тест 18+. Ключ хранится зашифрованным на этом устройстве и отправляется только в AI Studio. При проверке будет отправлен один тестовый запрос.").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Проверить", (d,w)->{String k=field.getText().toString().trim();field.setText("");if(k.isEmpty()||k.length()>4096||k.matches("(?s).*\\s.*")){notice("Введите API-ключ без пробелов");return;}setup(k);});
+  EditText field=new EditText(host);field.setSingleLine(true);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);field.setHint("API-ключ Cloud.ru");field.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+  AlertDialog.Builder b=new AlertDialog.Builder(host).setTitle("Cloud.ru Foundation Models").setMessage("Личный тест 18+. Ключ хранится зашифрованным на этом устройстве и отправляется только в Cloud.ru. При проверке будет отправлен один тестовый запрос.").setView(field).setNegativeButton("Отмена",null).setPositiveButton("Проверить", (d,w)->{String k=field.getText().toString().trim();field.setText("");if(k.isEmpty()||k.length()>4096||k.matches("(?s).*\\s.*")){notice("Введите API-ключ без пробелов");return;}setup(k);});
   if(ready())b.setNeutralButton("Удалить ключ",(d,w)->{prefs.edit().clear().apply();if(page())web.reload();});
   AlertDialog dialog=b.create();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);dialog.show();
  });}
@@ -61,19 +61,19 @@ public final class CloudBridge {
   if(!running.compareAndSet(false,true))return;cancelled=false;notice("Проверяю ключ и список моделей…");
   worker.execute(()->{try{
    JSONArray data=request("/models",k,null).getJSONArray("data");String model=null;int best=-1;
-   for(int i=0;i<data.length();i++){String id=data.getJSONObject(i).optString("id");String s=id.toLowerCase(java.util.Locale.ROOT);if(!s.contains("giga")||s.matches(".*(embed|audio|vision|image|rerank|speech|tts|asr).*"))continue;int rank=(s.contains("37b")?100:0)+(s.contains("gigachat")?20:0)+(s.contains("lite")?10:0);if(rank>best){best=rank;model=id;}}
+   for(int i=0;i<data.length();i++){String id=data.getJSONObject(i).optString("id");String s=id.toLowerCase(java.util.Locale.ROOT);if(!s.contains("giga")||s.matches(".*(embed|audio|vision|image|rerank|speech|tts|asr).*"))continue;int rank=(s.contains("lightning")?200:0)+(s.contains("lite")?100:0)+(s.contains("37b")?50:0)+(s.contains("gigachat")?20:0);if(rank>best){best=rank;model=id;}}
    if(model==null)throw new IOException("Нет подходящей текстовой модели GigaChat в списке");
    String answer=completion(k,model,"Ответь одним JSON: {\"answer\":\"OK\",\"actions\":[]}");
-   JSONObject test=new JSONObject(clean(answer));if(!test.has("answer")||test.getJSONArray("actions").length()!=0)throw new IOException("Модель не вернула тестовый JSON");
+   JSONObject test=new JSONObject(clean(answer));if(!"OK".equals(test.optString("answer"))||test.getJSONArray("actions").length()!=0)throw new IOException("Модель не вернула тестовый JSON");
    if(closed||cancelled)return;save(k,model);notice("GigaChat подключён: "+model);host.runOnUiThread(()->{if(page())web.reload();});
   }catch(Exception e){notice(error(e));}finally{running.set(false);}});
  }
  private static String clean(String s){return s.trim().replaceFirst("(?i)^```(?:json)?\\s*","").replaceFirst("\\s*```$","");}
  private static String error(Exception e){
-  if(e instanceof SSLHandshakeException)return "Ошибка TLS: сертификат AI Studio не доверен. Проверка TLS не отключается.";
-  if(e instanceof java.net.SocketTimeoutException)return "AI Studio не ответил вовремя";
+  if(e instanceof SSLHandshakeException)return "Ошибка TLS: сертификат Cloud.ru не доверен. Проверка TLS не отключается.";
+  if(e instanceof java.net.SocketTimeoutException)return "Cloud.ru не ответил вовремя";
   if(e instanceof ApiError)return e.getMessage();
-  if(e instanceof JSONException)return "AI Studio вернул неожиданный формат ответа";
+  if(e instanceof JSONException)return "Cloud.ru вернул неожиданный формат ответа";
   if(e instanceof IOException&&e.getMessage()!=null&&(e.getMessage().startsWith("Нет подходящей")||e.getMessage().startsWith("Модель не")))return e.getMessage();
   return "Не удалось подключиться к GigaChat или сохранить ключ. Проверьте интернет и повторите.";
  }
@@ -86,7 +86,7 @@ public final class CloudBridge {
    c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/json");
    if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=c.getOutputStream()){out.write(bytes);}}
    int status=c.getResponseCode();
-   if(status!=200){String msg=status==401?"Неверный или просроченный API-ключ":status==403?"Доступ запрещён: проверьте права ключа и регион":status==429?"Лимит AI Studio исчерпан":status==402?"Требуется оплата или недостаточно средств":"AI Studio: HTTP "+status;throw new ApiError(msg);}
+   if(status!=200){String msg=status==401?"Неверный или просроченный API-ключ":status==403?"Доступ запрещён: проверьте права ключа и регион":status==429?"Лимит Cloud.ru исчерпан":status==402?"Требуется оплата или недостаточно средств":"Cloud.ru: HTTP "+status;throw new ApiError(msg);}
    try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>262144)throw new IOException("Response too large");out.write(buf,0,n);}return new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));}
   }finally{c.disconnect();connection=null;}
  }
