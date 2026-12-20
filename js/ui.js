@@ -1171,6 +1171,7 @@
     var f = input.files && input.files[0];
     if (!f) return;
     input.value = '';
+    if (!/\.ics$/i.test(f.name)||f.type&&!['text/calendar','text/plain','application/octet-stream'].includes(f.type)) { toast(t('import.err.read'),false); return; }
     if (f.size > 5 * 1024 * 1024) { FX.play('warn'); toast(t('import.err.size'), false); return; }
     f.text().then(function (text) {
       var r = NP.parseIcs(text, new Date());
@@ -1200,6 +1201,7 @@
   function handleFile(input) {
     var f = input.files && input.files[0];
     if (!f) return;
+    if (!/\.json$/i.test(f.name)||f.type&&!['application/json','text/plain','application/octet-stream'].includes(f.type)) { input.value=''; toast(t('import.err.read'),false); return; }
     if (f.size > 2 * 1024 * 1024) { input.value = ''; FX.play('warn'); toast(t('import.err.size'), false); return; }
     f.text().then(function (text) {
       input.value = '';
@@ -1662,6 +1664,9 @@
   var controlCatalog={
     page:{label:'Открыть раздел home/plan/ai/stats',fields:{page:'string'}},
     open:{label:'Открыть окно settings,timetable,exams,journal,reports,presets,routine,rewards,alarm,calendar,profile,guide,add,remove',fields:{screen:'string'}},
+    task_rename:{label:'Переименовать обычную задачу',fields:{id:'string',title:'string'}},
+    sleep_schedule:{label:'Установить время подъёма и длительность сна в минутах (360–720)',fields:{wake:'string',minutes:'number'}},
+    bedtime:{label:'Установить время отбоя HH:MM, сохранив время подъёма',fields:{time:'string'}},
     task_start:{label:'Начать учёт времени задачи',fields:{id:'string'}},
     task_done:{label:'Завершить задачу',fields:{id:'string'}},
     task_early:{label:'Завершить раньше на минуты',fields:{id:'string',minutes:'number'}},
@@ -1725,6 +1730,7 @@
       else if(n!=='exam_finish'&&n!=='task_delete'&&tk.status==='done')commandFail('Задача уже завершена');
       if(['task_shift','task_early','task_late'].includes(n)&&(tk.cat==='school'||tk.cat==='exam'))commandFail('Школа и экзамены защищены');
       if(n==='task_delete'&&tk.actualStart&&tk.status!=='done'&&tk.cat!=='school')commandFail('Начатая задача защищена');
+      if(n==='task_rename'&&(tk.cat==='school'||tk.cat==='exam'||a.title.length>60))commandFail('Нельзя переименовать эту задачу');
       if(n==='task_start'&&tk.actualStart)commandFail('Учёт уже запущен');
       if(n==='task_early'&&(a.minutes<1||a.minutes>=tk.end-tk.start))commandFail('Недопустимое время');
       if(n==='task_late'&&![10,20,30].includes(a.minutes))commandFail('Выбери 10, 20 или 30 минут');
@@ -1737,6 +1743,8 @@
       if(n==='exam_start'&&(tk.cat!=='exam'||a.minutes<1||a.minutes>300||examSession&&examRemaining()>0))commandFail('Нельзя запустить экзамен');
       if(n==='exam_finish'&&(!examSession||examSession.id!==a.id))commandFail('Нет такого активного экзамена');
     }
+    if(n==='sleep_schedule'&&(!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.wake)||a.minutes<360||a.minutes>720))commandFail('Проверь время и длительность сна');
+    if(n==='bedtime'&&(!/^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)||((state.settings.wake-toMin(a.time)+1440)%1440)<360||((state.settings.wake-toMin(a.time)+1440)%1440)>720))commandFail('Отбой должен оставлять 6–12 часов сна');
     if(n==='page'&&!['home','plan','ai','stats'].includes(a.page))commandFail('Неизвестная страница');
     if(n==='open'&&!Object.prototype.hasOwnProperty.call(controlScreens,a.screen))commandFail('Неизвестное окно');
     if(/^focus_(pause|skip|stop)$/.test(n)&&!focus.id)commandFail('Фокус не запущен');
@@ -1779,6 +1787,9 @@
     switch(n){
       case 'page':return call('betaPage',{page:a.page});
       case 'open':return call(controlScreens[a.screen]);
+      case 'task_rename':return mutate(function(){findTask(a.id).title=a.title.trim();},null);
+      case 'sleep_schedule':return mutate(function(){state.settings.wake=toMin(a.wake);state.settings.sleep=a.minutes/60;},null);
+      case 'bedtime':return mutate(function(){state.settings.sleep=((state.settings.wake-toMin(a.time)+1440)%1440)/60;},null);
       case 'task_start':return call('trackStart',a);
       case 'task_done':return call('finish',{id:a.id,freed:0});
       case 'task_early':return call('finish',{id:a.id,freed:a.minutes});
@@ -1840,7 +1851,7 @@
     catalog:controlCatalog,validate:commandValidate,execute:commandExecute,
     snapshot:function(){return JSON.stringify([state.date,state.schoolSkip,state.tasks,state.timetable,state.exams,state.settings,state.fatigue,state.tomorrow,state.presets,state.presetWeek,state.routineRanges,state.mascotChoice,focus.id,focus.paused,examSession&&[examSession.id,examSession.end,examSession.left],player.cat]);},
     context:function(q){
-      var d={today:NP.dayKey(new Date()),schoolRemoved:!!state.schoolSkip};
+      var d={today:NP.dayKey(new Date()),schoolRemoved:!!state.schoolSkip};if(/сон|сна|спат|отбо|подъ[её]м|просып|ложиться/.test(q))d.sleep={wake:fmt(state.settings.wake),bedtime:fmt(bedtime()),hours:state.settings.sleep};
       if(/задач|школ|урок|домаш|фокус|таймер|удал|заверш|перен|начн|начат|готов|прогресс|сделал|экзамен|работ|смен/.test(q))d.tasks=state.tasks.slice(0,30).map(function(x){return [x.id,taskTitle(x).slice(0,45),x.cat,x.status,fmt(x.start),fmt(x.end)];});
       if(/экзамен/.test(q))d.exams=state.exams.map(function(x){return [x.id,x.subject,x.date];});
       if(/пресет|шаблон|рутин/.test(q)){d.presets=presetList().map(function(x){return [x.id,x.name];});var matching=presetList().filter(function(x){return q.includes(x.name.toLowerCase());});if(matching.length===1)d.presetBlocks=matching[0].tasks.slice(0,20).map(function(b){return {title:taskTitle(b).slice(0,45),cat:b.cat,start:fmt(b.start),end:fmt(b.end)};});d.week=state.presetWeek;if(/рутин|период/.test(q))d.routines=state.routineRanges.slice(0,15).map(function(x,i){return [i,x.preset,x.from,x.to,x.days];});}
@@ -1851,7 +1862,7 @@
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
-    var act = el.dataset.act, fn = A[act];
+    var act = el.dataset.act, fn = Object.prototype.hasOwnProperty.call(A,act)?A[act]:null;
     if (!fn) return;
     if (act === 'scrim' && e.target !== el) return;
     var snd = Object.prototype.hasOwnProperty.call(SOUND, act) ? SOUND[act] : 'tap';

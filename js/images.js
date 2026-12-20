@@ -42,6 +42,7 @@
   function shrink(file, side) {
     return new Promise(function (resolve, reject) {
       function draw(src, w, h, done) {
+        if(!w||!h||w*h>40000000){if(done)done();reject(fail('big'));return;}
         var k = Math.min(1, side / Math.max(w, h));
         var cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
         var c = document.createElement('canvas'); c.width = cw; c.height = ch;
@@ -66,8 +67,8 @@
   /* добавить картинку из файла; вернёт её номер. side: длинная сторона (для аватарки хватит 400).
      Ошибки: type, big, read, store, unsupported */
   IMG.add = function (file, side) {
-    if (!file || !/^image\//.test(file.type || '')) return Promise.reject(fail('type'));
-    if (file.size > MAX_FILE) return Promise.reject(fail('big'));
+    if (!file || !/^image\/(jpeg|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.type || '')) return Promise.reject(fail('type'));
+    if (file.size <= 0 || file.size > MAX_FILE) return Promise.reject(fail('big'));
     return shrink(file, side || MAX_SIDE).then(function (blob) {
       var id = NP.newId('i');
       return tx('readwrite', function (s) { return s.put(blob, id); }).then(function () { return id; });

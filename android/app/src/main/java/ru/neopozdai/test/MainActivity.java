@@ -12,13 +12,15 @@ public class MainActivity extends Activity {
  private WebView web; private ValueCallback<Uri[]> pending; private CloudBridge cloud;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  WebView.setWebContentsDebuggingEnabled(false);
   web=new WebView(this); setContentView(web);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
   s.setAllowFileAccess(false); s.setAllowContentAccess(true);
   s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   cloud=new CloudBridge(this,web);web.addJavascriptInterface(cloud,"NPCloud");
   web.setWebViewClient(new WebViewClient(){
-   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){cloud.setTrustedPage(false);super.onPageStarted(v,url,icon);}
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);cloud.setTrustedPage("file:///android_asset/neopozdai.html".equals(url));if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
     Uri u=r.getUrl();
     if("np-clean-models".equals(u.getScheme())){
