@@ -1,0 +1,7 @@
+title = "Neopozdai secret scanning"
+[extend]
+useDefault = true
+[[rules]]
+id = "cloudru-foundation-key"
+description = "Possible Cloud.ru Foundation Models credential"
+regex = '''[A-Za-z0-9_-]{40,64}\.[a-fA-F0-9]{32}'''
