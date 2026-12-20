@@ -177,5 +177,5 @@ async function respond(text,opts){
   return {answer:'Не удалось найти проверяемое решение: '+String(e.message||e).slice(0,180)+'. Расписание не изменено.',source:'local'};
  }
 }
-NP.aiProvider={available:available,selectTools:selectTools,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Облачный ИИ работает","actions":[]}',o)).slice(0,500);},consent:consent,eligible:eligible,setConsent:setConsent,configured:configured,model:{id:'GigaChat AI Studio'},cloudEnabled:true};
+NP.aiProvider={available:available,selectTools:selectTools,respond:respond,apply:apply,propose:propose,report:report,generate:generate,chat:async function(t,o){return (await respond(t,o)).answer;},test:async function(o){return (await generate('Верни только JSON {"answer":"Облачный ИИ работает","actions":[]}',o)).slice(0,500);},consent:consent,eligible:eligible,setConsent:setConsent,configured:configured,model:{id:'Cloud.ru Foundation Models'},cloudEnabled:true};
 })(window);
