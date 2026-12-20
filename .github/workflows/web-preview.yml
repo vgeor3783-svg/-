@@ -1,0 +1,49 @@
+name: Web preview — verify and package
+on:
+  push:
+    branches: [neopozdai-web-preview]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify planner and web preview
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+          node tests/guest-mode.test.cjs
+          node tests/agent-week.test.cjs
+          node tests/app-control.test.cjs
+          node tests/cloud-chat.test.cjs
+          node tests/school-skip.test.cjs
+          node tests/web-preview.test.cjs
+          node web/build.mjs
+      - name: Scan only publishable assets for secrets
+        run: |
+          docker run --rm --network none -v "$PWD/dist-web:/site:ro" -v "$PWD/.gitleaks.toml:/rules.toml:ro" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /site --config /rules.toml --redact=100 --no-banner
+      - name: Browser smoke test
+        run: |
+          python3 -m http.server 8765 --directory dist-web >/tmp/np-web-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in {1..10}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom 'http://127.0.0.1:8765/?app=1' >/tmp/np-web-dom.html 2>/tmp/np-chrome.log
+          grep -q 'studio-days' /tmp/np-web-dom.html
+          grep -q 'web-app-tools' /tmp/np-web-dom.html
+      - name: ZIP web assets
+        run: |
+          (cd dist-web && zip -qr ../Neopozdai-Web-Preview.zip .)
+          sha256sum Neopozdai-Web-Preview.zip > Neopozdai-Web-Preview.zip.sha256
+      - name: Publish private deployment package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "web-preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" Neopozdai-Web-Preview.zip Neopozdai-Web-Preview.zip.sha256 --target "$GITHUB_SHA" --title "Неопоздай Web 4.2 — локальная тестовая версия" --notes "ZIP содержит только публичные веб-ресурсы. Облачный ИИ, аккаунты и Pro выключены. Размещение на хостинге отдельно; проверка исторических находок продолжается." --prerelease

@@ -1,12 +1,74 @@
 <!doctype html>
-<!-- index.html: стартовая страница для GitHub Pages, сразу открывает приложение -->
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=neopozdai.html">
-<title>НеОпоздай</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E9F0FA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0F1A" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="НеОпоздай">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Время не выбирают. Выбирают, как им распорядиться. Планировщик дня для школьников.">
+<title>Неопоздай — веб-планировщик</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22%D0%9D%D0%B5%D0%9E%D0%BF%D0%BE%D0%B7%D0%B4%D0%B0%D0%B9%22%2C%22short_name%22%3A%22%D0%9D%D0%B5%D0%9E%D0%BF%D0%BE%D0%B7%D0%B4%D0%B0%D0%B9%22%2C%22description%22%3A%22%D0%A2%D0%B2%D0%BE%D0%B9%20%D0%BF%D0%BB%D0%B0%D0%BD.%20%D0%A2%D0%B2%D0%BE%D0%B9%20%D1%80%D0%B8%D1%82%D0%BC.%20%D0%9F%D0%BB%D0%B0%D0%BD%D0%B8%D1%80%D0%BE%D0%B2%D1%89%D0%B8%D0%BA%20%D0%B4%D0%BD%D1%8F%20%D0%B4%D0%BB%D1%8F%20%D1%88%D0%BA%D0%BE%D0%BB%D1%8C%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2.%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23E9F0FA%22%2C%22theme_color%22%3A%22%232F6FEB%22%2C%22lang%22%3A%22ru%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage/svg%2Bxml%2C%253Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20100%27%253E%253Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2750%27%20fill%3D%27%25232F6FEB%27/%253E%253Cpath%20d%3D%27M50%2025v30l18%2010%27%20stroke%3D%27white%27%20stroke-width%3D%278%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27/%253E%253C/svg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image/svg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%232F6FEB'/%3E%3Cpath d='M50 25v30l18 10' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%232F6FEB'/%3E%3Cpath d='M50 25v30l18 10' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; manifest-src 'self' data:; media-src 'self' blob: data:; worker-src 'self';">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/web.css">
 </head>
-<body>
-<p><a href="neopozdai.html">Открыть «НеОпоздай»</a></p>
-</body>
-</html>
+<body class="web-landing-active">
+<section id="web-landing" class="web-landing" aria-labelledby="web-title">
+ <header class="web-head"><a class="web-brand" href="./"><span class="web-logo" aria-hidden="true">◷</span>Неопоздай<span class="web-version">WEB / 4.2</span></a><button type="button" class="web-btn web-small" data-web-start>Открыть приложение</button></header>
+ <main class="web-content">
+ <div class="web-hero">
+ <div class="web-copy"><p class="web-kicker">ПЛАНИРОВЩИК НОВОГО ПОКОЛЕНИЯ</p><h1 id="web-title">Твоё время.<br><span>Твои правила.</span></h1><p class="web-description">Мы не выбираем время, а выбираем, как им распорядиться. Планируй учёбу, работу и отдых в одном месте.</p>
+ <div class="web-cta"><button class="web-btn" type="button" data-web-start>Начать бесплатно <span aria-hidden="true">↗</span></button><button class="web-btn web-secondary" type="button" data-web-import>Импортировать JSON</button></div><p class="web-note">Без регистрации и оплаты. Данные хранятся в твоём браузере.</p></div>
+ <div class="web-preview" aria-label="Пример интерфейса планировщика"><div class="web-preview-head"><span>Твой день</span><small>ПРИМЕР</small></div><div class="web-preview-bento"><div class="web-ring"><svg viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="73" fill="none" stroke="#304665" stroke-width="14"/><g transform="rotate(-90 90 90)" fill="none" stroke-width="14" stroke-linecap="round"><circle cx="90" cy="90" r="73" stroke="#8db5ff" stroke-dasharray="116 343"/><circle cx="90" cy="90" r="73" stroke="#c5a5ff" stroke-dasharray="70 389" stroke-dashoffset="-132"/><circle cx="90" cy="90" r="73" stroke="#6bdfbd" stroke-dasharray="65 394" stroke-dashoffset="-220"/><circle cx="90" cy="90" r="73" stroke="#8db5ff" stroke-dasharray="100 359" stroke-dashoffset="-307"/></g><text x="90" y="92" text-anchor="middle" fill="white" font-size="38" font-weight="700">3/8</text><text x="90" y="111" text-anchor="middle" fill="#c6d3e9" font-size="12">выполнено</text></svg></div><div class="web-metrics"><div><small>Сейчас</small><b>16:40</b></div><div><small>Отбой</small><b>23:00</b></div><div><small>Осталось</small><b>5 дел</b></div></div></div>
+ <div class="web-mini-task"><span>08:00</span><b>Учёба</b><small>100%</small></div><div class="web-mini-task"><span>17:00</span><b>Работа</b><small>30%</small></div><div class="web-mini-task"><span>21:30</span><b>Отдых</b><small>0%</small></div></div></div>
+ <div class="web-features"><article><span>01 / ПЛАН</span><h2>Весь день на виду.</h2><p>Кольцо дня, компактные задачи, неделя и пресеты.</p></article><article><span>02 / ФОКУС</span><h2>Двигайся в своём ритме.</h2><p>Отмечай прогресс, запускай таймер и ставь дела на паузу.</p></article><article><span>03 / ДАННЫЕ</span><h2>Твой план с тобой.</h2><p>Переноси резервные копии между Android и браузером.</p></article></div>
+ <section class="web-transfer" id="web-drop" aria-labelledby="web-transfer-title"><div><p class="web-kicker">ПЕРЕНОС ДАННЫХ</p><h2 id="web-transfer-title">Уже есть расписание?</h2><p>Выбери или перетащи JSON-файл, экспортированный из «Неопоздай». Файл читается на устройстве, перед заменой данных появится подтверждение.</p></div><button type="button" class="web-btn" data-web-import>Выбрать файл .json</button></section>
+ <div class="web-legal"><b>Открытая тестовая версия.</b> Не вводи реальные персональные данные. Облачный ИИ, аккаунты, синхронизация и Pro пока отключены. При очистке браузера данные могут исчезнуть — сохраняй резервные копии. Хостинг получает обычные сетевые метаданные.</div>
+ </main><footer class="web-footer"><span>Неопоздай · Web Preview</span><span>Бесплатное локальное планирование</span></footer>
+</section>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="app" id="app">
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="brand-mark" id="brand-mark"></div>
+      <div>
+        <div class="brand-name">НеОпоздай</div>
+        <div class="brand-tag" id="brand-tag">Время не выбирают. Выбирают, как им распорядиться.</div>
+      </div>
+    </div>
+    <button type="button" class="who" id="who" data-act="openSettings" data-tour="settings" aria-label="Настройки" hidden></button>
+  </header>
+  <main id="main"></main>
+</div>
+<button type="button" class="fab" id="fab" data-act="openAdd" data-tour="add" aria-label="Добавить задачу" hidden></button>
+<input type="file" id="import-file" accept=".json,application/json" hidden>
+<input type="file" id="img-file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/heic,image/heif,image/avif" hidden>
+<input type="file" id="ics-file" accept=".ics,text/calendar" hidden>
+<div class="focus glass" id="focus" role="region" aria-live="off" hidden></div>
+<div class="player glass" id="player" hidden></div>
+<div id="sheet"></div>
+<div id="toast" aria-live="polite"></div>
+
+<script src="js/web-mode.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/core.js"></script>
+<script src="js/images.js"></script>
+<script src="js/reminders.js"></script>
+<script src="js/mascot.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/ai-provider.js"></script>
+<script src="js/ai-insights.js"></script>
+<script src="js/app-control.js"></script>
+<script src="js/ui.js"></script>
+
+<script src="js/web-entry.js"></script>
+</body></html>

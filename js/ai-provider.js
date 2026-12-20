@@ -7,12 +7,12 @@ function confirmGuestAdult(){if(!NP.state.profile||NP.state.profile.guest!==true
 function clearGuestAdult(){w.localStorage.removeItem(guestAgeKey);setConsent(false);}
 function consent(){try{return eligible()&&w.localStorage.getItem(consentKey)==='yes';}catch(e){return false;}}
 function setConsent(value){if(value&&!eligible())throw Error('Закрытая бета 18+');if(value)w.localStorage.setItem(consentKey,'yes');else{w.localStorage.removeItem(consentKey);cancel();}}
-function configured(){try{return !!(w.NPCloud&&w.NPCloud.ready());}catch(e){return false;}}
+function configured(){if(w.NP_WEB_PREVIEW)return false;try{return !!(w.NPCloud&&w.NPCloud.ready());}catch(e){return false;}}
 function available(){return configured()&&consent();}
 function cancel(reason){if(!pending)return;var p=pending;pending=null;p.clean();try{w.NPCloud.cancel();}catch(e){}p.reject(Error(typeof reason==='string'?reason:'Отменено пользователем'));}
 w.__npCloudResult=function(id,value,error){if(!pending||pending.id!==id)return;var p=pending;pending=null;p.clean();if(error)p.reject(Error(error));else p.resolve(value);};
 function generate(prompt,opts){
- opts=opts||{};if(!consent())return Promise.reject(Error('Облачный ИИ отключён. Включите его в чате.'));
+ opts=opts||{};if(w.NP_WEB_PREVIEW)return Promise.reject(Error('Облачный ИИ в веб-превью отключён'));if(!consent())return Promise.reject(Error('Облачный ИИ отключён. Включите его в чате.'));
  if(!configured()||pending)return Promise.reject(Error('Облачный шлюз не настроен или занят'));
  if(prompt.length>18000)return Promise.reject(Error('Слишком большой запрос'));
  if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\+?\d[\s()-]*){10,}|(?:пароль|паспорт|снилс|password|passport|api[_ -]?key)/i.test(prompt.replace(/"u\d{13}(?:_\d{1,3})?"/g,'"[task-id]"'))||/[A-Za-z0-9_-]{40,64}\.[a-fA-F0-9]{32}/.test(prompt))return Promise.reject(Error('В запросе могут быть личные данные. Уберите их.'));

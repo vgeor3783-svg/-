@@ -14,18 +14,19 @@
 
   function newUi() { return { sheet: null, enter: true, pop: null, dayOffset:0, expandedTask:null, exportDays: 30, importData: null, imgTarget: null, cal: { daily: true, school: true, tasks: true } }; }
   var ui = newUi();
+  var webMode=!!window.NP_WEB_PREVIEW;
   var toastTimer = null;
   function extra(ru,en,es){return NP.i18n.lang==='en'?en:NP.i18n.lang==='es'?es:ru;}
   var legalVersion='2026-12-03-test', legalKey='np-legal-v1', aiPermissionKey='np-ai-permission-v1';
   function readFlag(k){try{return localStorage.getItem(k)===legalVersion;}catch(e){return false;}}
   function writeFlag(k,v){try{if(v)localStorage.setItem(k,legalVersion);else localStorage.removeItem(k);}catch(e){}}
-  var legalAccepted=readFlag(legalKey), externalAllowed=false;
+  var legalAccepted=webMode||readFlag(legalKey), externalAllowed=false;
   function allowExternal(){return NP.aiProvider.eligible()&&NP.aiProvider.consent();}
   function legalPanel(){
     return '<div class="reg"><h1>'+esc(extra('Правила тестовой версии','Test version terms','Condiciones de prueba'))+'</h1><div class="reg-card glass">'+legalText()+
     '<label><input id="legal-accept" type="checkbox"> '+esc(extra('Принимаю условия лицензии','I accept the license','Acepto la licencia'))+'</label><p><label><input id="privacy-read" type="checkbox"> '+esc(extra('Ознакомился с политикой','I have read the privacy notice','He leído el aviso de privacidad'))+'</label></p><p id="legal-error" class="err"></p><button type="button" class="btn btn-primary btn-block" data-act="acceptLegal">'+esc(extra('Продолжить','Continue','Continuar'))+'</button></div></div>';
   }
-  function legalText(){return '<p>'+esc(extra('Тестовый планировщик предоставляется бесплатно для личного использования. Проверяйте расписание и результаты ИИ. Не распространяйте код без разрешения, кроме предусмотренных законом и сторонними лицензиями случаев. Обязательные права пользователя сохраняются.','Free test planner for personal use. Verify schedules and AI output. Do not redistribute code without permission except as allowed by law or third-party licenses. Mandatory user rights remain intact.','Planificador de prueba gratuito para uso personal. Verifica horarios y resultados de IA. No redistribuyas código sin permiso salvo lo permitido por ley o licencias de terceros. Se mantienen los derechos obligatorios.'))+'</p><p>'+esc(extra('Профиль, задачи и расписание хранятся на устройстве; фото — в IndexedDB. QR и экспорт могут содержать личные данные. Внешние сервисы получают запросы, фото или сетевые метаданные при использовании. Не вводите реальные персональные данные. Реквизиты правообладателя и политика для публичного выпуска ещё не утверждены.','Profile, tasks and schedule are stored locally; photos in IndexedDB. QR and exports may contain personal data. External services receive requests, photos or network metadata when used. Do not enter real personal data. Publisher details and public release policy are not finalized.','Perfil, tareas y horario se guardan localmente; fotos en IndexedDB. QR y exportaciones pueden incluir datos personales. Servicios externos reciben solicitudes, fotos o metadatos de red al usarlos. No introduzcas datos personales reales. Los datos del editor y la política pública aún no están aprobados.'))+'</p>';}
+  function legalText(){if(webMode)return '<p>Открытая локальная тестовая версия. Регистрация, облачный ИИ, синхронизация и платежи отключены. Задачи и настройки хранятся в браузере; фото — в IndexedDB. Не вводите реальные персональные данные. При очистке браузера данные могут исчезнуть. Сохраняйте JSON-копии. Хостинг получает обычные сетевые метаданные. При открытии внешних музыкальных ссылок действуют условия стороннего сайта.</p>';return '<p>'+esc(extra('Тестовый планировщик предоставляется бесплатно для личного использования. Проверяйте расписание и результаты ИИ. Не распространяйте код без разрешения, кроме предусмотренных законом и сторонними лицензиями случаев. Обязательные права пользователя сохраняются.','Free test planner for personal use. Verify schedules and AI output. Do not redistribute code without permission except as allowed by law or third-party licenses. Mandatory user rights remain intact.','Planificador de prueba gratuito para uso personal. Verifica horarios y resultados de IA. No redistribuyas código sin permiso salvo lo permitido por ley o licencias de terceros. Se mantienen los derechos obligatorios.'))+'</p><p>'+esc(extra('Профиль, задачи и расписание хранятся на устройстве; фото — в IndexedDB. QR и экспорт могут содержать личные данные. Внешние сервисы получают запросы, фото или сетевые метаданные при использовании. Не вводите реальные персональные данные. Реквизиты правообладателя и политика для публичного выпуска ещё не утверждены.','Profile, tasks and schedule are stored locally; photos in IndexedDB. QR and exports may contain personal data. External services receive requests, photos or network metadata when used. Do not enter real personal data. Publisher details and public release policy are not finalized.','Perfil, tareas y horario se guardan localmente; fotos en IndexedDB. QR y exportaciones pueden incluir datos personales. Servicios externos reciben solicitudes, fotos o metadatos de red al usarlos. No introduzcas datos personales reales. Los datos del editor y la política pública aún no están aprobados.'))+'</p>';}
   var reportText='',reportBusy=false,reportDays=7,proposal=null;
   var rewardMascots=[{id:'classic',n:0,name:'Claude'},{id:'pixel',n:3,name:'Codex'},{id:'gpt',n:7,name:'ChatGPT'},{id:'orbit',n:14,name:'Gemini'},{id:'spark',n:21,name:'Grok'},{id:'wave',n:30,name:'DeepSeek'},{id:'qwen',n:60,name:'Qwen'},{id:'nova',n:100,name:'Legendary'}];
   function presetsBuilt(){var school=NP.TEMPLATE[0],base=NP.TEMPLATE.map(function(x){return Object.assign({},x,{status:'pending',shiftedBy:0});});function make(id,title,tasks){return {id:id,name:title,tasks:tasks};}return [make('study',extra('Учебный день','Study day','Día de estudio'),base),make('exam',extra('Подготовка к экзаменам','Exam preparation','Preparación de exámenes'),base.map(function(x){return Object.assign({},x,{title:x.cat==='exam'?extra('Подготовка к экзаменам','Exam preparation','Preparación de exámenes'):x.title});})),make('rest',extra('Выходной','Day off','Día libre'),[{id:'r1',title:extra('Отдых','Rest','Descanso'),cat:'rest',start:600,end:720},{id:'r2',title:extra('Личное время','Personal time','Tiempo personal'),cat:'other',start:900,end:1020}])];}
@@ -452,6 +453,7 @@
  var quickInstruction='';
  function quickPromptButtons(){return '<div class="beta-quick-prompts"><p class="fine">'+esc(extra('Быстрые запросы','Quick prompts','Consultas rápidas'))+'</p>'+quickPrompts.map(function(x,i){return '<button type="button" class="btn btn-ghost" data-act="aiQuick" data-i="'+i+'" '+(ai.busy?'disabled':'')+'>'+esc(extra(x[1],x[2],x[3]))+'</button>';}).join('')+'</div>';}
   function aiCard() {
+    if(webMode)return '<section class="composer glass qchat"><div class="composer-head"><span class="spark">'+I('spark')+'</span><div><h2>Локальный помощник</h2><p class="lead">Облачный ИИ пока отключён в веб-версии.</p></div></div><p class="fine">Расчёт свободного времени и статистики выполняется на устройстве.</p><div class="qchat-tools"><button class="btn btn-ghost" data-act="qChatFree" '+(ai.busy?'disabled':'')+'>Свободное время</button><button class="btn btn-ghost" data-act="openReports">Отчёты</button></div><div class="qchat-log" id="qchat-log" role="log" aria-live="polite">'+betaChat.map(function(x){return '<article class="qchat-msg qchat-assistant"><p>'+esc(x.text)+'</p></article>';}).join('')+'</div><button class="btn btn-ghost btn-block" data-act="aiClearChat">Очистить</button></section>';
     var msg=betaChat.map(function(x,i){
       var proposal=x.proposal, changes=proposal&&proposal.changes||[];
       return '<article class="qchat-msg '+(x.role==='user'?'qchat-user':'qchat-assistant')+'"><b>'+esc(x.role==='user'?'Ты':(x.source==='local'?'Локальный алгоритм':'Облачный ИИ'))+'</b><p>'+esc(x.text)+'</p>'+(x.dataUsed&&x.dataUsed.length?'<small class="fine">Данные: '+esc(x.dataUsed.join(', '))+'</small>':'')+
@@ -691,7 +693,7 @@
     var travelOpts = [5, 10, 15, 20, 25, 30, 40, 50, 60].map(function (v) { return '<option value="' + v + '"' + (v === s.travel ? ' selected' : '') + '>' + esc(t('unit.min', { n: v })) + '</option>'; }).join('');
     var d = ui.exportDays;
     var rs = R.status();
-    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.2 · CLOUD.RU</p>' +
+    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">WEB / 4.2 · LOCAL</p>' +
       '<div class="me" style="margin-top:10px">' +
       (NP.img.supported ? '<button type="button" class="avatar-btn" data-act="addImg" data-ref="avatar" aria-label="' + esc(t('avatar.change')) + '">' + avatarHtml(true) + '<span class="avatar-cam">' + I('image') + '</span></button>' : avatarHtml(true)) +
       '<div style="min-width:0;flex:1"><b>' + esc(pr.guest?extra('Локальный режим','Local mode','Modo local'):pr.name) + '</b><small>'+(pr.guest?esc(extra('Без регистрации · данные на устройстве','No registration · on-device data','Sin registro · datos locales')):'@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) })) + '</small>' +
@@ -762,7 +764,7 @@
       '<button type="button" class="btn btn-ghost" data-act="pickIcs">' + te('ics.btn') + '</button></div></div>' +
       '<p class="note">' + te('data.note') + ' ' + te('store.note') + ' ' + te('img.note') + '</p></div>';
 
-    h += '<div class="set-group"><div class="set-title">Cloud.ru Foundation Models</div><div class="set-card pad"><p>ИИ подключается через личный ключ и интернет. Планировщик работает без подключения к ИИ.</p></div></div>';
+    if(!webMode)h += '<div class="set-group"><div class="set-title">Cloud.ru Foundation Models</div><div class="set-card pad"><p>ИИ подключается через личный ключ и интернет. Планировщик работает без подключения к ИИ.</p></div></div>';
     h += '<div class="set-group"><div class="set-title">' + te('set.help') + '</div><div class="set-card"><div class="row"><span class="row-ic">' + I('help') + '</span><div class="row-label">' + te('guide.row') + '<small>' + te('guide.row.sub') + '</small></div>' +
       '<button type="button" class="btn btn-ghost" data-act="openGuide">' + te('btn.show') + '</button></div></div></div>';
 
@@ -770,7 +772,7 @@
       '<div class="row"><span class="row-ic">' + I('health') + '</span><div class="row-label">' + te('soon.health') + '</div><span class="pill">' + te('pill.soon') + '</span></div>' +
       '<div class="row"><span class="row-ic">' + I('plan') + '</span><div class="row-label">' + te('soon.school') + '</div><span class="pill">' + te('pill.soon') + '</span></div></div></div>';
 
-    h += '<div class="set-group"><div class="pro-card"><div class="pro-badge">' + te('pill.soon') + '</div>' +
+    if(webMode)h+='<div class="set-group"><div class="set-card pad"><b>Pro · недоступно</b><p class="note">Подписки и оплата пока отключены.</p></div></div>';else h += '<div class="set-group"><div class="pro-card"><div class="pro-badge">' + te('pill.soon') + '</div>' +
       '<h2 style="font-size:18px">' + te('pro.title') + '</h2>' +
       '<p class="sub" style="margin:6px 0 0">' + te('pro.sub') + '</p>' +
       '<ul class="pro-list"><li>' + te('pro.1') + '</li><li>' + te('pro.2') + '</li><li>' + te('pro.3') + '</li><li>' + te('pro.4') + '</li></ul>' +
@@ -1013,7 +1015,7 @@
   }
   /* тексты, которые лежат прямо в HTML-странице, а не рисуются скриптом */
   function applyStatic() {
-    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.2';
+    document.getElementById('brand-tag').textContent = webMode?'WEB / 4.2 · LOCAL':'DAY STUDIO / 4.2';
     var fab = document.getElementById('fab');
     fab.innerHTML = I('plus') + te('fab');
     fab.setAttribute('aria-label', t('fab.aria'));
@@ -1045,7 +1047,8 @@
     main.className = ui.enter ? 'enter' : '';
     if(!legalAccepted){who.hidden=true;document.getElementById('fab').hidden=true;main.innerHTML=legalPanel();return;}
     document.body.classList.toggle('beta-navigation',!reg&&legalAccepted);
-    main.innerHTML = reg ? viewRegister() : (ui.fullOverview ? viewHome()+activityBlock()+betaInsightsCard() : viewHome(ui.page||'home'))+betaNav();
+    var webTools=webMode&&(!ui.page||ui.page==='home')?'<div class="web-app-tools glass"><span>Локальная веб-версия</span><div><button class="btn btn-ghost" data-act="pickFile">Импорт JSON</button><button class="btn btn-ghost" data-act="webExportAll">Экспорт</button></div></div>':'';
+    main.innerHTML = reg ? viewRegister() : webTools+ (ui.fullOverview ? viewHome()+activityBlock()+betaInsightsCard() : viewHome(ui.page||'home'))+betaNav();
     ui.enter = false;
     ui.pop = null;
     autosize();
@@ -1163,6 +1166,7 @@
   }
   function qrLink(code) { return location.origin + location.pathname + '#np=' + code; }
   function openQr() {
+    if(webMode){toast('Для переноса используйте JSON-файл',false);return;}
     ui.sheet = { type: 'qr' };
     render();
     if (location.protocol === 'file:') return;
@@ -1177,6 +1181,7 @@
   }
   /* открыли ссылку из QR-кода: убираем данные из адреса и предлагаем загрузить */
   function checkHashImport() {
+    if(webMode){if(location.hash.indexOf('#np=')===0)history.replaceState(null,'',location.pathname+location.search);return;}
     var h = location.hash;
     if (h.indexOf('#np=') !== 0) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -1249,8 +1254,8 @@
   var A = {
     acceptLegal:function(){if(!document.getElementById('legal-accept').checked||!document.getElementById('privacy-read').checked){document.getElementById('legal-error').textContent=extra('Отметь оба пункта','Check both boxes','Marca ambas casillas');return;}legalAccepted=true;writeFlag(legalKey,true);render();},
     openLegal:function(){ui.sheet={type:'legal'};render();},
-    toggleExternal:function(){if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(!NP.aiProvider.configured()){if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();else toast('Настройка доступна в Android APK',false);return;}if(NP.aiProvider.consent()){NP.aiProvider.setConsent(false);betaChat=[];ai.draft='';render();return;}ui.sheet={type:'cloudConsent'};render();},
-    gigaSettings:function(){if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();},
+    toggleExternal:function(){if(webMode)return;if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(!NP.aiProvider.configured()){if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();else toast('Настройка доступна в Android APK',false);return;}if(NP.aiProvider.consent()){NP.aiProvider.setConsent(false);betaChat=[];ai.draft='';render();return;}ui.sheet={type:'cloudConsent'};render();},
+    gigaSettings:function(){if(webMode)return;if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();},
     guestAdultConfirm:function(){var ck=document.getElementById('guest-adult-check');if(!ck||!ck.checked)return;NP.aiProvider.confirmGuestAdult();ui.sheet=null;render();A.toggleExternal();},
     cloudConsentAccept:function(){if(!NP.aiProvider.eligible()){toast(extra('Закрытая бета только 18+','Adult-only closed beta','Beta solo adultos'),false);return;}if(!NP.aiProvider.configured()){toast('Ключ GigaChat не подключён',false);return;}NP.aiProvider.setConsent(true);ui.sheet=null;render();},
     applyPhoto:function(){if(!photoPreview)return;photoPreview.forEach(function(d){state.timetable.days[d.day]={on:true,start:d.start,end:d.end,subjects:d.subjects};});state.timetable.on=true;photoPreview=null;NP.refreshToday();save();ui.sheet={type:'timetable'};render();},
@@ -1279,7 +1284,7 @@
     acceptProposal:function(){if(!proposal||state.presets.length>=20)return;var p=JSON.parse(JSON.stringify(proposal.preset)),chosen=Array.from(document.querySelectorAll('[data-adapt]:checked')).map(function(e){return proposal.changes[+e.value];});chosen.forEach(function(c){p.tasks[c.i].end=p.tasks[c.i].start+c.next;});p.tasks.sort(function(a,b){return a.start-b.start;});for(var i=1;i<p.tasks.length;i++){var d=p.tasks[i-1].end-p.tasks[i].start;if(d>0){p.tasks[i].start+=d;p.tasks[i].end+=d;}}if(p.tasks.some(function(t){return t.end>1440;})){toast(extra('План выходит за сутки','Plan exceeds one day','El plan supera un día'),false);return;}p.id=NP.newId('p');p.name=(p.name+' · '+extra('адаптация','adapted','adaptada')).slice(0,60);state.presets.push(p);save();proposal=null;ui.sheet={type:'presets'};render();},
     openReports:function(){reportText='';ui.sheet={type:'reports'};render();},
     reportPeriod:function(d){if(reportBusy)return;reportDays=['month','year'].indexOf(d.n)>=0?d.n:[1,7,30].indexOf(+d.n)>=0?+d.n:7;reportText='';render();},
-    requestReport:function(){if(reportBusy)return;if(!NP.aiProvider.available()){reportText=extra('Облачный ИИ пока отключён','Cloud AI is disabled','IA desactivada');render();return;}reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=String(s).slice(0,8000);}).catch(function(){reportText=extra('Не удалось получить локальный отчёт','Local report failed','Error de informe local');}).finally(function(){reportBusy=false;render();});},
+    requestReport:function(){if(reportBusy)return;if(!webMode&&!NP.aiProvider.available()){reportText=extra('Облачный ИИ пока отключён','Cloud AI is disabled','IA desactivada');render();return;}reportBusy=true;render();NP.aiReport(reportDays).then(function(s){reportText=String(s).slice(0,8000);}).catch(function(){reportText=extra('Не удалось получить локальный отчёт','Local report failed','Error de informe local');}).finally(function(){reportBusy=false;render();});},
     selectDay:function(d){var n=Number(d.offset);if(Number.isInteger(n)&&n>=0&&n<=6){ui.dayOffset=n;ui.expandedTask=null;ui.page='home';ui.fullOverview=false;render();}},
     taskExpand:function(d){if(findTask(d.id)){ui.expandedTask=ui.expandedTask===d.id?null:d.id;render();}},
     trackStart:function(d){var t=findTask(d.id);if(t&&t.status!=='done'&&!t.actualStart){t.actualStart=Date.now();t.pausedMs=0;t.pausedAt=null;save();render();}},
@@ -1451,6 +1456,7 @@
       else toast(t('toast.hello', { name: r.p.name }), false);
     },
     proInterest: function () {
+      if(webMode){toast('Pro пока отключён',false);return;}
       if (state.settings.proInterest) { toast(t('toast.pro.already'), false); return; }
       state.settings.proInterest = true;
       save();
@@ -1543,6 +1549,7 @@
       FX.play('add');
       toast(t('toast.exported'), false);
     },
+    webExportAll:function(){ui.exportDays=0;downloadExport();toast(t('toast.exported'),false);},
     pickFile: function () { document.getElementById('import-file').click(); },
     shareExport: function () {
       navigator.share({ files: [exportFile()], title: t('data.share.title') }).catch(function (e) {
@@ -1577,6 +1584,7 @@
       if (!ui.importData) return;
       NP.aiProvider.clearGuestAdult();
       NP.applyImport(ui.importData.data);
+      ui.dayOffset=0;ui.expandedTask=null;ui.page='home';
       ui.importData = null; ui.sheet = null; ui.enter = true;
       render(); window.scrollTo(0, 0);
       FX.play('cheer'); FX.haptic(20);

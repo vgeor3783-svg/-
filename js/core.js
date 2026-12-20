@@ -176,14 +176,14 @@
   }
   /* задачи и история могут прийти из файла, поэтому оставляем только корректные записи */
   function cleanTask(t) {
-    if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
+    if (!t || typeof t.title !== 'string' || !t.title.trim() || !Number.isFinite(t.start) || !Number.isFinite(t.end)) return null;
     var st = +t.start, en = +t.end;
     /* до 48 часов: сдвиги иногда уводят позднюю задачу за полночь, терять её при перезагрузке нельзя */
     if (!(st >= 0 && en <= 2880 && en > st)) return null;
     return {
       id: typeof t.id === 'string' && t.id ? t.id.slice(0, 40) : 'u' + Date.now() + Math.floor(Math.random() * 1000),
       title: t.title.trim().slice(0, 60), start: st, end: en,
-      cat: CATS[t.cat] ? t.cat : 'other',
+      cat: typeof t.cat==='string'&&Object.prototype.hasOwnProperty.call(CATS,t.cat) ? t.cat : 'other',
       fixedPresetSchool: t.cat==='school'&&t.fixedPresetSchool===true,
       status: t.status === 'done' ? 'done' : 'pending',
       shiftedBy: +t.shiftedBy > 0 ? +t.shiftedBy : 0,
@@ -208,7 +208,7 @@
     if (typeof v !== 'string' || !v.trim() || v.length > 500) return '';
     try {
       var u = new URL(v.trim());
-      return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
+      return u.protocol === 'https:' || (!window.NP_WEB_PREVIEW && u.protocol === 'http:') ? u.href : '';
     } catch (e) { return ''; }
   }
   function cleanMusic(m) {
@@ -229,6 +229,7 @@
   /* встроенный плеер: ссылка на плейлист -> адрес плеера сервиса, который играет прямо в приложении.
      null: этот сервис встроить нельзя, остаётся обычная ссылка. h: высота плеера; video: YouTube (16:9) */
   function musicEmbed(url) {
+    if(window.NP_WEB_PREVIEW)return null;
     var u;
     try { u = new URL(url); } catch (e) { return null; }
     if (u.protocol !== 'https:') return null;
@@ -324,7 +325,7 @@
     var base = freshState();
     if (s && Array.isArray(s.tasks)) {
       base.date = /^\d{4}-\d{2}-\d{2}$/.test(String(s.date)) ? s.date : base.date;
-      base.tasks = s.tasks.map(cleanTask).filter(Boolean);
+      base.tasks = s.tasks.slice(0,500).map(cleanTask).filter(Boolean);
       if(s.schoolSkip&&s.schoolSkip.date===base.date){var skipped=cleanTask(s.schoolSkip.task);if(skipped&&skipped.cat==='school'){base.schoolSkip={date:base.date,task:skipped};base.tasks=base.tasks.filter(function(x){return x.cat!=='school';});}}
       base.history = cleanHistory(s.history);
       base.presets = cleanPresets(s.presets); base.presetWeek = cleanPresetWeek(s.presetWeek,base.presets); base.routineRanges=cleanRoutineRanges(s.routineRanges,base.presets); base.streakRecord=Math.floor(clamp(s.streakRecord,0,100000,0)); base.mascotChoice=['classic','pixel','gpt','orbit','spark','wave','qwen','nova'].indexOf(s.mascotChoice)>=0?s.mascotChoice:'classic';
@@ -527,7 +528,8 @@
   function parseImport(text) {
     var obj;
     try { obj = JSON.parse(text); } catch (e) { return { ok: false, code: 'unreadable' }; }
-    if (!obj || obj.app !== FILE_APP || !obj.data) return { ok: false, code: 'notfile' };
+    if (!obj || obj.app !== FILE_APP || !obj.data || typeof obj.data!=='object' || Array.isArray(obj.data) || !Array.isArray(obj.data.tasks) || obj.data.tasks.length>500) return { ok: false, code: 'notfile' };
+    if (obj.version!=null&&(!Number.isInteger(obj.version)||obj.version<1))return {ok:false,code:'notfile'};
     if ((obj.version == null ? 1 : +obj.version) > FILE_VERSION) return { ok: false, code: 'newer' };
     var data = normalize(obj.data);
     if (!data.profile) return { ok: false, code: 'noprofile' };
@@ -695,6 +697,7 @@
     });
   }
   function syncInit() {
+    if(window.NP_WEB_PREVIEW)return;
     if (!(window.claude && typeof window.claude.use === 'function')) return;
     Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function (r) {
       if (!r[0] || !r[1]) return null;
