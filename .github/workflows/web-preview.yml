@@ -25,6 +25,7 @@ jobs:
           node tests/cloud-chat.test.cjs
           node tests/school-skip.test.cjs
           node tests/web-preview.test.cjs
+          node tests/site-update.test.cjs
           node web/build.mjs
       - name: Scan only publishable assets for secrets
         run: |
@@ -38,6 +39,32 @@ jobs:
           google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=5000 --dump-dom 'http://127.0.0.1:8765/?app=1' >/tmp/np-web-dom.html 2>/tmp/np-chrome.log
           grep -q 'studio-days' /tmp/np-web-dom.html
           grep -q 'web-app-tools' /tmp/np-web-dom.html
+      - name: Generate actual browser screenshots
+        run: |
+          mkdir -p dist-web/screens
+          python3 -m http.server 8765 --directory dist-web >/tmp/np-gallery-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in {1..10}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --force-device-scale-factor=1 --window-size=430,932 --virtual-time-budget=3000 --screenshot="$PWD/dist-web/screens/planner-mobile.png" 'http://127.0.0.1:8765/?app=1'
+          google-chrome --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --hide-scrollbars --force-device-scale-factor=1 --window-size=1280,900 --virtual-time-budget=3000 --screenshot="$PWD/dist-web/screens/planner-desktop.png" 'http://127.0.0.1:8765/?app=1'
+          test -s dist-web/screens/planner-mobile.png
+          test -s dist-web/screens/planner-desktop.png
+      - name: Include verified Android test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist-web/downloads
+          gh release download cloudru-test-9-1 --pattern Neopozdai-Cloudru-Test.apk --dir dist-web/downloads
+          cd dist-web/downloads
+          echo 'e7d0ba22fc88534b8aa8635170ed50f909765ebe3996c732a18569ca925540d6  Neopozdai-Cloudru-Test.apk' > Neopozdai-Cloudru-Test.apk.sha256
+          sha256sum -c Neopozdai-Cloudru-Test.apk.sha256
+          test "$(stat -c %s Neopozdai-Cloudru-Test.apk)" -lt 26214400
+          unzip -tq Neopozdai-Cloudru-Test.apk
+          scan_dir="$(mktemp -d)"
+          trap 'rm -rf "$scan_dir"' EXIT
+          unzip -q Neopozdai-Cloudru-Test.apk -d "$scan_dir"
+          docker run --rm --network none -v "$scan_dir:/site:ro" -v "$GITHUB_WORKSPACE/.gitleaks.toml:/rules.toml:ro" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /site --config /rules.toml --redact=100 --no-banner
       - name: ZIP web assets
         run: |
           (cd dist-web && zip -qr ../Neopozdai-Web-Preview.zip .)
@@ -46,4 +73,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "web-preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" Neopozdai-Web-Preview.zip Neopozdai-Web-Preview.zip.sha256 --target "$GITHUB_SHA" --title "Неопоздай Web 4.2 — локальная тестовая версия" --notes "ZIP содержит только публичные веб-ресурсы. Облачный ИИ, аккаунты и Pro выключены. Размещение на хостинге отдельно; проверка исторических находок продолжается." --prerelease
+          gh release create "web-preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" Neopozdai-Web-Preview.zip Neopozdai-Web-Preview.zip.sha256 --target "$GITHUB_SHA" --title "Неопоздай Web 4.2.1 — Pro и приложение" --notes "ZIP содержит только публичные веб-ресурсы. Облачный ИИ, аккаунты и Pro выключены. Размещение на хостинге отдельно; проверка исторических находок продолжается." --prerelease
