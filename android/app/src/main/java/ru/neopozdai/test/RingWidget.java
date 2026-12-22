@@ -10,7 +10,7 @@ public final class RingWidget extends AppWidgetProvider{
   JSONObject s=DayWidget.snapshot(c);boolean ok=DayWidget.valid(s);int total=ok?s.optInt("total"):0,done=ok?s.optInt("done"):0;
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_ring);
   v.setImageViewBitmap(R.id.widget_ring,DayWidget.ring(done,total,DayWidget.color(s),ok));
-  JSONObject task=DayWidget.current(s);
+  JSONObject task=DayWidget.ringTask(s);
   v.setContentDescription(R.id.widget_ring,(ok?"Выполнено "+done+" из "+total:"План не обновлён")+(task!=null?". Нажми, чтобы завершить текущую задачу":". Нажми, чтобы открыть план"));
   v.setOnClickPendingIntent(R.id.widget_ring,task==null?DayWidget.open(c):DayWidget.finish(c,task));return v;
  }

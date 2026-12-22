@@ -32,6 +32,7 @@ jobs:
           node tests/guest-mode.test.cjs
           node tests/agent-week.test.cjs
           node tests/widget.test.cjs
+          node tests/overdue-reminder.test.cjs
       - name: Install SDK
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"

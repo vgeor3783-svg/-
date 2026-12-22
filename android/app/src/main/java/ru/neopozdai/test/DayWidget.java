@@ -96,6 +96,11 @@ public final class DayWidget extends AppWidgetProvider {
   JSONObject chosen=choose(s.optJSONArray("tasks"),now);
   return chosen!=null&&chosen.optInt("start")<=now&&!chosen.optString("ref").isEmpty()?chosen:null;
  }
+ static JSONObject ringTask(JSONObject s){
+  JSONObject t=current(s);if(t==null)return null;
+  LocalTime clock=LocalTime.now();int now=clock.getHour()*60+clock.getMinute();
+  return (t.optBoolean("started")||(t.optInt("start")<=now&&now<t.optInt("end")))?t:null;
+ }
  static PendingIntent finish(Context c,JSONObject task){
   String cap=c.getSharedPreferences(STORE,Context.MODE_PRIVATE).getString(CAP,"");
   if(cap.isEmpty()||task==null||task.optString("ref").isEmpty())return open(c);
