@@ -1,0 +1,15 @@
+(function(){'use strict';
+ const by=id=>document.getElementById(id),status=by('account-status'),title=by('account-title');
+ const emailForm=by('account-email-form'),codeForm=by('account-code-form'),profile=by('account-profile'),offline=by('account-offline');
+ let email='',busy=false;
+ function view(name,message){for(const [k,e] of [['email',emailForm],['code',codeForm],['profile',profile],['offline',offline]])e.hidden=k!==name;status.textContent=message||'';title.textContent=name==='profile'?'Твой профиль':'Личный кабинет';}
+ function renderUser(user){by('account-user-email').textContent=user.email;by('account-name').value=user.name||'';email='';by('account-email').value='';by('account-code').value='';by('account-consent').checked=false;view('profile','Ты вошёл в аккаунт.');}
+ async function api(route,body){const r=await fetch('/api/account/'+route,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:body===undefined?{'Accept':'application/json'}:{'Content-Type':'application/json','Accept':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});let data;try{data=await r.json();}catch(e){throw Error('Сервер кабинета недоступен.');}if(!r.ok||!data.ok){const e=Error(data.error||'Не удалось выполнить запрос.');e.code=r.status;throw e;}return data;}
+ async function task(fn){if(busy)return;busy=true;const buttons=[...document.querySelectorAll('.account-panel button')];buttons.forEach(b=>b.disabled=true);try{await fn();}catch(e){if(e.code===401&& !profile.hidden){view('email','Сессия истекла. Войди снова.');}else status.textContent=e.message;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}}
+ emailForm.addEventListener('submit',e=>{e.preventDefault();task(async()=>{email=by('account-email').value.trim().toLowerCase();await api('request-code',{email,consent:by('account-consent').checked});by('account-code').value='';view('code','Если адрес приглашён, код придёт на почту.');});});
+ codeForm.addEventListener('submit',e=>{e.preventDefault();task(async()=>{const token=by('account-code').value;by('account-code').value='';const d=await api('verify-code',{email,token,consent:by('account-consent').checked});renderUser(d.user);});});
+ by('account-back').addEventListener('click',()=>{by('account-code').value='';view('email','Введи адрес для нового кода.');});
+ by('account-name-form').addEventListener('submit',e=>{e.preventDefault();task(async()=>{const d=await api('profile',{name:by('account-name').value});renderUser(d.user);status.textContent='Профиль сохранён.';});});
+ by('account-logout').addEventListener('click',()=>task(async()=>{await api('logout',{});by('account-name').value='';by('account-user-email').textContent='';view('email','Ты вышел из аккаунта.');}));
+ api('session').then(d=>d.user?renderUser(d.user):view('email','Войди по одноразовому коду.')).catch(()=>view('offline','Сервис аккаунтов ещё не подключён.'));
+})();
