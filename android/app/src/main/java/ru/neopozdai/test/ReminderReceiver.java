@@ -11,26 +11,31 @@ public class ReminderReceiver extends BroadcastReceiver {
  static PendingIntent alarm(Context c,int id){
   return PendingIntent.getBroadcast(c,id,new Intent(c,ReminderReceiver.class).putExtra("id",id),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
  }
- static synchronized void replace(Context c,String json) {
+ static synchronized void replace(Context c,String json) {replace(c,json,false);}
+ static synchronized void replace(Context c,String json,boolean force) {
   try {
    JSONArray next=new JSONArray(json); if(next.length()>300)return;
    SharedPreferences p=c.getSharedPreferences(PREF,0);
    JSONArray prev=new JSONArray(p.getString("schedule","[]"));
    AlarmManager a=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
-   for(int i=0;i<prev.length();i++)a.cancel(alarm(c,prev.getJSONObject(i).getInt("id")));
+   JSONObject fired=new JSONObject(p.getString("fired","{}"));
    JSONArray clean=new JSONArray();
    long now=System.currentTimeMillis();
+   JSONObject retainedFired=new JSONObject();java.util.Iterator<String> keys=fired.keys();while(keys.hasNext()){String key=keys.next();long at=fired.optLong(key,0);if(at>now-86400000&&at<=now)retainedFired.put(key,at);}
+   java.util.HashSet<Integer> ids=new java.util.HashSet<>();
    for(int i=0;i<next.length();i++){
     JSONObject x=next.getJSONObject(i);long at=x.getLong("at");
-    if(at<=now||at>now+8L*86400000)continue;
-    int id=x.getInt("id");if(id<=0)continue;
-    JSONObject y=new JSONObject();y.put("id",id);y.put("at",at);
+    boolean overdue=x.optBoolean("overdue",false);if(!ReminderPolicy.eligible(at,now,overdue))continue;
+    int id=x.getInt("id");if(id<=0||retainedFired.has(id+":"+at)||!ids.add(id))continue;
+    JSONObject y=new JSONObject();y.put("id",id);y.put("at",at);y.put("overdue",overdue);
     String title=x.optString("title","НеОпоздай"),body=x.optString("body","");
     y.put("title",title.substring(0,Math.min(title.length(),120)));y.put("body",body.substring(0,Math.min(body.length(),250)));
     clean.put(y);
    }
-   p.edit().putString("schedule",clean.toString()).apply();
-   for(int i=0;i<clean.length();i++){JSONObject x=clean.getJSONObject(i);a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,x.getLong("at"),alarm(c,x.getInt("id")));}
+   java.util.HashMap<Integer,Long> previous=new java.util.HashMap<>();for(int i=0;i<prev.length();i++){JSONObject old=prev.getJSONObject(i);previous.put(old.getInt("id"),old.getLong("at"));}
+   for(int i=0;i<prev.length();i++){int id=prev.getJSONObject(i).getInt("id");if(!ids.contains(id))a.cancel(alarm(c,id));}
+   p.edit().putString("schedule",clean.toString()).putString("fired",retainedFired.toString()).apply();
+   for(int i=0;i<clean.length();i++){JSONObject x=clean.getJSONObject(i);int id=x.getInt("id");long at=x.getLong("at");Long old=previous.get(id);if(force||old==null||old.longValue()!=at)a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,Math.max(at,now+1000),alarm(c,id));}
   }catch(Exception ignored){}
  }
  static void show(Context c,int id,String title,String body){
@@ -44,11 +49,12 @@ public class ReminderReceiver extends BroadcastReceiver {
  }
  @Override public void onReceive(Context c,Intent intent){
   SharedPreferences p=c.getSharedPreferences(PREF,0);
-  if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())||Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){replace(c,p.getString("schedule","[]"));return;}
+  if(Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())||Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())){replace(c,p.getString("schedule","[]"),true);return;}
   int id=intent.getIntExtra("id",-1);
   try{JSONArray a=new JSONArray(p.getString("schedule","[]"));JSONArray rest=new JSONArray();
-   for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(x.getInt("id")==id){long delta=System.currentTimeMillis()-x.getLong("at");if(delta>=-1000&&delta<3600000)show(c,id,x.getString("title"),x.getString("body"));else if(delta< -1000)rest.put(x);}else rest.put(x);}
-   p.edit().putString("schedule",rest.toString()).apply();
+   JSONObject fired=new JSONObject(p.getString("fired","{}"));long now=System.currentTimeMillis();
+   for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(x.getInt("id")==id){long at=x.getLong("at"),delta=now-at;String key=id+":"+at;if(delta>=-1000&&delta<3600000&&!fired.has(key)){fired.put(key,now);show(c,id,x.getString("title"),x.getString("body"));}else if(delta< -1000)rest.put(x);}else rest.put(x);}
+   p.edit().putString("schedule",rest.toString()).putString("fired",fired.toString()).apply();
   }catch(Exception ignored){}
  }
 }
