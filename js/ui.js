@@ -691,7 +691,7 @@
     var travelOpts = [5, 10, 15, 20, 25, 30, 40, 50, 60].map(function (v) { return '<option value="' + v + '"' + (v === s.travel ? ' selected' : '') + '>' + esc(t('unit.min', { n: v })) + '</option>'; }).join('');
     var d = ui.exportDays;
     var rs = R.status();
-    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.3 · CLOUD.RU</p>' +
+    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.3.1 · CLOUD.RU</p>' +
       '<div class="me" style="margin-top:10px">' +
       (NP.img.supported ? '<button type="button" class="avatar-btn" data-act="addImg" data-ref="avatar" aria-label="' + esc(t('avatar.change')) + '">' + avatarHtml(true) + '<span class="avatar-cam">' + I('image') + '</span></button>' : avatarHtml(true)) +
       '<div style="min-width:0;flex:1"><b>' + esc(pr.guest?extra('Локальный режим','Local mode','Modo local'):pr.name) + '</b><small>'+(pr.guest?esc(extra('Без регистрации · данные на устройстве','No registration · on-device data','Sin registro · datos locales')):'@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) })) + '</small>' +
@@ -1014,7 +1014,7 @@
   }
   /* тексты, которые лежат прямо в HTML-странице, а не рисуются скриптом */
   function applyStatic() {
-    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.3';
+    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.3.1';
     var fab = document.getElementById('fab');
     fab.innerHTML = I('plus') + te('fab');
     fab.setAttribute('aria-label', t('fab.aria'));
@@ -2069,6 +2069,16 @@
 
   /* связка с ядром: оно просит перерисовать экран через эти функции */
   NP.hooks.render = render;
+  NP.hooks.widgetOpen=function(action,data){
+    if(!legalAccepted){render();return false;}
+    if(action==='ai'){A.betaPage({page:'ai'});if(!ai.busy){betaChatMode=true;quickInstruction=null;render();}return true;}
+    if(action==='finish'){
+      rollover();var tk=NP.widget&&NP.widget.matchCompletion(data);
+      if(!tk){A.betaPage({page:'home'});toast('Задача изменилась или уже завершена. Проверь план.',false);if(NP.widget)NP.widget.publish(true);return false;}
+      A.betaPage({page:'home'});A.finish({id:tk.id,freed:0});return true;
+    }
+    return false;
+  };
   /* напоминание пришло, пока приложение открыто: показываем внутри приложения */
   NP.hooks.notify = function (title, body) { toast(title + '. ' + body, false); FX.play('open'); };
   NP.hooks.syncStatus = function () {

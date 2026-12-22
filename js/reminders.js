@@ -51,6 +51,13 @@
         out.push({ id: 'task:' + x.id + ':' + x.start, at: Math.max(0, x.start - 5), title: NP.taskTitle(x), body: t('rem.task.body', { time: fmt(x.start) }) });
       });
     }
+    if(st.notifyTasks!==false){
+      pending.forEach(function(x){
+        if(x.end<0||x.end>1439)return;
+        var lang=NP.i18n.lang,body=lang==='en'?'You have not completed this task yet.':lang==='es'?'Todavía no has terminado esta tarea.':'Ты ещё не завершил задачу.';
+        out.push({id:'overdue:'+x.id+':'+x.end,at:x.end,title:NP.taskTitle(x),body:body+' '+fmt(x.end)});
+      });
+    }
     /* One proactive risk reminder per day, only during waking hours. */
     if(st.notifyTasks!==false && st.smartNotify!==false && NP.aiInsights){
       var risk=NP.aiInsights.risks(),at=Math.max(st.wake+30,Math.min(18*60,bed>=1080?bed-60:18*60));

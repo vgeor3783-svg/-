@@ -9,9 +9,10 @@ public class MainActivity extends Activity {
  private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
  @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
  @Override protected void onResume(){super.onResume();if(web!=null){reportPermission();if("file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("if(window.NP&&NP.widget){var previous=NP.state.date;NP.rollover();if(previous!==NP.state.date&&NP.hooks.render)NP.hooks.render();NP.widget.publish(true)}",null);}}
- private WebView web; private ValueCallback<Uri[]> pending; private CloudBridge cloud; private WidgetBridge widget;
+ private WebView web; private ValueCallback<Uri[]> pending; private CloudBridge cloud; private WidgetBridge widget; private boolean pageReady; private String widgetAction; private org.json.JSONObject widgetData;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
+  receiveWidgetIntent(getIntent());
   WebView.setWebContentsDebuggingEnabled(false);
   web=new WebView(this); setContentView(web);
   WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
@@ -20,8 +21,8 @@ public class MainActivity extends Activity {
   cloud=new CloudBridge(this,web);web.addJavascriptInterface(cloud,"NPCloud");
   widget=new WidgetBridge(this);web.addJavascriptInterface(widget,"NPWidget");
   web.setWebViewClient(new WebViewClient(){
-   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){cloud.setTrustedPage(false);widget.setTrusted(false);super.onPageStarted(v,url,icon);}
-   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);cloud.setTrustedPage("file:///android_asset/neopozdai.html".equals(url));widget.setTrusted("file:///android_asset/neopozdai.html".equals(url));if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick();window.NP&&NP.widget&&NP.widget.publish(true)",null);}}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){pageReady=false;cloud.setTrustedPage(false);widget.setTrusted(false);super.onPageStarted(v,url,icon);}
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);cloud.setTrustedPage("file:///android_asset/neopozdai.html".equals(url));widget.setTrusted("file:///android_asset/neopozdai.html".equals(url));if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick();window.NP&&NP.widget&&NP.widget.publish(true)",null);pageReady=true;dispatchWidgetAction();}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
     Uri u=r.getUrl();
     if("np-clean-models".equals(u.getScheme())){
@@ -66,6 +67,22 @@ public class MainActivity extends Activity {
   });
   web.loadUrl("file:///android_asset/neopozdai.html");
  }
+ private void receiveWidgetIntent(Intent intent){
+  if(intent==null)return;
+  String action=intent.getAction();
+  if("ru.neopozdai.widget.ASK".equals(action)){widgetAction="ai";widgetData=null;}
+  else if("ru.neopozdai.widget.FINISH".equals(action)){
+   org.json.JSONObject data=DayWidget.consumeCompletion(this,intent.getStringExtra("capability"),intent.getStringExtra("ref"),intent.getIntExtra("start",-1),intent.getIntExtra("end",-1));
+   if(data!=null){widgetAction="finish";widgetData=data;}
+  }
+  if("ru.neopozdai.widget.ASK".equals(action)||"ru.neopozdai.widget.FINISH".equals(action)){setIntent(new Intent(this,MainActivity.class));}
+ }
+ private void dispatchWidgetAction(){
+  if(!pageReady||web==null||widgetAction==null||!"file:///android_asset/neopozdai.html".equals(web.getUrl()))return;
+  String action=widgetAction;org.json.JSONObject data=widgetData;widgetAction=null;widgetData=null;
+  web.evaluateJavascript("window.NP&&NP.hooks&&NP.hooks.widgetOpen&&NP.hooks.widgetOpen("+org.json.JSONObject.quote(action)+","+(data==null?"null":"JSON.parse("+org.json.JSONObject.quote(data.toString())+")")+")",null);
+ }
+ @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);receiveWidgetIntent(intent);dispatchWidgetAction();}
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
   if(request==123&&pending!=null){pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));pending=null;}
