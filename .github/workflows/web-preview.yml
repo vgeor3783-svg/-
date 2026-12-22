@@ -28,6 +28,10 @@ jobs:
           node tests/site-update.test.cjs
           if [ -f tests/account.test.mjs ]; then node --experimental-default-type=module tests/account.test.mjs; fi
           node web/build.mjs
+      - name: Check Worker configuration
+        run: |
+          node --experimental-default-type=module --check web/account-worker.mjs
+          node -e "const c=JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8'));if(c.vars.ACCOUNT_ENABLED!=='false'||c.vars.ACCOUNT_LIMITS_READY!=='false'||c.ratelimits.length!==3)process.exit(1)"
       - name: Scan only publishable assets for secrets
         run: |
           docker run --rm --network none -v "$PWD/dist-web:/site:ro" -v "$PWD/.gitleaks.toml:/rules.toml:ro" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /site --config /rules.toml --redact=100 --no-banner
@@ -74,4 +78,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "web-preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" Neopozdai-Web-Preview.zip Neopozdai-Web-Preview.zip.sha256 --target "$GITHUB_SHA" --title "Неопоздай Web 4.4 — Account Beta" --notes "ZIP содержит только публичные веб-ресурсы. Облачный ИИ и Pro выключены. Кабинет в ZIP не активирован; серверные Pages Functions разворачиваются отдельно. Размещение на хостинге отдельно; проверка исторических находок продолжается." --prerelease
+          gh release create "web-preview-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" Neopozdai-Web-Preview.zip Neopozdai-Web-Preview.zip.sha256 --target "$GITHUB_SHA" --title "Неопоздай Web 4.4 — Account Beta & Worker" --notes "ZIP содержит только публичные веб-ресурсы. Облачный ИИ и Pro выключены. Кабинет в ZIP не активирован; серверные Pages Functions разворачиваются отдельно. Размещение на хостинге отдельно; проверка исторических находок продолжается." --prerelease

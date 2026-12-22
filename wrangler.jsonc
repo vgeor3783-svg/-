@@ -1,0 +1,48 @@
+{
+  "name": "neopozdai-account-beta",
+  "main": "web/account-worker.mjs",
+  "compatibility_date": "2026-12-22",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist-web",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api",
+      "/api/*"
+    ],
+    "not_found_handling": "none"
+  },
+  "vars": {
+    "SUPABASE_URL": "https://emlavpalglgxtstugkjb.supabase.co",
+    "ACCOUNT_ENABLED": "false",
+    "ACCOUNT_LIMITS_READY": "false"
+  },
+  "keep_vars": true,
+  "ratelimits": [
+    {
+      "name": "ACCOUNT_GENERAL_LIMIT",
+      "namespace_id": "8122041",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "ACCOUNT_CODE_LIMIT",
+      "namespace_id": "8122042",
+      "simple": {
+        "limit": 2,
+        "period": 60
+      }
+    },
+    {
+      "name": "ACCOUNT_VERIFY_LIMIT",
+      "namespace_id": "8122043",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ]
+}
