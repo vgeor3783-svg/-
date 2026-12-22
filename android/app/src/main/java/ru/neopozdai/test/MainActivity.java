@@ -8,8 +8,8 @@ public class MainActivity extends Activity {
  private String permission(){return ((android.app.NotificationManager)getSystemService(NOTIFICATION_SERVICE)).areNotificationsEnabled()?"granted":(android.os.Build.VERSION.SDK_INT>=33&&!getPreferences(0).getBoolean("asked",false)?"default":"denied");}
  private void reportPermission(){web.evaluateJavascript("window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+")",null);}
  @Override public void onRequestPermissionsResult(int req,String[] p,int[] g){super.onRequestPermissionsResult(req,p,g);if(req==124)reportPermission();}
- @Override protected void onResume(){super.onResume();if(web!=null)reportPermission();}
- private WebView web; private ValueCallback<Uri[]> pending; private CloudBridge cloud;
+ @Override protected void onResume(){super.onResume();if(web!=null){reportPermission();if("file:///android_asset/neopozdai.html".equals(web.getUrl()))web.evaluateJavascript("if(window.NP&&NP.widget){var previous=NP.state.date;NP.rollover();if(previous!==NP.state.date&&NP.hooks.render)NP.hooks.render();NP.widget.publish(true)}",null);}}
+ private WebView web; private ValueCallback<Uri[]> pending; private CloudBridge cloud; private WidgetBridge widget;
  @Override public void onCreate(Bundle state) {
   super.onCreate(state);
   WebView.setWebContentsDebuggingEnabled(false);
@@ -18,9 +18,10 @@ public class MainActivity extends Activity {
   s.setAllowFileAccess(false); s.setAllowContentAccess(true);
   s.setMediaPlaybackRequiresUserGesture(true); s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   cloud=new CloudBridge(this,web);web.addJavascriptInterface(cloud,"NPCloud");
+  widget=new WidgetBridge(this);web.addJavascriptInterface(widget,"NPWidget");
   web.setWebViewClient(new WebViewClient(){
-   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){cloud.setTrustedPage(false);super.onPageStarted(v,url,icon);}
-   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);cloud.setTrustedPage("file:///android_asset/neopozdai.html".equals(url));if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick()",null);}}
+   @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){cloud.setTrustedPage(false);widget.setTrusted(false);super.onPageStarted(v,url,icon);}
+   @Override public void onPageFinished(WebView v,String url){super.onPageFinished(v,url);cloud.setTrustedPage("file:///android_asset/neopozdai.html".equals(url));widget.setTrusted("file:///android_asset/neopozdai.html".equals(url));if("file:///android_asset/neopozdai.html".equals(url)){v.evaluateJavascript("window.NPAndroidNative=true;window.NPAndroidPermission&&window.NPAndroidPermission("+org.json.JSONObject.quote(permission())+");window.NP&&NP.reminders&&NP.reminders.tick();window.NP&&NP.widget&&NP.widget.publish(true)",null);}}
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r){
     Uri u=r.getUrl();
     if("np-clean-models".equals(u.getScheme())){
@@ -69,6 +70,6 @@ public class MainActivity extends Activity {
   super.onActivityResult(request,result,data);
   if(request==123&&pending!=null){pending.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));pending=null;}
  }
- @Override protected void onDestroy(){if(cloud!=null)cloud.close();if(web!=null){web.removeJavascriptInterface("NPCloud");web.destroy();web=null;}super.onDestroy();}
+ @Override protected void onDestroy(){if(cloud!=null)cloud.close();if(widget!=null)widget.setTrusted(false);if(web!=null){web.removeJavascriptInterface("NPWidget");web.removeJavascriptInterface("NPCloud");web.destroy();web=null;}super.onDestroy();}
  @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
 }

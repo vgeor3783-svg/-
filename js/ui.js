@@ -691,7 +691,7 @@
     var travelOpts = [5, 10, 15, 20, 25, 30, 40, 50, 60].map(function (v) { return '<option value="' + v + '"' + (v === s.travel ? ' selected' : '') + '>' + esc(t('unit.min', { n: v })) + '</option>'; }).join('');
     var d = ui.exportDays;
     var rs = R.status();
-    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.2 · CLOUD.RU</p>' +
+    var h = '<h2>' + te('set.title') + '</h2><p class="studio-build">DAY STUDIO / 4.3 · CLOUD.RU</p>' +
       '<div class="me" style="margin-top:10px">' +
       (NP.img.supported ? '<button type="button" class="avatar-btn" data-act="addImg" data-ref="avatar" aria-label="' + esc(t('avatar.change')) + '">' + avatarHtml(true) + '<span class="avatar-cam">' + I('image') + '</span></button>' : avatarHtml(true)) +
       '<div style="min-width:0;flex:1"><b>' + esc(pr.guest?extra('Локальный режим','Local mode','Modo local'):pr.name) + '</b><small>'+(pr.guest?esc(extra('Без регистрации · данные на устройстве','No registration · on-device data','Sin registro · datos locales')):'@' + esc(pr.nick) + ' · ' + te('me.age', { age: pr.age, years: pl('year', pr.age) })) + '</small>' +
@@ -714,6 +714,7 @@
         (s.bg ? '<button type="button" class="btn btn-ghost" data-act="clearBg">' + te('bg.clear') + '</button>' : '') +
         '<button type="button" class="btn btn-ghost" data-act="addImg" data-ref="bg">' + te('bg.pick') + '</button></div>' : '') + '</div></div>';
 
+    if(window.NPAndroidNative&&NP.widget)h+='<div class="set-group"><div class="set-title">Виджет Android</div><div class="set-card"><div class="row"><span class="row-ic">'+I('clock')+'</span><div class="row-label">Скрывать названия задач<small>Рабочий стол может быть виден другим людям</small></div><button type="button" class="btn btn-ghost" data-act="widgetPrivacy" aria-pressed="'+NP.widget.privateMode()+'">'+(NP.widget.privateMode()?'Включено':'Выключено')+'</button></div><p class="note pad">Чтобы добавить виджет, удерживай пустое место на рабочем столе Android и выбери «Виджеты» → «Неопоздай».</p></div></div>';
     /* музыка: ссылка на плейлист для каждого типа задач */
     h += '<div class="set-group"><div class="set-title">' + te('set.music') + '</div><div class="set-card">' +
       NP.MUSIC_CATS.map(function (c) {
@@ -1013,7 +1014,7 @@
   }
   /* тексты, которые лежат прямо в HTML-странице, а не рисуются скриптом */
   function applyStatic() {
-    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.2';
+    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.3';
     var fab = document.getElementById('fab');
     fab.innerHTML = I('plus') + te('fab');
     fab.setAttribute('aria-label', t('fab.aria'));
@@ -1480,6 +1481,7 @@
       ui.sheet = null; render(); toast(t('toast.reset'), true);
     },
 
+    widgetPrivacy:function(){if(NP.widget){NP.widget.togglePrivacy();render();}},
     setLang: function (d) {
       state.settings.lang = d.l;
       NP.i18n.setLang(d.l);
