@@ -1,7 +1,9 @@
 plugins { id 'com.android.application' }
+def releaseVersionCode = providers.environmentVariable('NP_ANDROID_VERSION_CODE').orElse('10').get().toInteger()
+if (releaseVersionCode < 10 || releaseVersionCode > 2100000000) throw new GradleException('Invalid version code')
 android {
  namespace 'ru.neopozdai.test'
  compileSdk 35
- defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode 9; versionName '4.3.2-widget-test' }
+ defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode releaseVersionCode; versionName '4.3.3-update-fix' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
