@@ -3,7 +3,7 @@ const COOKIE='__Host-np_session';
 const safeHeaders={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
 function reply(status,data,cookie){return new Response(JSON.stringify(data),{status,headers:{...safeHeaders,...(cookie?{'Set-Cookie':cookie}:{})}});}
 function bad(status,error){return reply(status,{ok:false,error});}
-function config(env){if(env.ACCOUNT_ENABLED!=='true'||env.ACCOUNT_LIMITS_READY!=='true'||!['ACCOUNT_GENERAL_LIMIT','ACCOUNT_CODE_LIMIT','ACCOUNT_VERIFY_LIMIT'].every(k=>typeof env[k]?.limit==='function'))return null;const host=String(env.SUPABASE_URL||'').replace(/\/$/,'');const key=String(env.SUPABASE_PUBLISHABLE_KEY||'');if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(host)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return null;const allowed=new Set(String(env.ACCOUNT_INVITES||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean));return allowed.size?{host,key,allowed}:null;}
+function config(env){if(env.ACCOUNT_ENABLED!=='true'||env.ACCOUNT_LIMITS_READY!=='true'||!['ACCOUNT_GENERAL_LIMIT','ACCOUNT_CODE_LIMIT','ACCOUNT_VERIFY_LIMIT'].every(k=>typeof env[k]?.limit==='function'))return null;const host=String(env.SUPABASE_URL||'').replace(/\/$/,'');const key=String(env.SUPABASE_PUBLISHABLE_KEY||'');if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(host)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))return null;return {host,key};}
 function tokenFrom(req){const cookies=(req.headers.get('Cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));if(cookies.length!==1)return '';const t=cookies[0].slice(COOKIE.length+1);return t.length<=3500&&/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)?t:'';}
 function cookie(token,age){return COOKIE+'='+token+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;}
 async function json(req){if((req.headers.get('Content-Type')||'').split(';')[0]!=='application/json')throw Error('body');const reader=req.body?.getReader();if(!reader)throw Error('body');let bytes=0,parts=[];for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>4096){await reader.cancel();throw Error('size');}parts.push(value);}const all=new Uint8Array(bytes);let n=0;for(const p of parts){all.set(p,n);n+=p.length;}const o=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all));if(!o||Array.isArray(o)||typeof o!=='object')throw Error('body');return o;}
@@ -13,8 +13,8 @@ async function allowedByLimit(binding,key){
  const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
  const result=await binding.limit({key:'np-account-v1:'+hash});return result?.success===true;
 }
-function invited(c,email){return typeof email==='string'&&email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&c.allowed.has(email);}
-function publicUser(c,u){const email=String(u?.email||'').toLowerCase();if(!u?.id||!u.email_confirmed_at||!invited(c,email))return null;return {email,name:typeof u.user_metadata?.np_display_name==='string'?u.user_metadata.np_display_name.slice(0,60):''};}
+function validEmail(email){return typeof email==='string'&&email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);}
+function publicUser(c,u){const email=String(u?.email||'').toLowerCase();if(!u?.id||u.is_anonymous===true||!u.email_confirmed_at||!validEmail(email))return null;return {email,name:typeof u.user_metadata?.np_display_name==='string'?u.user_metadata.np_display_name.slice(0,60):''};}
 export async function onRequest({request:req,env}){
  const url=new URL(req.url),c=config(env),route=url.pathname.replace(/^\/api\/account\//,'');
  if(url.protocol!=='https:'||!c)return bad(503,'Сервис аккаунтов пока не подключён.');
@@ -33,14 +33,15 @@ export async function onRequest({request:req,env}){
    if(body.consent!==true)return bad(400,'Требуется согласие на участие в тесте.');
    if(!await allowedByLimit(route==='request-code'?env.ACCOUNT_CODE_LIMIT:env.ACCOUNT_VERIFY_LIMIT,email.slice(0,254)))return bad(429,'Слишком много попыток. Попробуй позже.');
    if(route==='request-code'){
-    if(invited(c,email)){
-     const result=await auth(c,'otp','POST',{email,create_user:false});
+    if(!validEmail(email))return bad(400,'Проверь адрес почты.');
+    {
+     const result=await auth(c,'otp','POST',{email,create_user:true});
      if(result.status===429)return bad(429,'Слишком много запросов. Попробуй позже.');
-     if(result.status>=500)return bad(503,'Почтовый сервис временно недоступен.');
+     if(!result.ok)return bad(503,'Не удалось запросить код. Попробуй позже.');
     }
     return reply(200,{ok:true});
    }
-   if(!invited(c,email)||typeof body.token!=='string'||!/^\d{6}$/.test(body.token))return bad(401,'Код недействителен или истёк.');
+   if(!validEmail(email)||typeof body.token!=='string'||!/^\d{6}$/.test(body.token))return bad(401,'Код недействителен или истёк.');
    const v=await auth(c,'verify','POST',{email,token:body.token,type:'email'});
    if(v.status===429)return bad(429,'Слишком много попыток. Попробуй позже.');
    if(v.status>=500)return bad(503,'Сервис авторизации временно недоступен.');
