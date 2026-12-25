@@ -637,3 +637,33 @@ body.beta-navigation .fab {bottom:calc(89px + var(--player-h,0px) + var(--focus-
 .compact-task .icon-btn{width:36px;height:36px;min-width:36px;font-weight:800;font-size:16px;}
 .studio-expanded>.btn{min-height:32px;margin-bottom:4px;}.percent-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0;}.percent-grid .btn{padding:0 4px;min-height:42px;}.percent-grid [aria-pressed=true]{background:var(--accent);color:var(--on-accent);}
 .studio-now{grid-template-columns:1fr;}.studio-now .studio-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}.future-plan{overflow:hidden;}
+
+/* Aurora refinement 4.4: existing geometry, spacing, navigation and category colors remain. */
+:root{--aurora-shadow:0 6px 16px hsl(var(--h) 40% 22% / .12),inset 0 1px 0 #ffffff35;}
+@media(prefers-color-scheme:dark){:root{--aurora-shadow:0 5px 16px #0005,inset 0 1px 0 #ffffff16;}}
+:root[data-theme]{--aurora-shadow:0 5px 16px #0005,inset 0 1px 0 #ffffff16;}
+.bg:not(.has-photo){background:radial-gradient(ellipse at 2% 5%,var(--orb1),transparent 58%),radial-gradient(ellipse at 100% 44%,var(--orb2),transparent 56%),radial-gradient(ellipse at 28% 100%,var(--orb3),transparent 56%),var(--bg);}
+.glass{box-shadow:var(--aurora-shadow);}
+.studio-hero{background:radial-gradient(ellipse at 8% 2%,hsl(var(--h) 90% 64% / .42),transparent 58%),radial-gradient(ellipse at 98% 95%,hsl(calc(var(--h) + 35) 90% 52% / .28),transparent 65%),linear-gradient(145deg,#172e58,#101a31 75%);box-shadow:0 10px 24px #091a4030,inset 0 1px 0 #ffffff35;}
+:root[data-theme] .studio-hero{background:linear-gradient(145deg,var(--t-card),var(--t-bg));background:radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--t-acc) 35%,transparent),transparent 65%),linear-gradient(145deg,var(--t-card),var(--t-bg));}
+.studio-metric{background:linear-gradient(145deg,#ffffff16,#ffffff08);}
+.studio-ai.studio-action{background:linear-gradient(145deg,#426fec,#1d40a5);}
+:root[data-theme] .studio-ai.studio-action{background:linear-gradient(145deg,var(--fill2,var(--accent2)),var(--fill,var(--accent)));color:var(--on-accent);}
+:root[data-theme] .studio-ai.studio-action .ic{color:inherit;}
+.ring-bg{opacity:.85;}
+.now-dot{stroke:#fff9;}
+.compact-progress i{background:linear-gradient(90deg,var(--cc,var(--accent)),var(--cc,var(--accent)));background:linear-gradient(90deg,var(--cc,var(--accent)),color-mix(in srgb,var(--cc,var(--accent)) 70%,white));}
+.btn-primary,.fab,.brand-mark{background-image:linear-gradient(145deg,#ffffff12,transparent 58%),linear-gradient(135deg,var(--fill2,var(--accent2)),var(--fill,var(--accent)));}
+:root[data-quality="maximum"] .glass{-webkit-backdrop-filter:blur(16px) saturate(145%);backdrop-filter:blur(16px) saturate(145%);}
+:root[data-quality="maximum"] .sheet{-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);}
+:root[data-quality="maximum"] .bg i{filter:blur(38px);opacity:.28;animation-duration:48s;}
+:root[data-quality="maximum"] .studio-hero,:root[data-quality="maximum"] .topbar{-webkit-backdrop-filter:none;backdrop-filter:none;}
+:root[data-quality="performance"] .bg i{display:none;animation:none;filter:none;}
+:root[data-quality="performance"] .glass,:root[data-quality="performance"] .sheet,:root[data-quality="performance"] .studio-action,:root[data-quality="performance"] .fab,:root[data-quality="performance"] .toast{-webkit-backdrop-filter:none;backdrop-filter:none;}
+:root[data-quality="performance"] .glass:not(.studio-hero):not(.topbar),:root[data-quality="performance"] .studio-action:not(.studio-ai){background:var(--glass-strong);box-shadow:0 3px 8px #00000012,inset 0 1px 0 #ffffff20;}
+:root[data-quality="performance"] .arc.is-cur,:root[data-quality="performance"] .sticker .mascot{filter:none;}
+:root[data-quality="performance"] .btn-primary,:root[data-quality="performance"] .fab,:root[data-quality="performance"] .brand-mark{box-shadow:0 3px 7px var(--accent-glow);}
+:root[data-quality="performance"] .enter > *,:root[data-quality="performance"] .enter .arc,:root[data-quality="performance"] .m-eyes,:root[data-quality="performance"] .fam,:root[data-quality="performance"] .mascot.hop,:root[data-quality="performance"] .dots i{animation:none;}
+:root[data-quality="performance"] .arc{transition:none;}
+:root.hue-preview .glass,:root.hue-preview .sheet{-webkit-backdrop-filter:none;backdrop-filter:none;}
+@media(prefers-reduced-motion:reduce){.bg i,.enter > *,.enter .arc,.m-eyes,.fam,.mascot.hop,.dots i,.tour-claude.running,.running .m-l1,.running .m-l2,.pop,.pop .done-mark{animation:none!important;}.arc,.btn,.studio-action,.sw{transition:none!important;}}

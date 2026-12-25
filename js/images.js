@@ -5,7 +5,7 @@
   'use strict';
   var NP = global.NP = global.NP || {};
   var DB_NAME = 'neopozdai-img', STORE = 'img', MAX_SIDE = 1280, MAX_FILE = 15 * 1024 * 1024;
-  var dbp = null, urls = {};
+  var dbp = null, urls = Object.create(null), pending=Object.create(null);
 
   var IMG = NP.img = {
     supported: !!global.indexedDB,
@@ -49,7 +49,7 @@
         var ctx = c.getContext('2d');
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);   /* прозрачные PNG не должны стать чёрными */
         ctx.drawImage(src, 0, 0, cw, ch);
-        c.toBlob(function (b) { if (done) done(); b ? resolve(b) : reject(fail('read')); }, 'image/jpeg', 0.8);
+        c.toBlob(function (b) { c.width=0;c.height=0;if (done) done(); b ? resolve(b) : reject(fail('read')); }, 'image/jpeg', 0.8);
       }
       if (global.createImageBitmap) {
         global.createImageBitmap(file).then(function (bmp) {
@@ -77,13 +77,17 @@
   /* адрес для <img>: resolve(null), если такой картинки нет */
   IMG.url = function (id) {
     if (urls[id]) return Promise.resolve(urls[id]);
-    return tx('readonly', function (s) { return s.get(id); }).then(function (blob) {
-      if (!blob) return null;
-      urls[id] = URL.createObjectURL(blob);
-      return urls[id];
-    });
+    if(pending[id])return pending[id];
+    var request=tx('readonly',function(s){return s.get(id);}).then(function(blob){
+      if(pending[id]!==request)return null;
+      delete pending[id];
+      if(!blob)return null;
+      urls[id]=URL.createObjectURL(blob);return urls[id];
+    }).catch(function(e){if(pending[id]===request)delete pending[id];throw e;});
+    pending[id]=request;return request;
   };
   IMG.remove = function (id) {
+    delete pending[id];
     if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; }
     return tx('readwrite', function (s) { return s.delete(id); }).catch(function () {});
   };
@@ -95,7 +99,7 @@
     return tx('readonly', function (s) { return s.getAllKeys(); }).then(function (keys) {
       var drop = (keys || []).filter(function (k) { return !keepMap[k]; });
       if (!drop.length) return;
-      drop.forEach(function (k) { if (urls[k]) { URL.revokeObjectURL(urls[k]); delete urls[k]; } });
+      drop.forEach(function (k) { delete pending[k];if (urls[k]) { URL.revokeObjectURL(urls[k]); delete urls[k]; } });
       return tx('readwrite', function (s) { drop.forEach(function (k) { s.delete(k); }); });
     }).catch(function () {});
   };

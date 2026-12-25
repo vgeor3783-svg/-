@@ -4,6 +4,6 @@ if (releaseVersionCode < 10 || releaseVersionCode > 2100000000) throw new Gradle
 android {
  namespace 'ru.neopozdai.test'
  compileSdk 35
- defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode releaseVersionCode; versionName '4.3.3-update-fix' }
+ defaultConfig { applicationId 'ru.neopozdai.gigacontrol'; minSdk 26; targetSdk 34; versionCode releaseVersionCode; versionName '4.4.0-aurora-performance' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
