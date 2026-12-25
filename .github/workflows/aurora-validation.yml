@@ -1,0 +1,71 @@
+name: Aurora — isolated Android validation
+on:
+  push:
+    branches: [neopozdai-4.4-aurora-performance]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Existing regression suite and graphics
+        run: |
+          set -euo pipefail
+          for f in js/*.js; do node --check "$f"; done
+          for f in tests/*.test.cjs; do node "$f"; done
+          mkdir -p /tmp/np-reminder-test
+          javac -d /tmp/np-reminder-test android/app/src/main/java/ru/neopozdai/test/ReminderPolicy.java tests/ReminderPolicyTest.java
+          java -cp /tmp/np-reminder-test ru.neopozdai.test.ReminderPolicyTest
+          git diff --exit-code aff7c9002f25b4cf59b7a05c6bae2070b2ce7cf9 HEAD -- js/ai-provider.js js/app-control.js js/widget.js android/app/src/main/AndroidManifest.xml android/app/src/main/java/ru/neopozdai/test/CloudBridge.java android/app/src/main/java/ru/neopozdai/test/DayWidget.java android/app/src/main/java/ru/neopozdai/test/RingWidget.java android/app/src/main/java/ru/neopozdai/test/ReminderReceiver.java .github/workflows/android.yml
+      - name: Measure baseline versus candidate in Chromium
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/np-aurora/{before,after} aurora-report
+          git archive aff7c9002f25b4cf59b7a05c6bae2070b2ce7cf9 | tar -x -C /tmp/np-aurora/before
+          git archive HEAD | tar -x -C /tmp/np-aurora/after
+          for ver in before after; do
+            cp tests/aurora-browser-probe.js "/tmp/np-aurora/$ver/probe.js"
+            sed -i 's|<script src="js/i18n.js"></script>|<script src="probe.js"></script><script src="js/i18n.js"></script>|' "/tmp/np-aurora/$ver/neopozdai.html"
+          done
+          python3 -m http.server 8765 --directory /tmp/np-aurora >/tmp/np-aurora-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" || true' EXIT
+          for i in {1..10}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          for ver in before after; do
+            google-chrome --headless --no-sandbox --disable-dev-shm-usage --window-size=390,844 --user-data-dir="/tmp/np-profile-$ver" --virtual-time-budget=5000 --dump-dom "http://127.0.0.1:8765/$ver/neopozdai.html" > "/tmp/np-$ver.html" 2>"/tmp/np-chrome-$ver.log"
+          done
+          python3 tests/aurora-compare.py /tmp/np-before.html /tmp/np-after.html | tee aurora-report/metrics.json
+          cat aurora-report/metrics.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Build unsigned isolated APK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          bash android/prepare.sh
+          gradle -p android --no-daemon assembleRelease
+          APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          unzip -tq "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
+          printf 'Unsigned APK bytes: %s\n' "$(stat -c %s "$APK")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aurora-validation-report
+          path: aurora-report/
+          if-no-files-found: ignore

@@ -667,3 +667,6 @@ body.beta-navigation .fab {bottom:calc(89px + var(--player-h,0px) + var(--focus-
 :root[data-quality="performance"] .arc{transition:none;}
 :root.hue-preview .glass,:root.hue-preview .sheet{-webkit-backdrop-filter:none;backdrop-filter:none;}
 @media(prefers-reduced-motion:reduce){.bg i,.enter > *,.enter .arc,.m-eyes,.fam,.mascot.hop,.dots i,.tour-claude.running,.running .m-l1,.running .m-l2,.pop,.pop .done-mark{animation:none!important;}.arc,.btn,.studio-action,.sw{transition:none!important;}}
+
+/* Preserve the original flat top bar in both quality modes. */
+.topbar.glass{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}

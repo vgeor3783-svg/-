@@ -1,0 +1,30 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+let data={};
+const localStorage={getItem:k=>data[k]||null,setItem:(k,v)=>data[k]=v};
+function load(){
+ const attrs=new Map(),root={getAttribute:k=>attrs.get(k)||null,setAttribute:(k,v)=>attrs.set(k,v)};
+ const window={NP:{i18n:{detect:()=> 'ru',setLang:()=>{},langs:['ru','en','es'],t:k=>k,lang:'ru'}},document:{documentElement:root},navigator:{deviceMemory:2,hardwareConcurrency:4}};
+ const context={window,localStorage,setTimeout,clearTimeout};
+ vm.runInNewContext(fs.readFileSync('js/core.js','utf8'),context);
+ vm.runInNewContext(fs.readFileSync('js/quality.js','utf8'),context);
+ return {np:window.NP,attrs};
+}
+let {np,attrs}=load();
+const q=np.quality.resolve;
+assert.equal(q('auto',{memory:2,cores:8}),'performance');
+assert.equal(q('auto',{memory:3,cores:8}),'performance');
+assert.equal(q('auto',{memory:8,cores:8,lowRam:true}),'performance');
+assert.equal(q('auto',{memory:8,cores:8,reducedMotion:true}),'performance');
+assert.equal(q('auto',{memory:8,cores:8}),'maximum');
+assert.equal(q('auto',{}),'performance');
+assert.equal(q('maximum',{memory:2,cores:2}),'maximum');
+assert.equal(q('performance',{memory:8,cores:8}),'performance');
+assert.equal(attrs.get('data-quality'),'performance');
+const old=np.exportData(30);delete old.data.settings.graphics;
+assert.equal(np.parseImport(JSON.stringify(old)).data.settings.graphics,'auto');
+old.data.settings.graphics='invalid';assert.equal(np.parseImport(JSON.stringify(old)).data.settings.graphics,'auto');
+const count=np.state.tasks.length;
+np.state.settings.graphics='maximum';np.quality.apply();assert.equal(attrs.get('data-quality'),'maximum');
+np.save();({np,attrs}=load());assert.equal(np.state.settings.graphics,'maximum');assert.equal(attrs.get('data-quality'),'maximum');assert.equal(np.state.tasks.length,count);
+assert.equal(np.parseImport(JSON.stringify(np.exportData(30))).data.settings.graphics,'maximum');
+console.log('Graphics modes, hardware hints, old import compatibility and persistence passed');
