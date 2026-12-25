@@ -2,7 +2,7 @@
    Вся логика приходит из core.js через NP, переводы из i18n.js, звуки из fx.js; здесь только показываем и реагируем на нажатия. */
 (function () {
   'use strict';
-  var NP = window.NP, FX = window.FX;
+  var NP = window.NP, FX = window.FX, Perf = NP.performance;
   var state = NP.state;
   var CATS = NP.CATS, TEMPLATE = NP.TEMPLATE;
   var esc = NP.esc, fmt = NP.fmt, toMin = NP.toMin, nowMin = NP.nowMin;
@@ -42,10 +42,16 @@
     if(!starts.length)return null;
     return Math.max(0,Math.min.apply(null,starts)-state.settings.travel-prep);
   }
-  var examSession=null;
+  var examSession=null, examTimer=null;
   function examRemaining(){return examSession?Math.max(0,Math.ceil((examSession.end?examSession.end-Date.now():examSession.left)/1000)):0;}
-  function examDraw(){var e=document.getElementById('extra-exam-clock');if(e){var n=examRemaining();e.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}if(examSession&&examSession.end&&examRemaining()===0){examSession.end=0;examSession.left=0;FX.play('warn');toast(extra('Время вышло','Time is up','Se acabó el tiempo'),false);}}
-  setInterval(examDraw,1000);
+  function examDraw(){
+    clearTimeout(examTimer);examTimer=null;
+    if(!examSession)return;
+    var n=examRemaining(),e=document.getElementById('extra-exam-clock');
+    Perf.text(e,Math.floor(n/60)+':'+String(n%60).padStart(2,'0'));
+    if(examSession.end&&n===0){examSession.end=0;examSession.left=0;FX.play('warn');toast(extra('Время вышло','Time is up','Se acabó el tiempo'),false);}
+    if(examSession.end)examTimer=setTimeout(examDraw,1000);
+  }
   var photoPreview=null;
   function recognizeSchedule(file){toast(extra('Фото не отправляется. Пока введи расписание вручную.','Photos are not uploaded. Enter the schedule manually for now.','No se envían fotos. Introduce el horario manualmente.'),false);}
   var FACES = ['😊', '🙂', '😐', '😕', '😫'];
@@ -115,6 +121,7 @@
   }
   function applyTheme() {
     var h = state.settings.hue, root = document.documentElement;
+    Perf.apply(state.settings.graphics);
     if (root.style.getPropertyValue('--h') !== String(h)) root.style.setProperty('--h', h);
     /* стиль из двух цветов: всё берётся из style.css, цвет текста на кнопках задан там же */
     var th = NP.THEMES.indexOf(state.settings.theme) >= 0 ? state.settings.theme : null;
@@ -133,7 +140,7 @@
       var ink = Math.min(contrast(0.0055, e1), contrast(0.0055, e2));
       if (white >= ink) on = '#FFFFFF';
     }
-    root.style.setProperty('--on-accent', on);
+    if(root.style.getPropertyValue('--on-accent')!==on)root.style.setProperty('--on-accent', on);
   }
 
   /* ---------- изменения, отмена, всплывающие сообщения ---------- */
@@ -298,12 +305,13 @@
   function applyBg() {
     var el = document.querySelector('.bg'), id = state.settings.bg;
     if (!el) return;
-    if (!id || !NP.img.supported) { el.classList.remove('has-photo'); el.style.removeProperty('--bg-photo'); return; }
+    if (!id || !NP.img.supported) { delete el.dataset.loadedBg;el.classList.remove('has-photo'); el.style.removeProperty('--bg-photo'); return; }
+    if(el.dataset.loadedBg===id)return;
     NP.img.url(id).then(function (url) {
       if (state.settings.bg !== id) return;
       if (!url) { dropMissingImage(id); return; }
       el.style.setProperty('--bg-photo', 'url("' + url + '")');
-      el.classList.add('has-photo');
+      el.classList.add('has-photo');el.dataset.loadedBg=id;
     }).catch(function () {});
   }
   /* ---------- встроенный плеер ----------
@@ -364,17 +372,17 @@
     var dock = document.getElementById('focus');
     if (!focus.id) return;
     var ms = focusMs(), s = Math.ceil(ms / 1000), total = (focus.phase === 'work' ? FOCUS_WORK : FOCUS_BREAK) * 60000;
-    dock.querySelector('.focus-time').textContent = Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
-    dock.querySelector('.focus-phase').textContent = t(focus.phase === 'work' ? 'focus.work' : 'focus.break') + (focus.count ? ' · 🍅×' + focus.count : '');
-    dock.querySelector('.focus-title').textContent = focus.title;
+    Perf.text(dock.querySelector('.focus-time'),Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60));
+    Perf.text(dock.querySelector('.focus-phase'),t(focus.phase === 'work' ? 'focus.work' : 'focus.break') + (focus.count ? ' · 🍅×' + focus.count : ''));
+    Perf.text(dock.querySelector('.focus-title'),focus.title);
     var pause = dock.querySelector('[data-act="focusPause"]');
-    pause.innerHTML = I(focus.paused ? 'play' : 'pause');
-    pause.setAttribute('aria-label', t(focus.paused ? 'focus.resume' : 'focus.pause'));
-    dock.querySelector('[data-act="focusSkip"]').setAttribute('aria-label', t(focus.phase === 'work' ? 'focus.skip.work' : 'focus.skip.break'));
-    dock.querySelector('[data-act="focusStop"]').setAttribute('aria-label', t('focus.stop'));
+    var icon=focus.paused?'play':'pause';if(pause.dataset.focusIcon!==icon){pause.innerHTML=I(icon);pause.dataset.focusIcon=icon;}
+    Perf.attr(pause,'aria-label',t(focus.paused ? 'focus.resume' : 'focus.pause'));
+    Perf.attr(dock.querySelector('[data-act="focusSkip"]'),'aria-label',t(focus.phase === 'work' ? 'focus.skip.work' : 'focus.skip.break'));
+    Perf.attr(dock.querySelector('[data-act="focusStop"]'),'aria-label',t('focus.stop'));
     dock.classList.toggle('rest', focus.phase !== 'work');
     dock.classList.toggle('paused', focus.paused);
-    dock.style.setProperty('--focus-p', (1 - ms / total).toFixed(4));
+    var progress=(1-ms/total).toFixed(4);if(dock.style.getPropertyValue('--focus-p')!==progress)dock.style.setProperty('--focus-p',progress);
   }
   function focusPhase(phase) {
     focus.phase = phase; focus.paused = false;
@@ -709,6 +717,7 @@
       '<div class="swatches" role="group" aria-label="' + esc(t('set.themes')) + '">' + NP.THEMES.map(function (id) {
         return '<button type="button" class="sw duo" style="--sa:' + THEME_SW[id][0] + ';--sb:' + THEME_SW[id][1] + '" data-act="setTheme" data-t="' + id + '" aria-label="' + esc(t('pal.' + id)) + '" title="' + esc(t('pal.' + id)) + '" aria-pressed="' + (s.theme === id) + '"></button>';
       }).join('') + '</div>' +
+      '<div class="row"><label class="row-label" for="graphics-quality">'+esc(extra('Качество графики','Graphics quality','Calidad gráfica'))+'<small>'+esc(extra('Только оформление, без изменения функций','Visual effects only, no functional changes','Solo efectos visuales, sin cambiar funciones'))+'</small></label><select class="input" id="graphics-quality" data-set="graphics">'+['auto','performance','maximum'].map(function(k,i){return '<option value="'+k+'"'+(Perf.mode(s.graphics)===k?' selected':'')+'>'+esc([extra('Автоматический','Automatic','Automático'),extra('Производительный','Performance','Rendimiento'),extra('Максимальный','Maximum','Máximo')][i])+'</option>';}).join('')+'</select></div>' +
       '<div class="hue-row"><label for="hue-range">' + te('set.hue') + '</label><input class="hue" id="hue-range" type="range" min="0" max="359" value="' + s.hue + '" data-set="hue"></div>' +
       (NP.img.supported ? '<div class="row" style="border-top:1px solid var(--line)"><span class="row-ic">' + I('image') + '</span><div class="row-label">' + te('set.bg') + '<small>' + te(s.bg ? 'set.bg.on' : 'set.bg.off') + '</small></div>' +
         (s.bg ? '<button type="button" class="btn btn-ghost" data-act="clearBg">' + te('bg.clear') + '</button>' : '') +
@@ -1014,16 +1023,18 @@
   }
   /* тексты, которые лежат прямо в HTML-странице, а не рисуются скриптом */
   function applyStatic() {
-    document.getElementById('brand-tag').textContent = 'DAY STUDIO / 4.3.1';
+    Perf.text(document.getElementById('brand-tag'),'DAY STUDIO / AURORA');
     var fab = document.getElementById('fab');
-    fab.innerHTML = I('plus') + te('fab');
+    var label=I('plus')+te('fab');if(fab.dataset.renderLabel!==label){fab.innerHTML=label;fab.dataset.renderLabel=label;}
     fab.setAttribute('aria-label', t('fab.aria'));
     document.getElementById('who').setAttribute('aria-label', t('set.title'));
   }
   function betaNav(){var items=[['home','clock',extra('Главная','Home','Inicio')],['ai','spark','ИИ',''],['stats','target',extra('Статистика','Stats','Estadísticas')]];return '<nav class="beta-nav glass" data-tour="beta-nav" aria-label="'+esc(extra('Разделы','Sections','Secciones'))+'">'+items.map(function(x){return '<button type="button" data-act="betaPage" data-page="'+x[0]+'" aria-current="'+(((ui.page==='plan'?'home':ui.page)||'home')===x[0]?'page':'false')+'">'+I(x[1])+'<span>'+esc(x[0]==='ai'?extra('ИИ','AI','IA'):x[2])+'</span></button>';}).join('')+'<button type="button" data-act="openSettings">'+I('palette')+'<span>'+esc(extra('Настройки','Settings','Ajustes'))+'</span></button></nav>';}
   function betaHomeLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="betaPage" data-page="ai">'+esc(extra('Спросить ИИ','Ask AI','Preguntar a IA'))+'</button><button class="btn btn-ghost btn-block" data-act="openCalendar">'+esc(extra('Напоминания и календарь','Reminders and calendar','Recordatorios y calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="betaOverview">'+esc(extra('Полный обзор дня','Full day overview','Vista completa del día'))+'</button></div>';}
   function betaPlanLinks(){return '<div class="card glass pad beta-shortcuts"><button class="btn btn-ghost btn-block" data-act="openPresets">'+esc(extra('Пресеты','Presets','Plantillas'))+'</button><button class="btn btn-ghost btn-block" data-act="openRoutine">'+esc(extra('Календарь','Calendar','Calendario'))+'</button><button class="btn btn-ghost btn-block" data-act="openTimetable">'+esc(extra('Расписание занятий','Class timetable','Horario de clases'))+'</button></div>';}
+  var renderedMinute=null, pendingDayRefresh=false;
   function renderMain() {
+    renderedMinute=nowMin();pendingDayRefresh=false;
     if(!state.profile){state.profile={guest:true,name:'Гость',nick:'guest',age:0};save();}
     var reg = false;
     var who = document.getElementById('who');
@@ -1104,10 +1115,11 @@
   function hydrateImages() {
     [].forEach.call(document.querySelectorAll('img[data-img-src]'), function (el) {
       var id = el.dataset.imgSrc;
+      if(el.dataset.hydrating===id)return;el.dataset.hydrating=id;
       NP.img.url(id).then(function (url) {
         if (!document.contains(el)) return;
         if (url) el.src = url; else dropMissingImage(id);
-      }).catch(function () {});
+      }).catch(function () {delete el.dataset.hydrating;});
     });
   }
   /* картинки нет в базе (например, пришёл файл с другого устройства): убираем ссылку на неё */
@@ -1663,9 +1675,9 @@
     focusPause: function () {
       if (focus.paused) { focus.end = Date.now() + focus.left; focus.paused = false; }
       else { focus.left = focusMs(); focus.paused = true; }
-      focusDraw();
+      clearInterval(focus.timer);focus.timer=focus.paused?null:setInterval(focusTick,1000);focusDraw();
     },
-    focusSkip: function () { focusNext(true); },
+    focusSkip: function () { focusNext(true);if(focus.id&&!focus.timer)focus.timer=setInterval(focusTick,1000); },
     focusStop: function () { closeFocus(); renderMain(); },
     openImg: function (d) { ui.sheet = { type: 'img', ref: d.ref, id: d.id, img: d.img }; render(); },
     closeImg: function () { ui.sheet = ui.sheet && ui.sheet.ref === 'tt' ? { type: 'timetable' } : null; render(); },
@@ -2024,6 +2036,7 @@
     var k = e.target && e.target.dataset && e.target.dataset.set;
     if (!k) return;
     var v = e.target.value;
+    if(k==='graphics'){if(Perf.mode(v)!==v)return;state.settings.graphics=v;Perf.apply(v);save();return;}
     if(k==='education'&&['school','college','university'].indexOf(v)>=0)state.settings.education=v;
     if (k === 'wake') { if (!v) return; state.settings.wake = toMin(v); }
     if (k === 'sleep') state.settings.sleep = parseFloat(v);
@@ -2102,11 +2115,28 @@
   R.start();
   /* картинки задач прошлых дней больше не нужны */
   if (NP.img.supported) NP.img.gc(NP.usedImageIds());
-  setInterval(function () {
-    var before = state.date;
-    rollover();
-    if (state.date !== before && NP.img.supported) NP.img.gc(NP.usedImageIds());
-    if (!state.profile) return;
-    if (state.date !== before || (!ui.sheet && !ai.typing() && !NP.tour.active())) renderMain();
-  }, 30000);
+  /* Clock-only refresh: preserve unchanged schedule DOM and AI input. Day rollover still runs on hidden pages. */
+  function refreshClock(){
+    var before=state.date;rollover();
+    if(state.date!==before){pendingDayRefresh=true;if(NP.img.supported)NP.img.gc(NP.usedImageIds());}
+    if(document.visibilityState==='hidden'||!state.profile)return;
+    if(pendingDayRefresh){if(ai.typing()||ai.busy||NP.tour.active())return;renderMain();return;}
+    if(!legalAccepted||ui.sheet||ai.typing()||ai.busy||NP.tour.active()||nowMin()===renderedMinute)return;
+    var page=ui.page||'home';
+    if((page==='home'||page==='plan')&&!ui.fullOverview&&!ui.expandedTask){
+      var hero=document.querySelector('#main .studio-hero'),template=document.createElement('template');
+      template.innerHTML=heroBlock(sorted(state.tasks));
+      if(Perf.patchHero(hero,template.content.firstElementChild)){renderedMinute=nowMin();return;}
+    }else if(page==='ai'&&!ui.fullOverview){
+      var old=document.querySelector('#main [data-tour="beta-insights"]'),tmp=document.createElement('template');
+      tmp.innerHTML=betaInsightsCard();var next=tmp.content.firstElementChild;
+      if(old&&next){if(!old.isEqualNode(next))old.replaceWith(next);renderedMinute=nowMin();return;}
+    }
+    renderMain();
+  }
+  setInterval(refreshClock,30000);
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible'){refreshClock();if(examSession)examDraw();if(focus.id&&!focus.paused)focusTick();}
+  });
+  if(window.matchMedia){var motion=window.matchMedia('(prefers-reduced-motion: reduce)');if(motion.addEventListener)motion.addEventListener('change',function(){Perf.apply(state.settings.graphics);});}
 })();

@@ -167,7 +167,7 @@
       tomorrow: { buffer: false, removed: [] },
       history: [], presets: [], presetWeek: {}, routineRanges: [], streakRecord: 0, mascotChoice: 'classic',
       guideSeen: false,
-      settings: { education: 'school', wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', theme: null, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
+      settings: { education: 'school', wake: 420, sleep: 8, travel: 20, schoolStart: TEMPLATE[0].start, schoolEnd: TEMPLATE[0].end, aiProvider: 'none', aiModel: '', proInterest: false, sound: true, notify: false, notifyTasks: true, homeView: 'ring', graphics: 'auto', theme: null, lang: NP.i18n.detect(), hue: 215, music: emptyMusic(), bg: null, avatar: null }
     };
   }
   function clamp(v, lo, hi, dflt) {
@@ -348,6 +348,7 @@
         notify: !!s.settings.notify,
         notifyTasks: s.settings.notifyTasks !== false,
         homeView: s.settings.homeView === 'now' ? 'now' : 'ring',
+        graphics: ['auto','performance','maximum'].indexOf(s.settings.graphics)>=0?s.settings.graphics:'auto',
         theme: NP.THEMES.indexOf(s.settings.theme) >= 0 ? s.settings.theme : null,
         lang: NP.i18n.langs.indexOf(s.settings.lang) >= 0 ? s.settings.lang : NP.i18n.detect(),
         hue: Math.round(clamp(s.settings.hue, 0, 359, 215)),

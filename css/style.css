@@ -637,3 +637,29 @@ body.beta-navigation .fab {bottom:calc(89px + var(--player-h,0px) + var(--focus-
 .compact-task .icon-btn{width:36px;height:36px;min-width:36px;font-weight:800;font-size:16px;}
 .studio-expanded>.btn{min-height:32px;margin-bottom:4px;}.percent-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0;}.percent-grid .btn{padding:0 4px;min-height:42px;}.percent-grid [aria-pressed=true]{background:var(--accent);color:var(--on-accent);}
 .studio-now{grid-template-columns:1fr;}.studio-now .studio-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}.future-plan{overflow:hidden;}
+
+/* Aurora refinement: preserve all existing layout, sizing and theme palettes. */
+.bg:not(.has-photo){background:radial-gradient(ellipse at 2% 5%,var(--orb1),transparent 58%),radial-gradient(ellipse at 95% 40%,var(--orb2),transparent 62%),radial-gradient(ellipse at 25% 100%,var(--orb3),transparent 62%);}
+.bg i{display:none;}
+.studio-hero{background:radial-gradient(ellipse at 12% 0%,#497fe58a,transparent 58%),radial-gradient(ellipse at 92% 84%,#3155b557,transparent 62%),linear-gradient(145deg,#172e58,#101a31 75%);}
+:root[data-theme] .studio-hero{background:linear-gradient(145deg,var(--t-card),var(--t-bg));background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--t-acc) 36%,transparent),transparent 65%),linear-gradient(145deg,var(--t-card),var(--t-bg));}
+.studio-metric{background:linear-gradient(150deg,#ffffff15,#ffffff06);box-shadow:inset 0 1px 0 #ffffff12;}
+.glass:not(.hero):not(.topbar),.studio-action:not(.studio-ai){background-image:linear-gradient(155deg,#ffffff0d,transparent 65%);}
+.studio-action.studio-ai{background:radial-gradient(ellipse at 0% 0%,#8aa9ff55,transparent 70%),linear-gradient(145deg,#345ee1,#173b99);}
+:root[data-theme="blood"] .studio-action.studio-ai{background:radial-gradient(ellipse at 0% 0%,#ff7b7950,transparent 70%),linear-gradient(145deg,#bd1d2b,#65101a);}
+.btn-primary,.brand-mark{background-image:linear-gradient(135deg,var(--fill2,var(--accent2)),var(--fill,var(--accent)));border-color:var(--glass-edge);}
+.ring-bg{opacity:.9;}
+.now-dot{stroke:#ffffffcc;}
+/* No blur, animated backgrounds, long shadows or perpetual decorative motion in light mode. */
+:root:not([data-graphics="maximum"]) .glass,:root:not([data-graphics="maximum"]) .sheet,:root:not([data-graphics="maximum"]) .studio-action{backdrop-filter:none;-webkit-backdrop-filter:none;}
+:root:not([data-graphics="maximum"]) .glass{background-color:var(--glass-strong);box-shadow:0 3px 10px #0b17301a,inset 0 1px 0 var(--glass-edge);}
+:root:not([data-graphics="maximum"]) .topbar{background-color:transparent;box-shadow:none;}
+:root:not([data-graphics="maximum"]) .studio-hero{box-shadow:0 5px 15px #091a4033,inset 0 1px 0 #ffffff30;}
+:root:not([data-graphics="maximum"]) .studio-action,:root:not([data-graphics="maximum"]) .btn-primary,:root:not([data-graphics="maximum"]) .brand-mark,:root:not([data-graphics="maximum"]) body.beta-navigation .beta-nav{box-shadow:0 3px 10px #101c3424,inset 0 1px 0 #ffffff22;}
+:root:not([data-graphics="maximum"]) .arc.is-cur,:root:not([data-graphics="maximum"]) .sticker .mascot,:root:not([data-graphics="maximum"]) .tour-claude .mascot{filter:none;}
+:root:not([data-graphics="maximum"]) .m-eyes,:root:not([data-graphics="maximum"]) .mascot.hop,:root:not([data-graphics="maximum"]) .fam,:root:not([data-graphics="maximum"]) .tour-claude.running,:root:not([data-graphics="maximum"]) .running .m-l1,:root:not([data-graphics="maximum"]) .running .m-l2,:root:not([data-graphics="maximum"]) .dots i{animation:none;}
+:root[data-graphics="maximum"] .glass:not(.topbar),:root[data-graphics="maximum"] .sheet{backdrop-filter:blur(16px) saturate(145%);-webkit-backdrop-filter:blur(16px) saturate(145%);}
+:root[data-graphics="maximum"] .studio-hero{box-shadow:0 14px 32px #091a4033,inset 0 1px 0 #ffffff40;}
+:root[data-graphics="maximum"] .arc.is-cur{filter:drop-shadow(0 0 2px var(--cc));}
+#graphics-quality{max-width:57%;min-width:0;}
+@media(prefers-reduced-motion:reduce){.bg i,.m-eyes,.mascot.hop,.fam,.tour-claude.running,.running .m-l1,.running .m-l2,.dots i{animation:none!important;}}

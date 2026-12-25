@@ -25,6 +25,7 @@
     g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g); g.connect(c.destination);
+    o.onended=function(){o.onended=null;o.disconnect();g.disconnect();};
     o.start(t); o.stop(t + len + 0.02);
   }
 

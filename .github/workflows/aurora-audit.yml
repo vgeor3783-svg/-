@@ -1,0 +1,51 @@
+name: Aurora performance — isolated audit
+on:
+  push:
+    branches: [neopozdai-4.3.4-aurora]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Regression tests
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+          for f in tests/*.test.cjs; do node "$f"; done
+          mkdir -p /tmp/np-reminder-test
+          javac -d /tmp/np-reminder-test android/app/src/main/java/ru/neopozdai/test/ReminderPolicy.java tests/ReminderPolicyTest.java
+          java -cp /tmp/np-reminder-test ru.neopozdai.test.ReminderPolicyTest
+      - name: Compare browser DOM work and capture screenshots
+        run: bash tests/aurora-browser-audit.sh
+      - name: Build unsigned Android candidate without signing secrets
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+          bash android/prepare.sh
+          gradle -p android --no-daemon assembleRelease
+          APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          unzip -tq "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'DayWidget'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'RingWidget'
+          stat -c 'Unsigned APK bytes: %s' "$APK" | tee -a audit-results/build.txt
+      - name: Save audit evidence (not a release)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-audit-evidence
+          path: audit-results/
+          if-no-files-found: warn
