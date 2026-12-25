@@ -14,6 +14,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.widget.RemoteViews;
+import java.lang.ref.WeakReference;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Locale;
@@ -76,7 +77,13 @@ public final class DayWidget extends AppWidgetProvider {
    if(r<rank||(r==rank&&st<start)){best=t;rank=r;start=st;}
   }return best;
  }
- static Bitmap ring(int done,int total,int color,boolean valid){
+ // Single weak cache: both widget sizes use identical pixels; no extra strong bitmap lifetime.
+ private static WeakReference<Bitmap> cachedRing = new WeakReference<>(null);
+ private static int cachedDone,cachedTotal,cachedColor;
+ private static boolean cachedValid;
+ static synchronized Bitmap ring(int done,int total,int color,boolean valid){
+  Bitmap previous=cachedRing.get();
+  if(previous!=null&&!previous.isRecycled()&&cachedDone==done&&cachedTotal==total&&cachedColor==color&&cachedValid==valid)return previous;
   Bitmap b=Bitmap.createBitmap(240,240,Bitmap.Config.ARGB_8888);
   Canvas c=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);RectF arc=new RectF(20,20,220,220);
   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(15);p.setStrokeCap(Paint.Cap.ROUND);p.setColor(0xff3a4d6d);c.drawOval(arc,p);
@@ -84,6 +91,7 @@ public final class DayWidget extends AppWidgetProvider {
   p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setColor(Color.WHITE);
   String count=valid?done+"/"+total:"—";p.setTextSize(count.length()>6?37:count.length()>4?47:58);c.drawText(count,120,128,p);
   p.setColor(0xffc7d7f0);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(20);c.drawText("выполнено",120,158,p);
+  cachedDone=done;cachedTotal=total;cachedColor=color;cachedValid=valid;cachedRing=new WeakReference<>(b);
   return b;
  }
  static boolean valid(JSONObject s){return LocalDate.now().toString().equals(s.optString("date"));}

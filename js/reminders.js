@@ -9,14 +9,15 @@
 
   var WINDOW = 15;           /* уведомление не опаздывает дольше 15 минут, старое не показываем */
   var FIRED_KEY = 'neopozdai-fired';
-  var swReg = null, nativePermission='default', nativeResolve=null, nativeLast='';
+  var swReg = null, nativePermission='default', nativeResolve=null, nativeLast='', nativeScanKey=null;
+  function scanKey(){var d=new Date();return Math.floor(d.getTime()/60000)+':'+d.getTimezoneOffset();}
   function nativeSend(action,data){var a=document.createElement('a');a.href='np-reminder://'+action+(data?'?data='+encodeURIComponent(data):'');document.body.appendChild(a);a.click();a.remove();}
   global.NPAndroidPermission=function(p){nativePermission=p;nativeLast='';if(nativeResolve){var resolve=nativeResolve;nativeResolve=null;resolve(p);}else{nativeSync();if(NP.hooks.syncStatus)NP.hooks.syncStatus();}};
   function nativeEligible(r,at,now){return at>now||(r.id.indexOf('overdue:')===0&&now-at<3600000);}
   R.nativeEligible=nativeEligible;
   function nativeSync(){
     if(!global.NPAndroidNative)return;
-    var s=NP.state, st=s.settings, out=[],today=new Date(),now=Date.now();
+    var stamp=scanKey(),s=NP.state, st=s.settings, out=[],today=new Date(),now=Date.now();
     if(s.profile&&st.notify&&nativePermission==='granted'){
       function add(date,r){var at=new Date(date.getFullYear(),date.getMonth(),date.getDate(),0,Math.max(0,Math.min(1439,r.at))).getTime();if(!nativeEligible(r,at,now))return;var k=NP.dayKey(date)+'|'+r.id,id=0;for(var i=0;i<k.length;i++)id=(Math.imul(id,31)+k.charCodeAt(i))|0;out.push({id:(id>>>1)||1,at:at,title:r.title,body:r.body,overdue:r.id.indexOf('overdue:')===0});}
       R.list().forEach(function(r){add(today,r);});
@@ -27,7 +28,8 @@
         if(bed>=1080){add(day,{id:'evening',at:bed-30,title:t('rem.evening.title'),body:t('rem.evening.body',{bed:fmt(bed)})});add(day,{id:'bed',at:bed,title:t('rem.bed.title'),body:t('rem.bed.body')});}
       }
     }
-    var json=JSON.stringify(out.slice(0,300));if(json!==nativeLast){nativeLast=json;nativeSend('schedule',json);}
+    var json=JSON.stringify(out.slice(0,300));if(json!==nativeLast){nativeSend('schedule',json);nativeLast=json;}
+    nativeScanKey=stamp;
   }
   R.nativeSync=nativeSync;
 
@@ -118,8 +120,8 @@
     } catch (e) {}
     return { date: today, ids: {} };
   }
-  function tick() {
-    if(global.NPAndroidNative){nativeSync();return;}
+  function tick(force) {
+    if(global.NPAndroidNative){if(force===true||nativeScanKey!==scanKey())nativeSync();return;}
     var st = NP.state;
     if (!st.profile || !st.settings.notify || R.permission() !== 'granted') return;
     var now = NP.nowMin(), f = firedLoad(), changed = false;
@@ -128,11 +130,11 @@
     });
     if (changed) { try { localStorage.setItem(FIRED_KEY, JSON.stringify(f)); } catch (e) {} }
   }
-  R.tick = tick;
+  R.tick = function(){tick(true);};
   R.start = function () {
     if (R.permission() === 'granted') registerWorker();
     setInterval(tick, 20000);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick(); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick(true); });
     tick();
   };
 

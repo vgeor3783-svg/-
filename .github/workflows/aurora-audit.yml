@@ -42,8 +42,18 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'DayWidget'
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml | grep -F 'RingWidget'
           stat -c 'Unsigned APK bytes: %s' "$APK" | tee -a audit-results/build.txt
-      - name: Save audit evidence (not a release)
+      - name: Summarize measured results
         if: always()
+        run: |
+          if [ -f audit-results/comparison.txt ]; then
+            printf '### Browser comparison\n```json\n' >> "$GITHUB_STEP_SUMMARY"
+            cat audit-results/comparison.txt >> "$GITHUB_STEP_SUMMARY"
+            printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f audit-results/build.txt ]; then cat audit-results/build.txt >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Save audit evidence (optional, not a release)
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: aurora-audit-evidence
