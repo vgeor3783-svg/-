@@ -52,6 +52,9 @@ jobs:
           done
           python3 tests/aurora-compare.py /tmp/np-before.html /tmp/np-after.html | tee aurora-report/metrics.json
           cat aurora-report/metrics.json >> "$GITHUB_STEP_SUMMARY"
+          for ver in before after; do sed -i 's|<script src="probe.js"></script>||' "/tmp/np-aurora/$ver/neopozdai.html"; done
+          node tests/aurora-chromium-lab.mjs http://127.0.0.1:8765 | tee aurora-report/lab.json
+          cat aurora-report/lab.json >> "$GITHUB_STEP_SUMMARY"
       - name: Build unsigned isolated APK
         run: |
           set -euo pipefail
@@ -63,9 +66,3 @@ jobs:
           unzip -tq "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
           printf 'Unsigned APK bytes: %s\n' "$(stat -c %s "$APK")" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: aurora-validation-report
-          path: aurora-report/
-          if-no-files-found: ignore
