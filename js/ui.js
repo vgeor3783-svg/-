@@ -374,6 +374,7 @@
      Время считается от отметки конца фазы, поэтому таймер не сбивается, если вкладка «спала». */
   var FOCUS_WORK = 25, FOCUS_BREAK = 5;
   var focus = { id: null, title: '', phase: 'work', end: 0, left: 0, paused: false, count: 0, timer: null };
+  var focusDeadlineTimer=null;
   function focusSize() {
     var dock = document.getElementById('focus');
     document.body.style.setProperty('--focus-h', dock.hidden ? '0px' : dock.offsetHeight + 10 + 'px');
@@ -397,7 +398,11 @@
   }
   function scheduleFocus(){
     clearInterval(focus.timer);focus.timer=null;
-    if(focus.id&&!focus.paused)focus.timer=setInterval(focusTick,1000);
+    clearTimeout(focusDeadlineTimer);focusDeadlineTimer=null;
+    if(!focus.id||focus.paused)return;
+    if(document.hidden){
+      focusDeadlineTimer=setTimeout(focusTick,Math.max(1,focus.end-Date.now()));
+    }else focus.timer=setInterval(focusTick,1000);
   }
   function focusPhase(phase) {
     focus.phase = phase; focus.paused = false;
@@ -417,6 +422,7 @@
   }
   function focusTick() {
     if (focus.id && !focus.paused && Date.now() >= focus.end) focusNext(false);
+    else if(document.hidden){scheduleFocus();}
     else focusDraw();
   }
   function openFocus(tk) {
@@ -435,6 +441,7 @@
   function closeFocus() {
     var dock = document.getElementById('focus');
     clearInterval(focus.timer);
+    clearTimeout(focusDeadlineTimer);focusDeadlineTimer=null;
     focus.id = null; focus.timer = null;
     dock.innerHTML = ''; dock.hidden = true;
     document.body.classList.remove('has-focus');
@@ -2183,6 +2190,7 @@
   }
   setInterval(clockTick,30000);
   document.addEventListener('visibilitychange',function(){
-    if(!document.hidden){clockTick();focusTick();examDraw();}
+    if(!document.hidden){clockTick();focusTick();}
+    scheduleFocus();examDraw();
   });
 })();

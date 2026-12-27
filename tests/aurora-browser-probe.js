@@ -38,6 +38,11 @@
     check(main.querySelector('.studio-metric b').textContent==='10:06','Now card clock stale');
     check(main.querySelector('.now-title').textContent==='Benchmark B','Now card wrong task');
     check(main.querySelector('.beta-nav')===oldNav,'Now card redraw replaced navigation');
+    epoch+=9*60000;tick(30000);
+    check(main.querySelector('.now-title').textContent==='Benchmark exam','Now card failed to cross task boundary');
+    check(main.querySelector('.now [data-act="openDone"]').dataset.id==='perf-c','Now card action has stale task ID');
+    check(main.querySelector('.beta-nav')===oldNav,'Task boundary replaced navigation');
+    report.now_task_transition=true;
     np.state.settings.homeView='ring';np.hooks.render();
     main.querySelector('[data-act="taskExpand"][data-id="perf-a"]').click();
     const focusButton=main.querySelector('[data-act="focusStart"][data-id="perf-a"]');
@@ -45,6 +50,24 @@
     check(count(1000)===1,'Focus did not start');document.querySelector('#focus [data-act="focusPause"]').click();
     check(count(1000)===0,'Paused focus still ticking');
     document.querySelector('#focus [data-act="focusPause"]').click();check(count(1000)===1,'Focus did not resume');
+    // Simulate backgrounding without using real-time 25-minute waits.
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    check(count(1000)===0,'Hidden focus still polling each second');
+    epoch+=60000;
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    document.dispatchEvent(new Event('visibilitychange'));
+    check(count(1000)===1,'Visible focus did not resume polling');
+    check(document.querySelector('#focus .focus-time').textContent==='24:00','Focus time lost in background');
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    epoch+=24*60000;
+    Object.defineProperty(document,'hidden',{configurable:true,value:false});
+    document.dispatchEvent(new Event('visibilitychange'));
+    check(document.querySelector('#focus').classList.contains('rest'),'Focus missed deadline in background');
+    check(document.querySelector('#focus .focus-time').textContent==='5:00','Focus break duration wrong');
+    delete document.hidden;
+    report.focus_background_deadline=true;
     document.querySelector('#focus [data-act="focusStop"]').click();check(count(1000)===0,'Focus timer not stopped');
     main.querySelector('[data-act="taskExpand"][data-id="perf-c"]').click();
     main.querySelector('[data-act="extraExam"][data-id="perf-c"]').click();

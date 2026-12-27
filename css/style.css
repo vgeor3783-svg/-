@@ -663,7 +663,7 @@ body.beta-navigation .fab {bottom:calc(89px + var(--player-h,0px) + var(--focus-
 :root[data-quality="performance"] .glass:not(.studio-hero):not(.topbar),:root[data-quality="performance"] .studio-action:not(.studio-ai){background:var(--glass-strong);box-shadow:0 3px 8px #00000012,inset 0 1px 0 #ffffff20;}
 :root[data-quality="performance"] .arc.is-cur,:root[data-quality="performance"] .sticker .mascot{filter:none;}
 :root[data-quality="performance"] .btn-primary,:root[data-quality="performance"] .fab,:root[data-quality="performance"] .brand-mark{box-shadow:0 3px 7px var(--accent-glow);}
-:root[data-quality="performance"] .enter > *,:root[data-quality="performance"] .enter .arc,:root[data-quality="performance"] .m-eyes,:root[data-quality="performance"] .fam,:root[data-quality="performance"] .mascot.hop,:root[data-quality="performance"] .dots i{animation:none;}
+:root[data-quality="performance"] .enter > *,:root[data-quality="performance"] .enter .arc,:root[data-quality="performance"] .m-eyes,:root[data-quality="performance"] .fam,:root[data-quality="performance"] .mascot.hop,:root[data-quality="performance"] .dots i,:root[data-quality="performance"] .tour-claude.running,:root[data-quality="performance"] .running .m-l1,:root[data-quality="performance"] .running .m-l2{animation:none;}
 :root[data-quality="performance"] .arc{transition:none;}
 :root.hue-preview .glass,:root.hue-preview .sheet{-webkit-backdrop-filter:none;backdrop-filter:none;}
 @media(prefers-reduced-motion:reduce){.bg i,.enter > *,.enter .arc,.m-eyes,.fam,.mascot.hop,.dots i,.tour-claude.running,.running .m-l1,.running .m-l2,.pop,.pop .done-mark{animation:none!important;}.arc,.btn,.studio-action,.sw{transition:none!important;}}
