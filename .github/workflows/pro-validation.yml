@@ -1,0 +1,29 @@
+name: Pro test — validate only
+on:
+  push:
+    branches: [neopozdai-web-pro-yookassa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run existing and billing mock tests
+        run: |
+          set -e
+          for f in js/*.js web/*.mjs; do node --check "$f"; done
+          for f in tests/*.cjs tests/*.mjs; do node "$f"; done
+          node web/build.mjs
+          node -e "const c=JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8'));if(c.name!=='neopozdai-pro-test'||c.vars.PRO_PAYMENT_MODE!=='disabled'||c.vars.ACCOUNT_ENABLED!=='false'||c.vars.SUPABASE_URL!=='')process.exit(1)"
+          test ! -e dist-web/web/billing.mjs
+          test ! -e dist-web/supabase
+      - name: Report
+        run: echo "Test-only local verification; no merchant credentials, no SQL execution, no deploy, no releases."

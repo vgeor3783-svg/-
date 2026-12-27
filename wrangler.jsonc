@@ -1,5 +1,5 @@
 {
-  "name": "neopozdai-account-beta",
+  "name": "neopozdai-pro-test",
   "main": "web/account-worker.mjs",
   "compatibility_date": "2026-12-22",
   "workers_dev": true,
@@ -14,15 +14,17 @@
     "not_found_handling": "none"
   },
   "vars": {
-    "SUPABASE_URL": "https://emlavpalglgxtstugkjb.supabase.co",
+    "SUPABASE_URL": "",
     "ACCOUNT_ENABLED": "false",
-    "ACCOUNT_LIMITS_READY": "false"
+    "ACCOUNT_LIMITS_READY": "false",
+    "PRO_PAYMENT_MODE": "disabled",
+    "PRO_TEST_ORIGIN": ""
   },
   "keep_vars": true,
   "ratelimits": [
     {
       "name": "ACCOUNT_GENERAL_LIMIT",
-      "namespace_id": "8122041",
+      "namespace_id": "8122141",
       "simple": {
         "limit": 30,
         "period": 60
@@ -30,7 +32,7 @@
     },
     {
       "name": "ACCOUNT_CODE_LIMIT",
-      "namespace_id": "8122042",
+      "namespace_id": "8122142",
       "simple": {
         "limit": 2,
         "period": 60
@@ -38,11 +40,16 @@
     },
     {
       "name": "ACCOUNT_VERIFY_LIMIT",
-      "namespace_id": "8122043",
+      "namespace_id": "8122143",
       "simple": {
         "limit": 5,
         "period": 60
       }
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "*/15 * * * *"
+    ]
+  }
 }

@@ -1,3 +1,4 @@
+import {accountBilling} from '../../../web/billing.mjs';
 // Supabase Auth is the only identity store. No passwords, refresh tokens or privileged key.
 const COOKIE='__Host-np_session';
 const safeHeaders={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
@@ -18,8 +19,8 @@ function publicUser(c,u){const email=String(u?.email||'').toLowerCase();if(!u?.i
 export async function onRequest({request:req,env}){
  const url=new URL(req.url),c=config(env),route=url.pathname.replace(/^\/api\/account\//,'');
  if(url.protocol!=='https:'||!c)return bad(503,'Сервис аккаунтов пока не подключён.');
- if(!['session','request-code','verify-code','profile','logout'].includes(route))return bad(404,'Не найдено.');
- const expected=route==='session'?'GET':'POST';
+ if(!['session','request-code','verify-code','profile','logout','billing-status','billing-checkout','billing-cancel','billing-refresh'].includes(route))return bad(404,'Не найдено.');
+ const expected=['session','billing-status'].includes(route)?'GET':'POST';
  if(req.method!==expected)return bad(405,'Метод недоступен.');
  if(expected==='POST'&&(req.headers.get('Origin')!==url.origin||(req.headers.get('Sec-Fetch-Site')&&req.headers.get('Sec-Fetch-Site')!=='same-origin')))return bad(403,'Недопустимый источник запроса.');
  try{
@@ -55,6 +56,7 @@ export async function onRequest({request:req,env}){
   const checked=await auth(c,'user','GET',undefined,token);if(checked.status>=500||checked.status===429)return bad(503,'Сервис авторизации временно недоступен.');const user=checked.ok?publicUser(c,checked.data):null;
   if(!user)return reply(route==='session'?200:401,{ok:route==='session',user:null,error:'Войди снова.'},cookie('',0));
   if(route==='session')return reply(200,{ok:true,user});
+  if(route.startsWith('billing-')){const b=await accountBilling(env,url.origin,checked.data.id,route,body);return reply(b.status,b.data);}
   if(typeof body.name!=='string'||body.name.trim().length>60||/[\u0000-\u001f\u007f]/.test(body.name))return bad(400,'Проверь имя.');
   const updated=await auth(c,'user','PUT',{data:{np_display_name:body.name.trim()}},token),next=updated.ok?publicUser(c,updated.data):null;
   return next?reply(200,{ok:true,user:next}):bad(502,'Не удалось сохранить профиль.');
