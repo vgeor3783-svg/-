@@ -255,6 +255,35 @@
       '<div class="now-foot"><small>' + te('now.progress', { done: done, total: tasks.length }) + '</small>' + act + '</div></div>';
   }
 
+  function radarData(){return NP.radar.calculate(state.tasks,nowMin(),state.settings.wake,bedtime(),state.settings.travel);}
+  function radarTime(m){return m===1440?'24:00':fmt(m);}
+  function radarRange(start,end){return radarTime(start)+'–'+radarTime(end);}
+  function radarResult(){
+    var r=radarData(),minutes=ui.sheet&&ui.sheet.minutes||30,slot=NP.radar.findSlot(r,minutes),span=r.end-r.start;
+    var labels={free:extra('Свободное окно','Open slot','Hueco libre'),busy:extra('По плану занято','Scheduled','Programado')};
+    var scale=span?'<div class="radar-track" aria-hidden="true">'+r.segments.map(function(seg){return '<i class="'+(seg.free?'radar-free':'radar-busy')+'" style="flex:'+String(seg.end-seg.start)+'" title="'+esc(radarRange(seg.start,seg.end)+' · '+(seg.free?labels.free:labels.busy))+'"></i>';}).join('')+'</div><div class="radar-scale"><span>'+radarTime(r.start)+'</span><span>'+radarTime(r.end)+'</span></div>':'';
+    return '<div class="radar-hero"><small>'+esc(extra('По расписанию осталось свободно','Unscheduled time remaining','Tiempo libre restante'))+'</small><strong>'+esc(minLabel(r.free))+'</strong>'+scale+
+      '<div class="radar-legend"><span><i class="radar-free"></i>'+esc(labels.free)+'</span><span><i class="radar-busy"></i>'+esc(labels.busy)+'</span></div></div>'+
+      '<div class="radar-result-card"><small>'+esc(extra('Ближайшее подходящее окно','Earliest matching slot','Primer hueco adecuado'))+'</small><b>'+esc(slot?radarRange(slot.start,slot.end):extra('Нет подходящего окна','No matching slot','No hay hueco adecuado'))+'</b><span>'+esc(extra('Самое длинное окно','Longest open slot','Hueco más largo')+': '+minLabel(r.longest))+'</span></div>'+
+      (r.overdue?'<p class="note radar-warning">'+esc(extra('Просрочено задач: ','Overdue tasks: ','Tareas atrasadas: ')+r.overdue+'. '+extra('Их время нужно выделить отдельно.','Reserve time for them separately.','Reserva tiempo para ellas aparte.'))+'</p>':'')+
+      '<div class="radar-capsule"><small>'+esc(extra('Капсула дня','Day capsule','Cápsula del día'))+'</small><b>'+r.done+' / '+r.total+' '+esc(extra('задач выполнено','tasks completed','tareas completadas'))+'</b><label class="sr" for="radar-share-text">'+esc(extra('Итог без названий задач','Summary without task names','Resumen sin nombres de tareas'))+'</label><textarea id="radar-share-text" class="input" rows="2" readonly>'+esc('НеОпоздай · '+r.done+'/'+r.total+' '+extra('задач выполнено','tasks completed','tareas completadas')+' · '+extra('Свободно по плану: ','Unscheduled: ','Libre según el plan: ')+minLabel(r.free))+'</textarea><button type="button" class="btn btn-ghost btn-block" data-act="radarCopy">'+esc(extra('Скопировать итог','Copy summary','Copiar resumen'))+'</button></div>';
+  }
+  var lastRadarMinute=-1,lastRadarDate='';
+  function radarRefresh(force){
+    var host=document.getElementById('radar-result');
+    if(!host||!ui.sheet||ui.sheet.type!=='radar')return;
+    if(!force&&lastRadarMinute===nowMin()&&lastRadarDate===state.date)return;
+    lastRadarMinute=nowMin();lastRadarDate=state.date;
+    var next=radarResult(),field=document.getElementById('radar-share-text');
+    // Do not steal focus or a text selection while the user is copying.
+    if(!force&&document.activeElement===field){lastRadarMinute=-1;return;}
+    if(host.dataset.markup!==next){host.innerHTML=next;host.dataset.markup=next;}
+  }
+  function radarSheet(){
+    return '<h2>'+esc(extra('Радар времени','Time Radar','Radar de tiempo'))+'</h2><p class="sub">'+esc(extra('Что успеешь сегодня? Найди свободное окно до отбоя или конца суток. Учтена дорога до школы.','What fits today? Find an open slot before bedtime or midnight. School travel is reserved.','¿Qué cabe hoy? Encuentra un hueco hasta la hora de dormir o medianoche. Incluye el viaje a clase.'))+'</p>'+
+      '<div class="radar-options" role="group" aria-label="'+esc(extra('Сколько времени нужно','Time needed','Tiempo necesario'))+'">'+[15,30,60].map(function(n){return '<button type="button" class="btn btn-ghost" data-act="radarMinutes" data-n="'+n+'" aria-pressed="'+(ui.sheet.minutes===n)+'">'+esc(minLabel(n))+'</button>';}).join('')+'</div><div id="radar-result">'+radarResult()+'</div><p class="note">'+esc(extra('Это оценка по плану, а не гарантия фактической свободы. Расписание не изменяется.','An estimate from your plan, not a guarantee of actual free time. Your schedule is not changed.','Es una estimación del plan, no una garantía de tiempo libre. No cambia tu horario.'))+'</p>'+closeBtn();
+  }
+
   function heroBlock(tasks) {
     var now = nowMin();
     var done = tasks.filter(function (x) { return x.status === 'done'; }).length;
@@ -263,6 +292,7 @@
     var chips = '<span class="pill">' + I('moon').replace('class="ic"', 'class="ic" style="width:13px;height:13px;vertical-align:-2px"') + ' ' + te('chip.bed', { time: fmt(bedtime()) }) + '</span>';
     if (school) chips += '<span class="pill warm">' + te('chip.leave', { time: fmt(school.start - state.settings.travel) }) + '</span>';
     if (shifted) chips += '<span class="pill warm">' + te('chip.shifted', { n: shifted }) + '</span>';
+    if(!NP.tour.active())chips+='<button type="button" class="pill radar-entry" data-act="openRadar">'+I('target')+' '+esc(extra('Радар времени','Time Radar','Radar de tiempo'))+'</button>';
     /* во время обучения всегда показываем кольцо: подсказки рассказывают про него */
     var view = NP.tour.active()?'ring':state.settings.homeView;
     function vbtn(v, icon) {
@@ -821,7 +851,9 @@
     var body = '';
     var tk = sh.id ? findTask(sh.id) : null;
 
-    if (sh.type === 'settings') {
+    if (sh.type === 'radar') {
+      body=radarSheet();
+    } else if (sh.type === 'settings') {
       body = settingsSheet();
     } else if (sh.type === 'calendar') {
       var cal = ui.cal;
@@ -1283,6 +1315,17 @@
     register: null, addSave: null, customSave: null, saveProfile: null, doImport: null, credit: null, scrim: null, aiGo: null
   };
   var A = {
+    openRadar:function(){ui.sheet={type:'radar',minutes:30};lastRadarMinute=-1;render();},
+    radarMinutes:function(d){
+      var n=Number(d.n);if(!ui.sheet||ui.sheet.type!=='radar'||[15,30,60].indexOf(n)<0)return;
+      ui.sheet.minutes=n;document.querySelectorAll('[data-act="radarMinutes"]').forEach(function(el){setAttr(el,'aria-pressed',String(Number(el.dataset.n)===n));});radarRefresh(true);
+    },
+    radarCopy:function(){
+      var field=document.getElementById('radar-share-text');if(!field)return;
+      function fallback(){field.focus();field.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}toast(ok?extra('Итог скопирован','Summary copied','Resumen copiado'):extra('Выделено — скопируй вручную','Selected — copy manually','Seleccionado: copia manualmente'),false);}
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(field.value).then(function(){toast(extra('Итог скопирован','Summary copied','Resumen copiado'),false);},fallback);
+      else fallback();
+    },
     acceptLegal:function(){if(!document.getElementById('legal-accept').checked||!document.getElementById('privacy-read').checked){document.getElementById('legal-error').textContent=extra('Отметь оба пункта','Check both boxes','Marca ambas casillas');return;}legalAccepted=true;writeFlag(legalKey,true);render();},
     openLegal:function(){ui.sheet={type:'legal'};render();},
     toggleExternal:function(){if(!NP.aiProvider.eligible()){if(state.profile.guest){ui.sheet={type:'guestAdult'};renderSheet();}else toast('Закрытая бета только 18+',false);return;}if(!NP.aiProvider.configured()){if(window.NPCloud&&window.NPCloud.configure)window.NPCloud.configure();else toast('Настройка доступна в Android APK',false);return;}if(NP.aiProvider.consent()){NP.aiProvider.setConsent(false);betaChat=[];ai.draft='';render();return;}ui.sheet={type:'cloudConsent'};render();},
@@ -1727,7 +1770,7 @@
   // Explicit capability registry. No arbitrary DOM clicks, JS evaluation or privileged actions.
   var controlCatalog={
     page:{label:'Открыть раздел home/plan/ai/stats',fields:{page:'string'}},
-    open:{label:'Открыть окно settings,timetable,exams,journal,reports,presets,routine,rewards,alarm,calendar,profile,guide,add,remove',fields:{screen:'string'}},
+    open:{label:'Открыть окно settings,timetable,exams,journal,reports,presets,routine,rewards,alarm,calendar,profile,guide,add,remove,radar',fields:{screen:'string'}},
     add_task:{label:"Добавить задачу сегодня",fields:{"title":"string","cat":"string","start":"string","end":"string"}},
     replace_time:{label:"Заменить пересекающиеся неначатые обычные задачи одним блоком",fields:{"title":"string","cat":"string","start":"string","end":"string"}},
     edit_task:{label:"Изменить название, категорию и время задачи",fields:{"id":"string","title":"string","cat":"string","start":"string","end":"string"}},
@@ -1816,7 +1859,7 @@
     music:{label:'Открыть настроенный плеер категории',fields:{category:'string'}},
     music_close:{label:'Закрыть плеер',fields:{}}
   };
-  var controlScreens={settings:'openSettings',timetable:'openTimetable',exams:'openExams',journal:'openJournal',reports:'openReports',presets:'openPresets',routine:'openRoutine',rewards:'openRewards',alarm:'openAlarm',calendar:'openCalendar',profile:'openProfile',guide:'openGuide',add:'openAdd',remove:'openRemove'};
+  var controlScreens={radar:'openRadar',settings:'openSettings',timetable:'openTimetable',exams:'openExams',journal:'openJournal',reports:'openReports',presets:'openPresets',routine:'openRoutine',rewards:'openRewards',alarm:'openAlarm',calendar:'openCalendar',profile:'openProfile',guide:'openGuide',add:'openAdd',remove:'openRemove'};
   function commandFail(s){throw Error(s);}
   function commandTime(s){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(s))commandFail('Время HH:MM');return toMin(s);}
   function commandDate(s){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;}
@@ -2182,8 +2225,9 @@
     var before=state.date;rollover();
     if(state.date!==before&&NP.img.supported)NP.img.gc(NP.usedImageIds());
     if(!state.profile||document.hidden)return;
-    if(lastMainDate!==state.date){renderMain();return;}
+    if(lastMainDate!==state.date){renderMain();if(ui.sheet&&ui.sheet.type==='radar')radarRefresh(true);return;}
     var now=nowMin();
+    if(ui.sheet&&ui.sheet.type==='radar')radarRefresh(false);
     if(now===lastMainMinute||ui.sheet||ai.typing()||NP.tour.active()||(ai.busy&&(ui.page==='ai'||ui.fullOverview)))return;
     if(legalAccepted&&refreshHomeClock(now))lastMainMinute=now;
     else renderMain();

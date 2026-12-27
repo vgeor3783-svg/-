@@ -55,6 +55,23 @@ jobs:
           for ver in before after; do sed -i 's|<script src="probe.js"></script>||' "/tmp/np-aurora/$ver/neopozdai.html"; done
           node tests/aurora-chromium-lab.mjs http://127.0.0.1:8765 | tee aurora-report/lab.json
           cat aurora-report/lab.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Test standalone browser handoff
+        run: |
+          set -euo pipefail
+          python3 scripts/build-offline.py /tmp/neopozdai-offline.html
+          python3 scripts/build-offline.py /tmp/neopozdai-offline-probe.html --probe tests/aurora-browser-probe.js
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --window-size=390,844 --user-data-dir=/tmp/np-offline-probe-profile --virtual-time-budget=5000 --dump-dom file:///tmp/neopozdai-offline-probe.html > /tmp/np-offline-probe-dom.html 2>/tmp/np-offline-probe.log
+          python3 tests/aurora-compare.py /tmp/np-before.html /tmp/np-offline-probe-dom.html
+          python3 - <<'CHECK'
+          import html, json, re
+          from pathlib import Path
+          raw=Path('/tmp/np-offline-probe-dom.html').read_text()
+          m=re.search(r'<pre[^>]*id="np-benchmark"[^>]*>(.*?)</pre>',raw,re.S)
+          assert m, 'Standalone test did not execute'
+          result=json.loads(html.unescape(m.group(1)))
+          assert result.get('time_radar') is True,result
+          print('Standalone file:// smoke and Radar UI passed.')
+          CHECK
       - name: Build unsigned isolated APK
         run: |
           set -euo pipefail
@@ -66,3 +83,15 @@ jobs:
           unzip -tq "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='ru.neopozdai.gigacontrol'"
           printf 'Unsigned APK bytes: %s\n' "$(stat -c %s "$APK")" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check existing signing prerequisites (presence only)
+        env:
+          HAS_KEYSTORE: ${{ secrets.NP_ANDROID_KEYSTORE_B64 != '' }}
+          HAS_PASSWORD: ${{ secrets.NP_ANDROID_KEYSTORE_PASSWORD != '' }}
+          HAS_FINGERPRINT: ${{ secrets.NP_ANDROID_CERT_SHA256 != '' }}
+        run: |
+          if [[ "$HAS_KEYSTORE" == true && "$HAS_PASSWORD" == true && "$HAS_FINGERPRINT" == true ]]; then
+            echo "Signing prerequisites configured; certificate and compatibility still need verification." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Signing prerequisites missing; no installable APK is published." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

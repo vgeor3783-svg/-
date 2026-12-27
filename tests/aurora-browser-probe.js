@@ -85,6 +85,25 @@
     document.querySelector('[data-act="extraExamFinish"]').click();
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
     report.exam_start_pause_deadline=true;
+    if(np.radar){
+     // Verify the live feature against the same staged day, without mutating tasks.
+     const previousTasks=JSON.stringify(np.state.tasks);
+     document.querySelector('[data-act="openRadar"]').click();
+     check(document.getElementById('radar-result'),'Radar did not open');
+     const expected=np.radar.findSlot(np.radar.calculate(np.state.tasks,np.nowMin(),np.state.settings.wake,np.bedtime(),np.state.settings.travel),30);
+     check(expected,'Radar fixture has no free slot');
+     check(document.querySelector('.radar-result-card b').textContent===np.fmt(expected.start)+'–'+np.fmt(expected.end),'Wrong radar slot');
+     const sixty=document.querySelector('[data-act="radarMinutes"][data-n="60"]');
+     sixty.click();
+     check(sixty.getAttribute('aria-pressed')==='true','Radar duration did not update');
+     check(!document.getElementById('radar-share-text').value.includes('Benchmark'),'Summary contains task titles');
+     check(JSON.stringify(np.state.tasks)===previousTasks,'Radar changed tasks');
+     epoch+=60000;tick(30000);
+     check(document.getElementById('radar-result'),'Radar did not survive clock update');
+     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+     check(!document.getElementById('radar-result'),'Radar did not close');
+     report.time_radar=true;
+    }
     document.getElementById('who').click();
     const sel=document.getElementById('set-graphics');check(sel&&sel.options.length===3,'Missing graphics settings');
     sel.value='performance';sel.dispatchEvent(new Event('change',{bubbles:true}));

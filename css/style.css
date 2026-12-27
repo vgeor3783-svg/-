@@ -670,3 +670,27 @@ body.beta-navigation .fab {bottom:calc(89px + var(--player-h,0px) + var(--focus-
 
 /* Preserve the original flat top bar in both quality modes. */
 .topbar.glass{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
+
+/* Time Radar — static, readable, scoped to the new sheet; no background animation. */
+.studio-hero .radar-entry{display:inline-flex;align-items:center;gap:6px;min-height:36px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:linear-gradient(145deg,#ffffff22,#ffffff0d);border-color:#ffffff60;}
+.radar-entry .ic{width:15px;height:15px;}
+.radar-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0;}
+.radar-options .btn{min-width:0;padding:8px 3px;}
+.radar-options [aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:transparent;}
+.radar-hero{padding:18px;border-radius:22px;color:#f5f8ff;background:radial-gradient(ellipse at 5% 0%,#397ee55e,transparent 70%),linear-gradient(145deg,#193c72,#101a31);border:1px solid #ffffff24;display:grid;gap:9px;}
+:root[data-theme] .radar-hero{background:linear-gradient(145deg,var(--t-card),var(--t-bg));border-color:var(--glass-edge);}
+.radar-hero small{color:#dbe8ff;font-size:13px;}
+.radar-hero strong{font-size:clamp(28px,9vw,44px);line-height:1.1;letter-spacing:-.04em;}
+.radar-track{display:flex;overflow:hidden;height:18px;border-radius:8px;border:1px solid #ffffff3a;}
+.radar-track i{min-width:0;display:block;}
+.radar-free{background:#75e3c2;}
+.radar-busy{background:#7798eb;}
+.radar-scale,.radar-legend{display:flex;justify-content:space-between;font-size:11px;color:#e0eaff;gap:6px;}
+.radar-legend{flex-wrap:wrap;justify-content:flex-start;gap:12px;}
+.radar-legend span{display:inline-flex;align-items:center;gap:5px;}
+.radar-legend i{width:9px;height:9px;border-radius:3px;}
+.radar-result-card,.radar-capsule{display:grid;gap:7px;background:var(--glass-strong);border:1px solid var(--glass-edge);border-radius:18px;padding:13px;margin-top:10px;}
+.radar-result-card small,.radar-result-card span,.radar-capsule small{color:var(--muted);font-size:12px;}
+.radar-result-card b{font-size:clamp(18px,6vw,27px);font-variant-numeric:tabular-nums;}
+.radar-capsule textarea{width:100%;resize:none;font-size:13px;}
+.radar-warning{margin-top:8px;}
